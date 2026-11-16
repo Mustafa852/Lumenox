@@ -6,8 +6,8 @@ Lumenox is an open-source Windows desktop control center for local hardware moni
 
 - **Overview:** live CPU load, memory use, GPU identification/load when exposed by the hardware, connected displays, and suggestions based on detected capabilities.
 - **Hardware:** CPU, memory, drive capacity, and supported CPU/GPU temperatures, loads, clocks, and fan sensors. Sensor availability depends on the device, firmware, driver, and LibreHardwareMonitor support. Motherboard and some fan sensors can require the optional administrator restart; the normal launch stays unelevated.
-- **Displays:** connected display names, current resolution and refresh rate, supported refresh choices, connection type, HDR state, and brightness/contrast controls when Windows or the display exposes them. DDC/CI is used for external monitor controls; laptop brightness uses Windows WMI when available.
-- **Personalization:** taskbar acrylic, taskbar search visibility, the Windows 11 classic context menu, File Explorer extension/hidden-file visibility, Game Mode, and Windows performance plans. Each change has an explicit confirmation and a saved restore point.
+- **Displays:** Windows-reported monitor model, current resolution and refresh rate, maximum refresh rate for that resolution, and connection type. External brightness/contrast uses DDC/CI; laptop brightness uses WMI when available. Windows DisplayConfig exposes HDR state and changes, and Windows display modes provide refresh-rate choices. Brightness sync and Game/Night/Standard brightness profiles apply only to displays that report writable brightness support.
+- **Personalization:** five separate options for taskbar acrylic, taskbar search visibility, the Windows 11 classic context menu, File Explorer extension/hidden-file visibility, and Game Mode/power plans. Each change shows its effect and asks for confirmation; a JSON registry/power-plan backup is saved before the change and can be restored in one operation.
 - **Window and tray:** standard minimize, maximize/restore, close, resizing, and Alt+F4 behavior. Minimize-to-tray can be enabled in Settings; the tray menu can restore or exit the app.
 - **Updates:** checks the public GitHub Releases API. When the user starts an update, Lumenox downloads the setup package over HTTPS, checks its SHA-256, and launches the installer.
 
@@ -15,13 +15,17 @@ All hardware readings are processed locally. Windows changes are made only after
 
 ## Supported behavior and limits
 
-Hardware and display controls vary by computer and monitor. Lumenox reports unavailable sensors or controls rather than filling them with estimated values. DDC/CI must be enabled and supported by the monitor for external brightness/contrast controls. HDR and refresh-rate choices depend on Windows, the graphics driver, and the display. Some motherboard/fan sensors need administrator access; only the optional sensor restart requests elevation.
+Hardware and display controls vary by computer and monitor. Lumenox reports unavailable sensors or controls rather than filling them with estimated values, and shows why a monitor control is unavailable. DDC/CI must be enabled and supported by the monitor for external brightness/contrast controls. HDR and refresh-rate choices depend on Windows, the graphics driver, and the display. Some motherboard/fan sensors need administrator access; only the optional sensor restart requests elevation.
 
 Taskbar acrylic uses a Windows composition interface that may change between Windows builds. If it is unavailable or rejected by Explorer, Lumenox reports the failure and restores any taskbar windows it already changed. Performance plans can increase power use, temperature, and fan noise. The restore action uses the values Lumenox backed up before its changes.
 
+## Screenshots
+
+Lumenox displays live values from the computer it is running on. The repository does not use mock hardware values as screenshots; representative screenshots will be published after they are captured and checked on supported hardware. The main screenshot views are the Overview, Displays, Hardware, and Windows Tweaks pages.
+
 ## Download and install
 
-Open [Lumenox Releases](https://github.com/Mustafa852/Lumenox/releases/latest) and download one of these assets when a release is available:
+Open [Lumenox Releases](https://github.com/Mustafa852/Lumenox/releases/latest) and download one of these assets:
 
 - **`Lumenox-Setup-win-x64.exe`** — installs for the current Windows user, adds a Start menu shortcut, and optionally creates a desktop shortcut. Remove it through Windows Settings → Apps.
 - **`Lumenox-Portable-win-x64.zip`** — extract the complete folder and run `Lumenox.exe`. The application is self-contained and does not need a separate .NET installation. The executable and its runtime files remain separate inside the folder.
@@ -44,7 +48,9 @@ The publish directory contains `Lumenox.exe` and the required supporting runtime
 
 ## Release and code signing
 
-GitHub Actions prepares Release-mode packages for commits to `main`/`master` and version tags. Signed releases require configured Authenticode credentials. Alpha tags are published as pre-releases so they can be tested before code signing is available; an unsigned alpha is clearly labeled and may trigger SmartScreen. The current PFX signing path uses repository secrets; the SignPath Foundation action templates are present but inactive until the project is approved and SignPath identifiers/secrets are configured. Do not treat an unsigned build as signed.
+GitHub Actions prepares Release-mode packages for commits to `main`/`master` and publishes version tags. If SignPath Foundation has approved the project and all SignPath repository secrets/variables are configured, Actions submits both `Lumenox.exe` and the Inno Setup installer for signing. Otherwise, a configured Authenticode PFX is used. If neither signer is configured, the tagged release is still published as unsigned and clearly labeled; Windows SmartScreen may show an unknown-publisher warning. Do not treat an unsigned build as signed.
+
+After SignPath approval, configure the repository secret `SIGNPATH_API_TOKEN` and variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_APP_ARTIFACT_CONFIGURATION`, and `SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION`. The workflow fails clearly for a partial SignPath configuration and does not send unsigned files until all values are present. The alternative PFX path uses the `WINDOWS_SIGNING_CERT_BASE64` and `WINDOWS_SIGNING_CERT_PASSWORD` repository secrets.
 
 Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
@@ -83,10 +89,14 @@ Lumenox; donanım değerlerini yerel olarak gösteren, ekran kontrolleri sunan v
 
 Sensör ve ekran kontrolleri bilgisayara, monitöre, sürücüye ve Windows sürümüne bağlıdır. Desteklenmeyen değerler tahmin edilmez. Harici monitörlerde DDC/CI açık olmalıdır. HDR ve yenileme hızı seçenekleri Windows/ekran kartı sürücüsü/monitör desteğine bağlıdır. Windows değişiklikleri yalnızca onayınızdan sonra yapılır ve `%AppData%\Lumenox` altındaki yedekten geri yüklenebilir.
 
+## Ekran görüntüleri
+
+Lumenox çalıştığı bilgisayardaki canlı değerleri gösterir. Depoda yapay donanım değerleriyle hazırlanmış ekran görüntüleri kullanılmaz; temsilî görüntüler desteklenen donanımda çekilip kontrol edildikten sonra eklenecektir. Temel görüntüler Genel Bakış, Ekranlar, Donanım ve Windows Özelleştirme sayfaları içindir.
+
 ## İndir ve derle
 
 Yayınlanmış bir sürüm olduğunda [Lumenox Releases](https://github.com/Mustafa852/Lumenox/releases/latest) sayfasından **`Lumenox-Setup-win-x64.exe`** kurulum dosyasını veya **`Lumenox-Portable-win-x64.zip`** taşınabilir paketini indir. Taşınabilir pakette `Lumenox.exe` ile gerekli çalışma zamanı dosyaları birlikte bulunur; ayrıca .NET kurman gerekmez.
 
 Kaynak koddan derlemek için Windows x64 ve .NET 8 SDK gerekir. Üstteki PowerShell komutları Release derlemesi ve self-contained yayın üretir. Kurulum paketini yerelde derlemek için Inno Setup 6 gerekir.
 
-SignPath Foundation başvurusu/onayı ve entegrasyonu tamamlanana kadar SignPath imzalama adımları pasiftir. İmzasız `-alpha` etiketleri test için ön sürüm olarak yayımlanabilir ve SmartScreen uyarısı gösterebilir; kararlı Release'ler imzalama yapılandırması gerektirir. Kod imzası SmartScreen veya antivirüs uyarısı olmayacağını garanti etmez.
+SignPath Foundation projeyi onaylayıp gerekli depo değerleri eklendiğinde GitHub Actions hem `Lumenox.exe` hem kurulum dosyasını imza isteğine gönderir. Bunun için `SIGNPATH_API_TOKEN` secret'ı ile `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_APP_ARTIFACT_CONFIGURATION` ve `SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION` variable'larını ayarlayın. Ayarların bir kısmı girilmişse iş akışı anlaşılır bir hatayla durur. Bu ayarlar yoksa yapılandırılmış Authenticode PFX kullanılır; hiçbiri yoksa sürüm açıkça imzasız olarak yayımlanır ve SmartScreen uyarısı gösterebilir. İmza varmış gibi gösterilmez. Kod imzası SmartScreen veya antivirüs uyarısı olmayacağını garanti etmez.

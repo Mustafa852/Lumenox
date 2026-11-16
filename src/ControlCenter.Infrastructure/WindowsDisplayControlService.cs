@@ -67,14 +67,14 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
 
             displays.Add(new DisplayDescriptor(
                 device.DeviceName,
-                string.IsNullOrWhiteSpace(device.FriendlyName) ? device.DeviceName : device.FriendlyName,
+                GetBestDisplayName(output?.FriendlyName, device.FriendlyName, device.DeviceName),
                 IsConnected: true,
                 SupportsDdcCi: ddc is not null || contrast is not null,
                 Brightness: brightness?.Current,
                 Contrast: contrast?.Current,
                 Width: current?.PelsWidth > 0 ? (int?)current.Value.PelsWidth : null,
                 Height: current?.PelsHeight > 0 ? (int?)current.Value.PelsHeight : null,
-                RefreshRateHz: current?.DisplayFrequency > 1 ? (double?)current.Value.DisplayFrequency : null,
+                RefreshRateHz: output?.RefreshRateHz ?? (current?.DisplayFrequency > 1 ? (double?)current.Value.DisplayFrequency : null),
                 SupportsHdr: hdr.Supported,
                 HdrEnabled: hdr.Enabled)
             {
@@ -83,7 +83,7 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
                 MaximumBrightness = brightness?.Maximum,
                 MinimumContrast = contrast?.Minimum,
                 MaximumContrast = contrast?.Maximum,
-                MaximumRefreshRateHz = rates.Count == 0 ? current?.DisplayFrequency : rates.Max(),
+                MaximumRefreshRateHz = rates.Count == 0 ? null : rates.Max(),
                 SupportedRefreshRatesHz = rates,
                 SupportsBrightness = brightness is not null,
                 SupportsContrast = contrast is not null
@@ -419,7 +419,25 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
 
                     if (DisplayConfigGetDeviceInfo(ref sourceName) == 0)
                     {
-                        paths.Add(new DisplayPath(sourceName.GdiDeviceName, path.Target.AdapterId, path.Target.Id, path.Target.OutputTechnology));
+                        var targetName = new TargetDeviceName
+                        {
+                            Header = new DeviceInfoHeader
+                            {
+                                Type = 2,
+                                Size = (uint)Marshal.SizeOf<TargetDeviceName>(),
+                                AdapterId = path.Target.AdapterId,
+                                Id = path.Target.Id
+                            },
+                            MonitorFriendlyDeviceName = string.Empty,
+                            MonitorDevicePath = string.Empty
+                        };
+                        var friendlyName = DisplayConfigGetDeviceInfo(ref targetName) == 0
+                            ? targetName.MonitorFriendlyDeviceName
+                            : string.Empty;
+                        var targetRefreshRate = path.Target.RefreshRate.Denominator > 0
+                            ? (double?)path.Target.RefreshRate.Numerator / path.Target.RefreshRate.Denominator
+                            : null;
+                        paths.Add(new DisplayPath(sourceName.GdiDeviceName, path.Target.AdapterId, path.Target.Id, path.Target.OutputTechnology, friendlyName, targetRefreshRate));
                     }
                 }
 
@@ -446,7 +464,10 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
 
             if (DisplayConfigGetDeviceInfo(ref info) == 0)
             {
-                return ((info.Value & (1u << 4)) != 0, (info.Value & (1u << 5)) != 0);
+                var hdrSupported = (info.Value & (1u << 4)) != 0;
+                var hdrLimitedByPolicy = (info.Value & (1u << 3)) != 0;
+                var hdrEnabled = info.ActiveColorMode == 2;
+                return (hdrEnabled || (hdrSupported && !hdrLimitedByPolicy), hdrEnabled);
             }
         }
 
@@ -456,7 +477,13 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
         };
         if (DisplayConfigGetDeviceInfo(ref legacy) == 0)
         {
-            return ((legacy.Value & 1) != 0, (legacy.Value & 2) != 0);
+            var advancedColorSupported = (legacy.Value & 1) != 0;
+            var advancedColorEnabled = (legacy.Value & 2) != 0;
+            var wideColorEnforced = (legacy.Value & (1u << 2)) != 0;
+            var advancedColorForceDisabled = (legacy.Value & (1u << 3)) != 0;
+            var hdrSupported = advancedColorSupported && !wideColorEnforced && !advancedColorForceDisabled;
+            var hdrEnabled = hdrSupported && advancedColorEnabled;
+            return (hdrSupported, hdrEnabled);
         }
 
         return (null, null);
@@ -524,7 +551,18 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
     };
 
     private sealed record DisplayDeviceEntry(string DeviceName, string FriendlyName);
-    private sealed record DisplayPath(string DeviceName, Luid TargetAdapterId, uint TargetId, uint OutputTechnology);
+    private static string GetBestDisplayName(string? targetName, string? enumeratedName, string fallback)
+    {
+        static bool IsUsable(string? value) => !string.IsNullOrWhiteSpace(value)
+            && !value.Equals("Generic PnP Monitor", StringComparison.OrdinalIgnoreCase)
+            && !value.Equals("Generic Monitor", StringComparison.OrdinalIgnoreCase);
+
+        if (IsUsable(targetName)) return targetName!.Trim();
+        if (IsUsable(enumeratedName)) return enumeratedName!.Trim();
+        return fallback;
+    }
+
+    private sealed record DisplayPath(string DeviceName, Luid TargetAdapterId, uint TargetId, uint OutputTechnology, string FriendlyName, double? RefreshRateHz);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NativeDisplayDevice
@@ -620,6 +658,19 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
         public DeviceInfoHeader Header;
         public uint Flags;
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string GdiDeviceName;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct TargetDeviceName
+    {
+        public DeviceInfoHeader Header;
+        public uint Flags;
+        public uint OutputTechnology;
+        public ushort EdidManufactureId;
+        public ushort EdidProductCodeId;
+        public uint ConnectorInstance;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string MonitorFriendlyDeviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string MonitorDevicePath;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -736,6 +787,9 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
 
     [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo", SetLastError = true)]
     private static extern int DisplayConfigGetDeviceInfo(ref SourceDeviceName requestPacket);
+
+    [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo", SetLastError = true)]
+    private static extern int DisplayConfigGetDeviceInfo(ref TargetDeviceName requestPacket);
 
     [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo", SetLastError = true)]
     private static extern int DisplayConfigGetDeviceInfo(ref AdvancedColorInfo requestPacket);

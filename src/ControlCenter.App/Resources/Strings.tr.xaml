@@ -52,7 +52,7 @@
     <sys:String x:Key="Monitors.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows'un algıladığı ekranları ve her ekranın desteklediği kontrolleri yönetin.</sys:String>
     <sys:String x:Key="Monitors.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows etkin ekran bildirmedi</sys:String>
     <sys:String x:Key="Monitors.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran bağlantısını kontrol edip Yenile'ye basın.</sys:String>
-    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Parlaklık ve kontrast DDC/CI ya da dizüstü WMI desteğine; HDR ve yenileme hızı ekran ve sürücüye bağlıdır.</sys:String>
+    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Parlaklık, kontrast, HDR ve yenileme hızı kontrolleri yalnızca Windows, ekran ve sürücünün bildirdiği özelliklerde etkinleşir. Harici monitörlerde DDC/CI açık olmalıdır.</sys:String>
     <sys:String x:Key="Hardware.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlemci, bellek ve disk bilgileri Windows'tan; sıcaklık ve fan verileri desteklenen donanım sensörlerinden okunur.</sys:String>
     <sys:String x:Key="Hardware.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlemci</sys:String>
     <sys:String x:Key="Hardware.Gpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran Kartı</sys:String>
@@ -126,6 +126,8 @@
     <sys:String x:Key="Monitors.Hdr.Enable" xmlns:sys="clr-namespace:System;assembly=mscorlib">HDR'yi aç</sys:String>
     <sys:String x:Key="Monitors.Hdr.Disable" xmlns:sys="clr-namespace:System;assembly=mscorlib">HDR'yi kapat</sys:String>
     <sys:String x:Key="Monitors.SyncUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Eşitleme için parlaklık kontrolü destekleyen en az iki ekran gerekir.</sys:String>
+    <sys:String x:Key="Monitors.BatchRollbackSucceeded" xmlns:sys="clr-namespace:System;assembly=mscorlib">Önceki parlaklık değerleri geri yüklendi.</sys:String>
+    <sys:String x:Key="Monitors.BatchRollbackFailed" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bazı ekranlarda geri alma başarısız oldu: {0}</sys:String>
     <sys:String x:Key="Monitors.ConfirmTitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran ayarını değiştir</sys:String>
     <sys:String x:Key="Monitors.ConfirmValue" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} ekranında {1} değerini {2} yapmak istiyor musunuz?</sys:String>
     <sys:String x:Key="Monitors.ConfirmRefresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} ekranının yenileme hızını {1} Hz yapmak istiyor musunuz? Görüntü kısa süreliğine kararıp Windows eski moda dönebilir.</sys:String>

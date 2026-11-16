@@ -17,6 +17,7 @@ public partial class MonitorsPage : UserControl
     private readonly IDisplayControlService _displayService;
     private IReadOnlyList<DisplayDescriptor> _displays = Array.Empty<DisplayDescriptor>();
     private bool _loading;
+    private bool _operationRunning;
 
     public MonitorsPage(IDisplayControlService displayService)
     {
@@ -46,7 +47,7 @@ public partial class MonitorsPage : UserControl
                 ? GetText("Monitors.Status.None")
                 : string.Format(GetText("Monitors.Status.Count"), _displays.Count);
         }
-        catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or DllNotFoundException)
+        catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or DllNotFoundException or System.Runtime.InteropServices.COMException)
         {
             DisplayCards.Children.Clear();
             StatusText.Text = string.Format(GetText("Monitors.Status.Error"), exception.Message);
@@ -209,6 +210,7 @@ public partial class MonitorsPage : UserControl
 
     private async void ApplySlider_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationRunning) return;
         if (sender is not Button { Tag: Slider slider } || slider.Tag is not SliderContext context)
         {
             return;
@@ -228,6 +230,7 @@ public partial class MonitorsPage : UserControl
 
     private async void ApplyRefreshRate_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationRunning) return;
         if (sender is not Button { Tag: ComboBox choices } || choices.Tag is not DisplayDescriptor display || choices.SelectedItem is not double rate)
         {
             return;
@@ -243,6 +246,7 @@ public partial class MonitorsPage : UserControl
 
     private async void Hdr_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationRunning) return;
         if (sender is not Button { Tag: HdrContext context })
         {
             return;
@@ -259,6 +263,7 @@ public partial class MonitorsPage : UserControl
 
     private async void SyncBrightness_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationRunning) return;
         var supported = _displays.Where(display => display.SupportsBrightness && display.Brightness is not null && display.MaximumBrightness is > 0).ToArray();
         if (supported.Length < 2)
         {
@@ -273,26 +278,19 @@ public partial class MonitorsPage : UserControl
             return;
         }
 
-        try
+        var changes = supported.Skip(1).Select(display =>
         {
-            foreach (var display in supported.Skip(1))
-            {
-                var min = display.MinimumBrightness ?? 0;
-                var max = display.MaximumBrightness!.Value;
-                var target = min + (int)Math.Round((max - min) * relative);
-                await _displayService.SetBrightnessAsync(display.DeviceId, target);
-            }
-
-            await DiscoverAsync();
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentOutOfRangeException)
-        {
-            StatusText.Text = exception.Message;
-        }
+            var min = display.MinimumBrightness ?? 0;
+            var max = display.MaximumBrightness!.Value;
+            var target = min + (int)Math.Round((max - min) * relative);
+            return (Display: display, Value: target);
+        }).ToArray();
+        await ApplyBrightnessBatchAsync(changes);
     }
 
     private async void Profile_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationRunning) return;
         if (sender is not Button { Tag: string profile })
         {
             return;
@@ -311,34 +309,76 @@ public partial class MonitorsPage : UserControl
             return;
         }
 
+        var changes = supported.Select(display =>
+        {
+            var min = display.MinimumBrightness!.Value;
+            var max = display.MaximumBrightness!.Value;
+            return (Display: display, Value: min + (int)Math.Round((max - min) * percentage / 100d));
+        }).ToArray();
+        await ApplyBrightnessBatchAsync(changes);
+    }
+
+    private async Task ApplyBrightnessBatchAsync(IReadOnlyList<(DisplayDescriptor Display, int Value)> changes)
+    {
+        if (_operationRunning) return;
+
+        _operationRunning = true;
+        var attempted = new List<DisplayDescriptor>();
         try
         {
-            foreach (var display in supported)
+            foreach (var change in changes)
             {
-                var min = display.MinimumBrightness!.Value;
-                var max = display.MaximumBrightness!.Value;
-                var value = min + (int)Math.Round((max - min) * percentage / 100d);
-                await _displayService.SetBrightnessAsync(display.DeviceId, value);
+                attempted.Add(change.Display);
+                await _displayService.SetBrightnessAsync(change.Display.DeviceId, change.Value);
             }
 
             await DiscoverAsync();
         }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentOutOfRangeException)
+        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentOutOfRangeException or System.ComponentModel.Win32Exception or DllNotFoundException or System.Runtime.InteropServices.COMException)
         {
-            StatusText.Text = exception.Message;
+            var restoreFailures = new List<string>();
+            foreach (var display in attempted.AsEnumerable().Reverse())
+            {
+                if (display.Brightness is not { } previousValue) continue;
+                try
+                {
+                    await _displayService.SetBrightnessAsync(display.DeviceId, previousValue);
+                }
+                catch (Exception restoreException) when (restoreException is InvalidOperationException or NotSupportedException or ArgumentOutOfRangeException or System.ComponentModel.Win32Exception or DllNotFoundException or System.Runtime.InteropServices.COMException)
+                {
+                    restoreFailures.Add($"{display.FriendlyName}: {restoreException.Message}");
+                }
+            }
+
+            var restoreNote = restoreFailures.Count == 0
+                ? GetText("Monitors.BatchRollbackSucceeded")
+                : string.Format(GetText("Monitors.BatchRollbackFailed"), string.Join("; ", restoreFailures));
+            StatusText.Text = string.Format(GetText("Monitors.Status.Error"), $"{exception.Message} {restoreNote}");
+            await DiscoverAsync();
+        }
+        finally
+        {
+            _operationRunning = false;
         }
     }
 
     private async Task RunDisplayActionAsync(Func<Task> action)
     {
+        if (_operationRunning) return;
+
+        _operationRunning = true;
         try
         {
             await action();
             await DiscoverAsync();
         }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentOutOfRangeException or System.ComponentModel.Win32Exception or DllNotFoundException)
+        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentOutOfRangeException or System.ComponentModel.Win32Exception or DllNotFoundException or System.Runtime.InteropServices.COMException)
         {
             StatusText.Text = string.Format(GetText("Monitors.Status.Error"), exception.Message);
+        }
+        finally
+        {
+            _operationRunning = false;
         }
     }
 

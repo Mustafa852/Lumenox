@@ -52,7 +52,7 @@
     <sys:String x:Key="Monitors.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Manage displays detected by Windows and controls each device reports as supported.</sys:String>
     <sys:String x:Key="Monitors.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows did not report an active display</sys:String>
     <sys:String x:Key="Monitors.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Check the display connection and click Refresh.</sys:String>
-    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Brightness and contrast require DDC/CI or laptop WMI support; HDR and refresh rate depend on the display and driver.</sys:String>
+    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Brightness, contrast, HDR, and refresh controls are enabled only when Windows, the display, and its driver report support. DDC/CI must be enabled for external monitors.</sys:String>
     <sys:String x:Key="Hardware.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Processor, memory, and disk details come from Windows; temperatures and fan values come from supported hardware sensors.</sys:String>
     <sys:String x:Key="Hardware.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Processor</sys:String>
     <sys:String x:Key="Hardware.Gpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Graphics card</sys:String>
@@ -126,6 +126,8 @@
     <sys:String x:Key="Monitors.Hdr.Enable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Enable HDR</sys:String>
     <sys:String x:Key="Monitors.Hdr.Disable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Disable HDR</sys:String>
     <sys:String x:Key="Monitors.SyncUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Brightness sync requires at least two displays with brightness control.</sys:String>
+    <sys:String x:Key="Monitors.BatchRollbackSucceeded" xmlns:sys="clr-namespace:System;assembly=mscorlib">Previous brightness values were restored.</sys:String>
+    <sys:String x:Key="Monitors.BatchRollbackFailed" xmlns:sys="clr-namespace:System;assembly=mscorlib">Some displays could not be rolled back: {0}</sys:String>
     <sys:String x:Key="Monitors.ConfirmTitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Change display setting</sys:String>
     <sys:String x:Key="Monitors.ConfirmValue" xmlns:sys="clr-namespace:System;assembly=mscorlib">Set {1} to {2} on {0}?</sys:String>
     <sys:String x:Key="Monitors.ConfirmRefresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">Set {0} to {1} Hz? The screen may briefly go black and Windows may revert to the previous mode.</sys:String>

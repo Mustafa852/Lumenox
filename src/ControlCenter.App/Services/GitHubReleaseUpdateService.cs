@@ -24,7 +24,8 @@ public sealed class GitHubReleaseUpdateService : IUpdateService, IDisposable
         (_owner, _repository) = ReadRepository();
 
         _httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        _httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Lumenox", "0.1.0"));
+        var currentProductVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0.0";
+        _httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Lumenox", currentProductVersion));
         _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         _httpClient.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2026-03-10");
     }
@@ -66,7 +67,7 @@ public sealed class GitHubReleaseUpdateService : IUpdateService, IDisposable
             parsedReleaseVersion.Minor,
             parsedReleaseVersion.Build,
             Math.Max(parsedReleaseVersion.Revision, 0));
-        var assemblyVersion = Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 1, 0, 0);
+        var assemblyVersion = Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(1, 0, 0, 0);
         var currentVersion = new Version(
             assemblyVersion.Major,
             assemblyVersion.Minor,

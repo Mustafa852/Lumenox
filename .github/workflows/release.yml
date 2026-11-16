@@ -73,22 +73,50 @@ jobs:
             -p:FileVersion=$env:ASSEMBLY_VERSION
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Sign application executable when a certificate is configured
+      - name: Detect signing configuration and sign application when possible
         id: signing
         shell: pwsh
         env:
           WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
           WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          SIGNPATH_APP_ARTIFACT_CONFIGURATION: ${{ vars.SIGNPATH_APP_ARTIFACT_CONFIGURATION }}
+          SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION: ${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION }}
         run: |
+          $signPathValues = @{
+            SIGNPATH_API_TOKEN = $env:SIGNPATH_API_TOKEN
+            SIGNPATH_ORGANIZATION_ID = $env:SIGNPATH_ORGANIZATION_ID
+            SIGNPATH_PROJECT_SLUG = $env:SIGNPATH_PROJECT_SLUG
+            SIGNPATH_SIGNING_POLICY_SLUG = $env:SIGNPATH_SIGNING_POLICY_SLUG
+            SIGNPATH_APP_ARTIFACT_CONFIGURATION = $env:SIGNPATH_APP_ARTIFACT_CONFIGURATION
+            SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION = $env:SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION
+          }
+          $configuredSignPathValues = @($signPathValues.GetEnumerator() | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Value) })
+          $missingSignPathValues = @($signPathValues.GetEnumerator() | Where-Object { [string]::IsNullOrWhiteSpace($_.Value) } | ForEach-Object { $_.Key })
           $certificateBase64 = $env:WINDOWS_SIGNING_CERT_BASE64
           $certificatePassword = $env:WINDOWS_SIGNING_CERT_PASSWORD
-          if ([string]::IsNullOrWhiteSpace($certificateBase64) -and [string]::IsNullOrWhiteSpace($certificatePassword)) {
-            "enabled=false" >> $env:GITHUB_OUTPUT
-            "release_notice=This alpha pre-release is unsigned because code-signing credentials are not configured. Windows SmartScreen may show a warning." >> $env:GITHUB_OUTPUT
+          if ($configuredSignPathValues.Count -gt 0 -and $missingSignPathValues.Count -gt 0) {
+            throw "SignPath is partially configured. Set all of these repository values/secrets or leave SignPath inactive: $($missingSignPathValues -join ', ')."
+          }
+
+          if ($configuredSignPathValues.Count -eq $signPathValues.Count) {
+            "provider=signpath" >> $env:GITHUB_OUTPUT
+            "release_notice=The application executable and installer were successfully signed through SignPath Foundation." >> $env:GITHUB_OUTPUT
             "LUMENOX_SIGNING_ENABLED=0" >> $env:GITHUB_ENV
-            Write-Warning "No public code-signing PFX is configured; the release will be unsigned."
             exit 0
           }
+
+          if ([string]::IsNullOrWhiteSpace($certificateBase64) -and [string]::IsNullOrWhiteSpace($certificatePassword)) {
+            "provider=unsigned" >> $env:GITHUB_OUTPUT
+            "release_notice=This release is unsigned because SignPath Foundation approval/configuration and Authenticode certificate credentials are not available. Windows SmartScreen may show an unknown-publisher warning." >> $env:GITHUB_OUTPUT
+            "LUMENOX_SIGNING_ENABLED=0" >> $env:GITHUB_ENV
+            Write-Warning "No signing provider is configured; the release will be published unsigned and clearly labeled."
+            exit 0
+          }
+
           if ([string]::IsNullOrWhiteSpace($certificateBase64) -or [string]::IsNullOrWhiteSpace($certificatePassword)) {
             throw "Set both WINDOWS_SIGNING_CERT_BASE64 and WINDOWS_SIGNING_CERT_PASSWORD, or neither."
           }
@@ -112,8 +140,8 @@ jobs:
           "LUMENOX_SIGNING_CERT_PATH=$certificatePath" >> $env:GITHUB_ENV
           "LUMENOX_SIGNTOOL_PATH=$($signToolFile.FullName)" >> $env:GITHUB_ENV
           "LUMENOX_SIGNING_ENABLED=1" >> $env:GITHUB_ENV
-          "enabled=true" >> $env:GITHUB_OUTPUT
-          "release_notice=Authenticode signing completed with the repository-configured certificate. SignPath Foundation signing is still pending." >> $env:GITHUB_OUTPUT
+          "provider=pfx" >> $env:GITHUB_OUTPUT
+          "release_notice=The application executable and installer were signed with the repository-configured Authenticode certificate. SignPath Foundation signing is not active." >> $env:GITHUB_OUTPUT
 
           $appExe = Join-Path $env:GITHUB_WORKSPACE 'artifacts\publish\win-x64\Lumenox.exe'
           & $signToolFile.FullName sign /fd SHA256 /tr https://timestamp.digicert.com /td SHA256 /f $certificatePath /p $certificatePassword $appExe
@@ -121,43 +149,36 @@ jobs:
           & $signToolFile.FullName verify /pa /all /v $appExe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # SignPath Foundation integration template (inactive until the project is
-      # approved and the repository variables/secrets plus artifact configurations
-      # are created in SignPath). See https://docs.signpath.io/trusted-build-systems/github.
-      # The PFX signing step above is the only active signing path. When enabling
-      # SignPath, choose one signing provider and gate release publication on its
-      # successful app AND installer signing results.
-      # First submit the app, then copy its signed Lumenox.exe into the publish
-      # directory before Inno Setup packages it. This raw artifact requires
-      # archive: false and skip-decompress: true.
-      # - name: Upload unsigned app for SignPath
-      #   id: upload-app
-      #   uses: actions/upload-artifact@v7
-      #   with:
-      #     name: lumenox-app-unsigned
-      #     path: artifacts/publish/win-x64/Lumenox.exe
-      #     archive: false
-      # - name: Submit Lumenox.exe for SignPath signing
-      #   id: signpath-app
-      #   uses: signpath/github-action-submit-signing-request@v3
-      #   with:
-      #     api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
-      #     organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
-      #     project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG }}'
-      #     signing-policy-slug: '${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}'
-      #     artifact-configuration-slug: '${{ vars.SIGNPATH_APP_ARTIFACT_CONFIGURATION }}'
-      #     github-artifact-id: '${{ steps.upload-app.outputs.artifact-id }}'
-      #     wait-for-completion: true
-      #     output-artifact-directory: .\artifacts\signpath\app
-      #     skip-decompress: true
-      # - name: Replace app executable with SignPath result
-      #   shell: pwsh
-      #   run: |
-      #     $signedExe = Join-Path $env:GITHUB_WORKSPACE 'artifacts\signpath\app\Lumenox.exe'
-      #     if (-not (Test-Path -LiteralPath $signedExe)) { throw "Signed app executable was not returned: $signedExe" }
-      #     Copy-Item -LiteralPath $signedExe -Destination '.\artifacts\publish\win-x64\Lumenox.exe' -Force
-      # When enabling SignPath, change the release condition below to require the
-      # successful SignPath app and installer steps instead of steps.signing.
+      - name: Upload application executable for SignPath
+        if: steps.signing.outputs.provider == 'signpath'
+        id: upload-app
+        uses: actions/upload-artifact@v7
+        with:
+          name: lumenox-app-unsigned
+          path: artifacts/publish/win-x64/Lumenox.exe
+          archive: false
+
+      - name: Sign application executable with SignPath
+        if: steps.signing.outputs.provider == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG }}'
+          signing-policy-slug: '${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}'
+          artifact-configuration-slug: '${{ vars.SIGNPATH_APP_ARTIFACT_CONFIGURATION }}'
+          github-artifact-id: '${{ steps.upload-app.outputs.artifact-id }}'
+          wait-for-completion: true
+          output-artifact-directory: .\artifacts\signpath\app
+          skip-decompress: true
+
+      - name: Replace application executable with SignPath result
+        if: steps.signing.outputs.provider == 'signpath'
+        shell: pwsh
+        run: |
+          $signedExe = Join-Path $env:GITHUB_WORKSPACE 'artifacts\signpath\app\Lumenox.exe'
+          if (-not (Test-Path -LiteralPath $signedExe)) { throw "Signed app executable was not returned: $signedExe" }
+          Copy-Item -LiteralPath $signedExe -Destination '.\artifacts\publish\win-x64\Lumenox.exe' -Force
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
@@ -192,35 +213,36 @@ jobs:
           }
 
 
-      # Keep these SignPath installer steps inactive until approval and the
-      # installer artifact configuration are in place. The output must replace
-      # the installer before the checksum step below.
-      # - name: Upload unsigned installer for SignPath
-      #   id: upload-installer
-      #   uses: actions/upload-artifact@v7
-      #   with:
-      #     name: lumenox-installer-unsigned
-      #     path: artifacts/release/Lumenox-Setup-win-x64.exe
-      #     archive: false
-      # - name: Submit installer for SignPath signing
-      #   id: signpath-installer
-      #   uses: signpath/github-action-submit-signing-request@v3
-      #   with:
-      #     api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
-      #     organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
-      #     project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG }}'
-      #     signing-policy-slug: '${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}'
-      #     artifact-configuration-slug: '${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION }}'
-      #     github-artifact-id: '${{ steps.upload-installer.outputs.artifact-id }}'
-      #     wait-for-completion: true
-      #     output-artifact-directory: .\artifacts\signpath\installer
-      #     skip-decompress: true
-      # - name: Replace setup executable with SignPath result
-      #   shell: pwsh
-      #   run: |
-      #     $signedSetup = Join-Path $env:GITHUB_WORKSPACE 'artifacts\signpath\installer\Lumenox-Setup-win-x64.exe'
-      #     if (-not (Test-Path -LiteralPath $signedSetup)) { throw "Signed setup executable was not returned: $signedSetup" }
-      #     Copy-Item -LiteralPath $signedSetup -Destination '.\artifacts\release\Lumenox-Setup-win-x64.exe' -Force
+      - name: Upload installer for SignPath
+        if: steps.signing.outputs.provider == 'signpath'
+        id: upload-installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: lumenox-installer-unsigned
+          path: artifacts/release/Lumenox-Setup-win-x64.exe
+          archive: false
+
+      - name: Sign installer with SignPath
+        if: steps.signing.outputs.provider == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG }}'
+          signing-policy-slug: '${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}'
+          artifact-configuration-slug: '${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION }}'
+          github-artifact-id: '${{ steps.upload-installer.outputs.artifact-id }}'
+          wait-for-completion: true
+          output-artifact-directory: .\artifacts\signpath\installer
+          skip-decompress: true
+
+      - name: Replace installer with SignPath result
+        if: steps.signing.outputs.provider == 'signpath'
+        shell: pwsh
+        run: |
+          $signedSetup = Join-Path $env:GITHUB_WORKSPACE 'artifacts\signpath\installer\Lumenox-Setup-win-x64.exe'
+          if (-not (Test-Path -LiteralPath $signedSetup)) { throw "Signed setup executable was not returned: $signedSetup" }
+          Copy-Item -LiteralPath $signedSetup -Destination '.\artifacts\release\Lumenox-Setup-win-x64.exe' -Force
 
       - name: Write release checksums
         shell: pwsh
@@ -234,30 +256,63 @@ jobs:
           }
           Set-Content -LiteralPath (Join-Path $releaseDir 'SHA256SUMS.txt') -Value $checksums -Encoding ascii
 
+      - name: Create release notes with SHA-256 values
+        id: release-notes
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          RELEASE_NOTICE: ${{ steps.signing.outputs.release_notice }}
+        run: |
+          $manifest = Join-Path $env:GITHUB_WORKSPACE 'artifacts\release\SHA256SUMS.txt'
+          $hashLines = foreach ($line in Get-Content -LiteralPath $manifest) {
+            if ($line -match '^([0-9a-f]{64})\s+(.+)$') { "- ``$($matches[2])`` — ``$($matches[1])``" }
+          }
+          $version = $env:RELEASE_VERSION
+          $tag = $env:RELEASE_TAG
+          $isPreRelease = $tag.Contains('-')
+          $kind = if ($isPreRelease) { 'pre-release' } else { 'full release' }
+          $notes = @"
+          ## Lumenox $version
+
+          This is the $kind. $env:RELEASE_NOTICE
+
+          ### Included features
+
+          - Live overview of CPU load, memory use, detected GPU information, and connected displays, with confirmation-based suggestions for supported refresh rates, HDR, Game Mode, and power plans.
+          - Hardware monitoring for CPU, memory, drives, and temperatures/load/clocks/fan values reported by the available hardware and drivers.
+          - Display discovery with Windows-reported model name, resolution, current and maximum refresh rate, and connection type. Supported controls include DDC/CI brightness/contrast, laptop brightness through WMI, DisplayConfig HDR, and driver-reported refresh rates.
+          - Multi-display brightness synchronization and Game, Night, and Standard brightness profiles where the displays expose writable brightness controls.
+          - Five individual, confirmation-based Windows personalization options: taskbar acrylic, taskbar search visibility, Windows 11 classic context menu, File Explorer hidden-file/extension visibility, and Game Mode/performance plan selection. Changes are backed up and can be restored from the app.
+          - Current-user installation, portable x64 package, GitHub update checking, and SHA-256 verification before an update installer is launched.
+
+          Hardware sensor, DDC/CI, WMI, HDR, resolution, refresh-rate, and power-plan availability varies by computer, monitor, driver, and Windows version. Advanced motherboard/fan sensors may require an optional administrator restart. The normal application does not request elevation.
+
+          ### Downloads
+
+          - `Lumenox-Setup-win-x64.exe` installs for the current Windows user.
+          - `Lumenox-Portable-win-x64.zip` contains the application executable and its required runtime files.
+
+          ### SHA-256
+
+          $($hashLines -join "`n")
+
+          The `SHA256SUMS.txt` asset contains the same checksums. Read [installation, usage, and privacy details](https://github.com/Mustafa852/Lumenox#readme).
+          "@
+          $delimiter = "LUMENOX_RELEASE_BODY_$([Guid]::NewGuid().ToString('N'))"
+          "body<<$delimiter" >> $env:GITHUB_OUTPUT
+          $notes >> $env:GITHUB_OUTPUT
+          $delimiter >> $env:GITHUB_OUTPUT
+
       - name: Publish GitHub Release assets
-        if: steps.signing.outputs.enabled == 'true' || contains(env.RELEASE_TAG, '-alpha')
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
           name: Lumenox ${{ env.RELEASE_TAG }}
-          generate_release_notes: ${{ !contains(env.RELEASE_TAG, '-alpha') }}
-          prerelease: ${{ contains(env.RELEASE_TAG, '-alpha') }}
-          body: |
-            ## Lumenox 0.2.0-alpha
-
-            ${{ steps.signing.outputs.release_notice }}
-
-            ### Included in this pre-release
-
-            - Live overview for CPU load, memory use, detected GPU and connected displays.
-            - Hardware page for CPU, memory, drive capacity, and sensor readings exposed by supported hardware and drivers.
-            - Optional administrator restart for advanced motherboard and fan sensors; normal startup does not request elevation.
-            - Recommendations for higher supported display refresh rates, HDR, Game Mode, and the High Performance plan. Each change asks for confirmation.
-
-            Sensor availability depends on the computer and its drivers. Unsupported readings are reported as unavailable.
-
-            - **Privacy policy:** [PRIVACY.md](https://github.com/Mustafa852/Lumenox/blob/main/PRIVACY.md).
+          generate_release_notes: false
+          prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
+          body: ${{ steps.release-notes.outputs.body }}
           files: |
             artifacts/release/Lumenox-Setup-win-x64.exe
             artifacts/release/Lumenox-Portable-win-x64.zip
