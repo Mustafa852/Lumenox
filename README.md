@@ -15,11 +15,21 @@ The installed app checks GitHub Releases when it starts. If a newer version exis
 
 ## Publishing a release
 
-The GitHub Actions workflow builds the Windows installer and portable archive whenever a commit reaches the `main` or `master` branch. It automatically assigns an increasing `v0.1.N` release number and publishes both packages, generated release notes, and `SHA256SUMS.txt`. For a manually versioned release, pushing a tag such as `v1.0.0` publishes that version instead. No installer is built or uploaded by hand. The GitHub repository's **Settings → Actions → General → Workflow permissions** must allow read/write access so the workflow can publish Releases.
+The GitHub Actions workflow builds the Windows installer and portable archive whenever a commit reaches the `main` or `master` branch. It automatically assigns an increasing `v0.1.N` release number. A GitHub Release is published only when code signing is configured and completed; without signing credentials, CI builds the packages for validation and skips publishing. For a manually versioned release, pushing a tag such as `v1.0.0` selects that version. The GitHub repository's **Settings → Actions → General → Workflow permissions** must allow read/write access so the workflow can publish Releases.
 
 ### Code signing
 
-The release workflow can sign `Lumenox.exe`, the installer, and the Inno Setup uninstaller. Add the password-protected, publicly trusted Authenticode PFX as the `WINDOWS_SIGNING_CERT_BASE64` and `WINDOWS_SIGNING_CERT_PASSWORD` repository Actions secrets. The certificate is decoded only on the temporary GitHub Actions runner; never commit a PFX or its password. If these secrets are absent, CI can build the packages for validation but skips publishing a GitHub Release. Code signing identifies the publisher and helps reputation build over time, but does not guarantee that a new release will never show a SmartScreen warning or antivirus detection.
+## Code signing policy
+
+SignPath Foundation signing is pending approval and configuration. Until then, GitHub releases are not published by this workflow unless the existing Authenticode certificate secrets are configured.
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Committers and reviewers:** Mustafa852 (repository owner and current maintainer).
+- **Signing approver:** Mustafa852 (current maintainer; each release signing request will be reviewed before approval).
+- **Privacy policy:** [PRIVACY.md](PRIVACY.md).
+
+The release workflow can sign `Lumenox.exe`, the installer, and the Inno Setup uninstaller with a configured Authenticode certificate. Code signing identifies the publisher and helps reputation build over time, but does not guarantee that a new release will never show a SmartScreen warning or antivirus detection. The [latest downloads](https://github.com/Mustafa852/Lumenox/releases/latest) are published releases.
 
 ## Developer build
 
@@ -81,6 +91,6 @@ Dosyaları `Mustafa852/Lumenox` deposunun `main` dalına gönderdiğinde GitHub 
 
 ### Kod imzalama
 
-Release iş akışı `Lumenox.exe` dosyasını, kurulum paketini ve Inno Setup kaldırıcısını imzalayabilir. GitHub deposunda **Settings → Secrets and variables → Actions** altında kamuya güvenilir Authenticode PFX dosyasının Base64 içeriğini `WINDOWS_SIGNING_CERT_BASE64`, parolasını `WINDOWS_SIGNING_CERT_PASSWORD` adlı secret olarak tanımla. PFX dosyasını veya parolasını depoya yükleme. Secret’lar eklenmezse CI paketleri doğrulama için derler ancak GitHub Release yayımlamaz. Kod imzası yayıncıyı doğrular ve zamanla itibara katkı sağlar; yeni sürümlerde SmartScreen veya antivirüs uyarısı olmayacağını garanti etmez.
+SignPath Foundation başvurusu ve SignPath entegrasyonu henüz onay/bekleme aşamasındadır. Mevcut iş akışı, imzalama kimlik bilgisi yoksa paketleri doğrulama için derler ancak GitHub Release yayımlamaz. Kod imzası yayıncıyı doğrular ve zamanla itibara katkı sağlar; yeni sürümlerde SmartScreen veya antivirüs uyarısı olmayacağını garanti etmez.
 
 Şu an arayüz, gezinme, tema/dil kontrolleri ve güncelleme altyapısı hazır. Donanım taraması, monitör kontrolü ve Windows özelleştirmeleri henüz etkin değil. Uygulama yönetici izni istemeden başlar ve sistem ayarlarını değiştirmez.

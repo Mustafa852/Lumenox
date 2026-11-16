@@ -107,6 +107,36 @@ jobs:
           & $signToolFile.FullName verify /pa /all /v $appExe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # SignPath Foundation integration template (inactive until the project is
+      # approved and the repository variables/secrets plus artifact configuration
+      # are created in SignPath). See https://docs.signpath.io/trusted-build-systems/github.
+      # For an approved setup, uncomment/configure the app steps below. The raw
+      # artifact (archive: false) requires skip-decompress: true in the SignPath action.
+      # - name: Upload unsigned app for SignPath
+      #   id: upload-app
+      #   uses: actions/upload-artifact@v7
+      #   with:
+      #     name: lumenox-app-unsigned
+      #     path: artifacts/publish/win-x64/Lumenox.exe
+      #     archive: false
+      # - name: Submit Lumenox.exe for SignPath signing
+      #   id: signpath-app
+      #   uses: signpath/github-action-submit-signing-request@v3
+      #   with:
+      #     api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+      #     organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+      #     project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG }}'
+      #     signing-policy-slug: '${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}'
+      #     artifact-configuration-slug: '${{ vars.SIGNPATH_APP_ARTIFACT_CONFIGURATION }}'
+      #     github-artifact-id: '${{ steps.upload-app.outputs.artifact-id }}'
+      #     wait-for-completion: true
+      #     output-artifact-directory: .\artifacts\signpath\app
+      #     skip-decompress: true
+      # Replace artifacts/publish/win-x64/Lumenox.exe with the returned signed file
+      # before building the installer. A separate request/configuration is needed
+      # for Lumenox-Setup-win-x64.exe after Inno Setup creates it, before checksums
+      # and release upload. Set a separate artifact configuration for the installer.
+
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
 
@@ -155,6 +185,16 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Lumenox ${{ env.RELEASE_TAG }}
           generate_release_notes: true
+          body: |
+            ## Code signing policy
+
+            SignPath Foundation signing is pending approval and configuration. Check the downloaded file's digital signature for the publisher of this specific release.
+
+            Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+            - **Committers and reviewers:** Mustafa852 (repository owner and current maintainer).
+            - **Signing approver:** Mustafa852 (current maintainer; each signing request will be reviewed before approval).
+            - **Privacy policy:** [PRIVACY.md](https://github.com/Mustafa852/Lumenox/blob/main/PRIVACY.md).
           files: |
             artifacts/release/Lumenox-Setup-win-x64.exe
             artifacts/release/Lumenox-Portable-win-x64.zip
