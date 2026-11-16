@@ -1,0 +1,21 @@
+<UserControl x:Class="ControlCenter.App.Views.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="{DynamicResource Settings.Intro}" Style="{StaticResource BodyCopy}" Margin="0,0,0,22" />
+        <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Settings.Appearance.Title}" Style="{StaticResource PageHeading}" />
+                <TextBlock Text="{DynamicResource Settings.Appearance.Body}" Style="{StaticResource BodyCopy}" />
+                <TextBlock Text="{DynamicResource Settings.Language.Title}" Style="{StaticResource PageHeading}" Margin="0,24,0,6" />
+                <TextBlock Text="{DynamicResource Settings.Language.Body}" Style="{StaticResource BodyCopy}" />
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardBorder}" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Text="{DynamicResource Settings.Privacy.Title}" Style="{StaticResource PageHeading}" />
+                <TextBlock Text="{DynamicResource Settings.Privacy.Body}" Style="{StaticResource BodyCopy}" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

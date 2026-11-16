@@ -1,0 +1,67 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <sys:String x:Key="App.Name" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox</sys:String>
+    <sys:String x:Key="App.Tagline" xmlns:sys="clr-namespace:System;assembly=mscorlib">Your Windows toolkit</sys:String>
+    <sys:String x:Key="Nav.Overview" xmlns:sys="clr-namespace:System;assembly=mscorlib">Overview</sys:String>
+    <sys:String x:Key="Nav.Monitors" xmlns:sys="clr-namespace:System;assembly=mscorlib">Monitors</sys:String>
+    <sys:String x:Key="Nav.Hardware" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hardware &amp; Fans</sys:String>
+    <sys:String x:Key="Nav.Customization" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Tweaks</sys:String>
+    <sys:String x:Key="Nav.Settings" xmlns:sys="clr-namespace:System;assembly=mscorlib">Settings</sys:String>
+    <sys:String x:Key="Page.Overview.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Overview</sys:String>
+    <sys:String x:Key="Page.Overview.Subtitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">System status and recommendations, all in one place.</sys:String>
+    <sys:String x:Key="Page.Monitors.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Monitor Control Center</sys:String>
+    <sys:String x:Key="Page.Hardware.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hardware Monitoring</sys:String>
+    <sys:String x:Key="Page.Customization.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Tweaks</sys:String>
+    <sys:String x:Key="Page.Settings.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Settings</sys:String>
+    <sys:String x:Key="Common.NotConnected" xmlns:sys="clr-namespace:System;assembly=mscorlib">This module is not connected to hardware or Windows APIs yet.</sys:String>
+    <sys:String x:Key="Shell.Subtitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Local system control center</sys:String>
+    <sys:String x:Key="Shell.LocalStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Local and ready</sys:String>
+    <sys:String x:Key="Shell.Version" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox starter</sys:String>
+    <sys:String x:Key="Shell.ReadOnlyStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Starter build · No system changes are applied</sys:String>
+    <sys:String x:Key="Overview.Hero.Eyebrow" xmlns:sys="clr-namespace:System;assembly=mscorlib">STARTER BUILD</sys:String>
+    <sys:String x:Key="Overview.Hero.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Control center is ready. System scanning is next.</sys:String>
+    <sys:String x:Key="Overview.Hero.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Navigation, appearance, and language support are in place. Live hardware values will appear after read-only system discovery is implemented.</sys:String>
+    <sys:String x:Key="Overview.Section.System" xmlns:sys="clr-namespace:System;assembly=mscorlib">System summary</sys:String>
+    <sys:String x:Key="Overview.Card.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Processor</sys:String>
+    <sys:String x:Key="Overview.Card.Memory" xmlns:sys="clr-namespace:System;assembly=mscorlib">Memory</sys:String>
+    <sys:String x:Key="Overview.Card.Displays" xmlns:sys="clr-namespace:System;assembly=mscorlib">Displays</sys:String>
+    <sys:String x:Key="Overview.Card.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Waiting for discovery module</sys:String>
+    <sys:String x:Key="Overview.Advisor.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Smart system recommendations</sys:String>
+    <sys:String x:Key="Overview.Advisor.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The advisor will make recommendations after hardware and settings discovery is available.</sys:String>
+    <sys:String x:Key="Monitors.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Discover connected displays and manage the settings they report as supported.</sys:String>
+    <sys:String x:Key="Monitors.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">No displays discovered yet</sys:String>
+    <sys:String x:Key="Monitors.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">DDC/CI and Windows DisplayConfig integration will be added in a later step.</sys:String>
+    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Planned: display details, brightness, contrast, HDR, and refresh rate (subject to device support).</sys:String>
+    <sys:String x:Key="Hardware.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Telemetry will be read live from sensors supported by the current hardware.</sys:String>
+    <sys:String x:Key="Hardware.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Processor</sys:String>
+    <sys:String x:Key="Hardware.Gpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Graphics card</sys:String>
+    <sys:String x:Key="Hardware.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Live sensor connection is not implemented yet.</sys:String>
+    <sys:String x:Key="Hardware.Fans" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fans</sys:String>
+    <sys:String x:Key="Hardware.Fans.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fan controls will be shown only when the vendor and hardware support them safely.</sys:String>
+    <sys:String x:Key="Hardware.Note" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sensor access depends on hardware, drivers, and sometimes administrator privileges.</sys:String>
+    <sys:String x:Key="Customization.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Each setting will be presented as an explained, backed-up, reversible change.</sys:String>
+    <sys:String x:Key="Customization.Safety.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Safety policy is in place</sys:String>
+    <sys:String x:Key="Customization.Safety.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Before offering a change, the current value must be backed up; the app must ask for explicit consent and provide a restore path.</sys:String>
+    <sys:String x:Key="Customization.Section" xmlns:sys="clr-namespace:System;assembly=mscorlib">Settings catalog</sys:String>
+    <sys:String x:Key="Customization.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">No settings have been added</sys:String>
+    <sys:String x:Key="Customization.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">This area will open after safe backup and rollback support for registry and system settings is ready.</sys:String>
+    <sys:String x:Key="Settings.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Appearance and language controls are in the upper-right corner.</sys:String>
+    <sys:String x:Key="Settings.Appearance.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Appearance</sys:String>
+    <sys:String x:Key="Settings.Appearance.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The light/dark control updates WPF-UI appearance and the app color palette.</sys:String>
+    <sys:String x:Key="Settings.Language.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Language</sys:String>
+    <sys:String x:Key="Settings.Language.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The interface uses Turkish and English resource dictionaries. The language control switches immediately.</sys:String>
+    <sys:String x:Key="Settings.Privacy.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Privacy and operating mode</sys:String>
+    <sys:String x:Key="Settings.Privacy.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The app starts as a standard user. This starter sends no system data and changes no Windows settings.</sys:String>
+    <sys:String x:Key="Update.Button.Check" xmlns:sys="clr-namespace:System;assembly=mscorlib">Check for updates</sys:String>
+    <sys:String x:Key="Update.Button.Checking" xmlns:sys="clr-namespace:System;assembly=mscorlib">Checking…</sys:String>
+    <sys:String x:Key="Update.Button.UpToDate" xmlns:sys="clr-namespace:System;assembly=mscorlib">Up to date</sys:String>
+    <sys:String x:Key="Update.Button.Available" xmlns:sys="clr-namespace:System;assembly=mscorlib">Update · {0}</sys:String>
+    <sys:String x:Key="Update.Button.Downloading" xmlns:sys="clr-namespace:System;assembly=mscorlib">Downloading…</sys:String>
+    <sys:String x:Key="Update.Status.Checking" xmlns:sys="clr-namespace:System;assembly=mscorlib">Checking for a new version.</sys:String>
+    <sys:String x:Key="Update.Status.Available" xmlns:sys="clr-namespace:System;assembly=mscorlib">A new version is ready. Click Update to install it.</sys:String>
+    <sys:String x:Key="Update.Status.UpToDate" xmlns:sys="clr-namespace:System;assembly=mscorlib">You are using the latest version.</sys:String>
+    <sys:String x:Key="Update.Status.NotPublished" xmlns:sys="clr-namespace:System;assembly=mscorlib">No release has been published on GitHub yet.</sys:String>
+    <sys:String x:Key="Update.Status.Error" xmlns:sys="clr-namespace:System;assembly=mscorlib">Could not check for updates. Check your internet connection.</sys:String>
+    <sys:String x:Key="Update.Status.InstallError" xmlns:sys="clr-namespace:System;assembly=mscorlib">The update could not be downloaded or verified.</sys:String>
+    <sys:String x:Key="Update.Status.Installing" xmlns:sys="clr-namespace:System;assembly=mscorlib">Installing the update.</sys:String>
+</ResourceDictionary>

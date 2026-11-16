@@ -1,0 +1,96 @@
+name: Build and publish Windows release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore .\ControlCenter.sln
+
+      - name: Choose release version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+            $version = $tag.TrimStart('v')
+          } else {
+            $version = "0.1.$env:GITHUB_RUN_NUMBER"
+            $tag = "v$version"
+          }
+          "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+
+      - name: Publish self-contained single-file app
+        shell: pwsh
+        run: |
+          dotnet publish .\src\ControlCenter.App\ControlCenter.App.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --output .\artifacts\publish\win-x64 `
+            -p:Version=$env:RELEASE_VERSION `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:PublishTrimmed=false `
+            -p:DebugType=none `
+            -p:DebugSymbols=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path ".\artifacts\release" | Out-Null
+          $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
+          $iscc = Join-Path $programFilesX86 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc ".\installer\Lumenox.iss" "/DAppVersion=$env:RELEASE_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $releaseDir = ".\artifacts\release"
+          Copy-Item ".\artifacts\publish\win-x64\Lumenox.exe" `
+            (Join-Path $releaseDir "Lumenox-Portable-win-x64.exe")
+
+          $assetNames = @("Lumenox-Setup-win-x64.exe", "Lumenox-Portable-win-x64.exe")
+          $checksums = foreach ($assetName in $assetNames) {
+            $assetPath = Join-Path $releaseDir $assetName
+            $hash = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $assetName"
+          }
+          Set-Content -LiteralPath (Join-Path $releaseDir "SHA256SUMS.txt") `
+            -Value $checksums -Encoding ascii
+
+      - name: Publish GitHub Release assets
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Lumenox ${{ env.RELEASE_TAG }}
+          generate_release_notes: true
+          files: |
+            artifacts/release/Lumenox-Setup-win-x64.exe
+            artifacts/release/Lumenox-Portable-win-x64.exe
+            artifacts/release/SHA256SUMS.txt

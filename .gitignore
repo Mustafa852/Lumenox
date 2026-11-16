@@ -1,0 +1,22 @@
+# Build output
+**/bin/
+**/obj/
+artifacts/
+publish/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.cache
+
+# Local settings and user data
+*.local.json
+*.backup.json
+*.restorepoint
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

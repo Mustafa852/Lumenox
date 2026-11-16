@@ -1,0 +1,67 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <sys:String x:Key="App.Name" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox</sys:String>
+    <sys:String x:Key="App.Tagline" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows araç kutunuz</sys:String>
+    <sys:String x:Key="Nav.Overview" xmlns:sys="clr-namespace:System;assembly=mscorlib">Genel Bakış</sys:String>
+    <sys:String x:Key="Nav.Monitors" xmlns:sys="clr-namespace:System;assembly=mscorlib">Monitörler</sys:String>
+    <sys:String x:Key="Nav.Hardware" xmlns:sys="clr-namespace:System;assembly=mscorlib">Donanım ve Fanlar</sys:String>
+    <sys:String x:Key="Nav.Customization" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Özelleştirme</sys:String>
+    <sys:String x:Key="Nav.Settings" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ayarlar</sys:String>
+    <sys:String x:Key="Page.Overview.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Genel Bakış</sys:String>
+    <sys:String x:Key="Page.Overview.Subtitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sistem durumunuz ve önerileriniz tek yerde.</sys:String>
+    <sys:String x:Key="Page.Monitors.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Monitör Kontrol Merkezi</sys:String>
+    <sys:String x:Key="Page.Hardware.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Donanım İzleme</sys:String>
+    <sys:String x:Key="Page.Customization.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Özelleştirme</sys:String>
+    <sys:String x:Key="Page.Settings.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ayarlar</sys:String>
+    <sys:String x:Key="Common.NotConnected" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bu modül henüz donanım veya Windows API'sine bağlanmadı.</sys:String>
+    <sys:String x:Key="Shell.Subtitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yerel sistem kontrol merkezi</sys:String>
+    <sys:String x:Key="Shell.LocalStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yerel ve hazır</sys:String>
+    <sys:String x:Key="Shell.Version" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox başlangıç sürümü</sys:String>
+    <sys:String x:Key="Shell.ReadOnlyStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Başlangıç sürümü · Sistem değişikliği yapılmıyor</sys:String>
+    <sys:String x:Key="Overview.Hero.Eyebrow" xmlns:sys="clr-namespace:System;assembly=mscorlib">BAŞLANGIÇ SÜRÜMÜ</sys:String>
+    <sys:String x:Key="Overview.Hero.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kontrol merkezi hazır. Tarama modülü sırada.</sys:String>
+    <sys:String x:Key="Overview.Hero.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bu sürümde gezinme, görünüm ve dil altyapısı hazır. Gerçek donanım değerleri, sistemden okuma modülleri eklendikten sonra gösterilecek.</sys:String>
+    <sys:String x:Key="Overview.Section.System" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sistem Özeti</sys:String>
+    <sys:String x:Key="Overview.Card.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlemci</sys:String>
+    <sys:String x:Key="Overview.Card.Memory" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bellek</sys:String>
+    <sys:String x:Key="Overview.Card.Displays" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekranlar</sys:String>
+    <sys:String x:Key="Overview.Card.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Tarama modülü bekleniyor</sys:String>
+    <sys:String x:Key="Overview.Advisor.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Akıllı sistem önerileri</sys:String>
+    <sys:String x:Key="Overview.Advisor.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Öneri motoru donanım ve ayar taraması tamamlandıktan sonra öneri sunacak.</sys:String>
+    <sys:String x:Key="Monitors.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bağlı ekranlarınızı keşfedin ve desteklenen ayarlarını yönetin.</sys:String>
+    <sys:String x:Key="Monitors.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Henüz ekran keşfedilmedi</sys:String>
+    <sys:String x:Key="Monitors.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">DDC/CI ve Windows DisplayConfig bağlantıları sonraki geliştirme aşamasında eklenecek.</sys:String>
+    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Planlanan: ekran bilgisi, parlaklık, kontrast, HDR ve yenileme hızı (ekran desteğine bağlı).</sys:String>
+    <sys:String x:Key="Hardware.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Telemetri, desteklenen sensörlerden gerçek zamanlı okunacak.</sys:String>
+    <sys:String x:Key="Hardware.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlemci</sys:String>
+    <sys:String x:Key="Hardware.Gpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran Kartı</sys:String>
+    <sys:String x:Key="Hardware.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Canlı sensör bağlantısı henüz kurulmadı.</sys:String>
+    <sys:String x:Key="Hardware.Fans" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fanlar</sys:String>
+    <sys:String x:Key="Hardware.Fans.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fan kontrolü yalnızca üretici ve donanım güvenli biçimde destekliyorsa sunulacak.</sys:String>
+    <sys:String x:Key="Hardware.Note" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sensör erişimi donanıma, sürücüye ve bazı durumlarda yönetici iznine bağlıdır.</sys:String>
+    <sys:String x:Key="Customization.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Her ayar açıklanabilir, yedeklenebilir ve geri alınabilir bir işlem olarak sunulacak.</sys:String>
+    <sys:String x:Key="Customization.Safety.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güvenlik ilkesi etkin</sys:String>
+    <sys:String x:Key="Customization.Safety.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bir ayar değişikliği sunulmadan önce mevcut değer yedeklenmeli; uygulama açık kullanıcı onayı istemeli ve geri yükleme sağlamalıdır.</sys:String>
+    <sys:String x:Key="Customization.Section" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ayar Kataloğu</sys:String>
+    <sys:String x:Key="Customization.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Henüz ayar eklenmedi</sys:String>
+    <sys:String x:Key="Customization.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kayıt defteri ve sistem ayarları için güvenli yedekleme/geri alma altyapısı kurulunca açılacak.</sys:String>
+    <sys:String x:Key="Settings.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Görünüm ve dil kontrolleri pencerenin sağ üstündedir.</sys:String>
+    <sys:String x:Key="Settings.Appearance.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Görünüm</sys:String>
+    <sys:String x:Key="Settings.Appearance.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Açık/koyu tema düğmesi WPF-UI görünümünü ve uygulama renk paletini değiştirir.</sys:String>
+    <sys:String x:Key="Settings.Language.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Dil</sys:String>
+    <sys:String x:Key="Settings.Language.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Arayüz Türkçe ve İngilizce kaynak sözlükleri kullanır. Dil düğmesi anında geçiş yapar.</sys:String>
+    <sys:String x:Key="Settings.Privacy.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Gizlilik ve çalışma ilkesi</sys:String>
+    <sys:String x:Key="Settings.Privacy.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Uygulama standart kullanıcı olarak başlar. Başlangıç sürümü sistem verisi göndermez ve Windows ayarlarını değiştirmez.</sys:String>
+    <sys:String x:Key="Update.Button.Check" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güncellemeleri denetle</sys:String>
+    <sys:String x:Key="Update.Button.Checking" xmlns:sys="clr-namespace:System;assembly=mscorlib">Denetleniyor…</sys:String>
+    <sys:String x:Key="Update.Button.UpToDate" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güncel</sys:String>
+    <sys:String x:Key="Update.Button.Available" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güncelle · {0}</sys:String>
+    <sys:String x:Key="Update.Button.Downloading" xmlns:sys="clr-namespace:System;assembly=mscorlib">İndiriliyor…</sys:String>
+    <sys:String x:Key="Update.Status.Checking" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yeni sürüm kontrol ediliyor.</sys:String>
+    <sys:String x:Key="Update.Status.Available" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yeni sürüm hazır. Kurmak için Güncelle’ye tıklayın.</sys:String>
+    <sys:String x:Key="Update.Status.UpToDate" xmlns:sys="clr-namespace:System;assembly=mscorlib">En son sürümü kullanıyorsunuz.</sys:String>
+    <sys:String x:Key="Update.Status.NotPublished" xmlns:sys="clr-namespace:System;assembly=mscorlib">GitHub’da henüz bir sürüm yayınlanmadı.</sys:String>
+    <sys:String x:Key="Update.Status.Error" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güncelleme kontrolü yapılamadı. İnternet bağlantısını kontrol edin.</sys:String>
+    <sys:String x:Key="Update.Status.InstallError" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güncelleme indirilemedi veya doğrulanamadı.</sys:String>
+    <sys:String x:Key="Update.Status.Installing" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güncelleme kuruluyor.</sys:String>
+</ResourceDictionary>

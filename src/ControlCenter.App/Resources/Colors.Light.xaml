@@ -1,0 +1,13 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="App.WindowBackground" Color="#F4F6FA" />
+    <SolidColorBrush x:Key="App.SidebarBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="App.CardBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="App.CardHover" Color="#F0F4FA" />
+    <SolidColorBrush x:Key="App.Border" Color="#E0E5ED" />
+    <SolidColorBrush x:Key="App.Foreground" Color="#1B2430" />
+    <SolidColorBrush x:Key="App.SecondaryForeground" Color="#647184" />
+    <SolidColorBrush x:Key="App.Accent" Color="#1769D2" />
+    <SolidColorBrush x:Key="App.AccentSoft" Color="#E4F0FF" />
+    <SolidColorBrush x:Key="App.Success" Color="#117A57" />
+</ResourceDictionary>
