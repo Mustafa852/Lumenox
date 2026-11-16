@@ -5,7 +5,10 @@
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <PublishSingleFile>false</PublishSingleFile>
+    <UseWindowsForms>true</UseWindowsForms>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\brand\Lumenox.ico</ApplicationIcon>
     <RootNamespace>ControlCenter.App</RootNamespace>
     <AssemblyName>Lumenox</AssemblyName>
     <Version>0.1.0</Version>
@@ -26,5 +29,9 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="UpdateRepository.json" LogicalName="ControlCenter.App.UpdateRepository.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\brand\Lumenox-icon.png" Link="Resources\Brand\Lumenox-icon.png" />
+    <Content Include="..\..\assets\brand\Lumenox.ico" Link="Lumenox.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 </Project>

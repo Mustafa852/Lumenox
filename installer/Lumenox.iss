@@ -2,6 +2,9 @@
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
+#ifndef AppFileVersion
+  #define AppFileVersion "0.1.0.0"
+#endif
 #define AppExeName "Lumenox.exe"
 #ifndef PublishDir
   #define PublishDir "..\artifacts\publish\win-x64"
@@ -12,6 +15,7 @@ AppId={{FCBBCE4C-BC92-4858-AE16-E6C0F7913425}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Mustafa852
+SetupIconFile=..\assets\brand\Lumenox.ico
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 UninstallDisplayIcon={app}\{#AppExeName}
@@ -26,7 +30,7 @@ Compression=lzma2/normal
 SolidCompression=no
 WizardStyle=modern
 DisableProgramGroupPage=yes
-VersionInfoVersion={#AppVersion}.0
+VersionInfoVersion={#AppFileVersion}
 VersionInfoProductName={#AppName}
 VersionInfoDescription=Lumenox Windows application installer
 VersionInfoCompany=Mustafa852

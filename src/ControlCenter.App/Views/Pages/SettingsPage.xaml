@@ -15,6 +15,11 @@
             <StackPanel>
                 <TextBlock Text="{DynamicResource Settings.Privacy.Title}" Style="{StaticResource PageHeading}" />
                 <TextBlock Text="{DynamicResource Settings.Privacy.Body}" Style="{StaticResource BodyCopy}" />
+                <TextBlock Text="{DynamicResource Settings.Behavior.Title}" Style="{StaticResource PageHeading}" Margin="0,24,0,6" />
+                <CheckBox x:Name="MinimizeToTrayCheckBox" Content="{DynamicResource Settings.Tray.Label}"
+                          IsChecked="False" Checked="MinimizeToTrayCheckBox_Changed"
+                          Unchecked="MinimizeToTrayCheckBox_Changed" />
+                <TextBlock Text="{DynamicResource Settings.Tray.Body}" Style="{StaticResource BodyCopy}" Margin="0,6,0,0" />
             </StackPanel>
         </Border>
     </StackPanel>

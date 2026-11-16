@@ -4,11 +4,21 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:pages="clr-namespace:ControlCenter.App.Views.Pages"
                  Title="Lumenox" Width="1360" Height="860"
-                 MinWidth="1080" MinHeight="700"
+                 MinWidth="800" MinHeight="560" ResizeMode="CanResize"
+                 ExtendsContentIntoTitleBar="True"
                  WindowStartupLocation="CenterScreen"
                  Background="{DynamicResource App.WindowBackground}"
                  Foreground="{DynamicResource App.Foreground}">
     <Grid Background="{DynamicResource App.WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ui:TitleBar x:Name="AppTitleBar" Grid.Row="0" Title="Lumenox"
+                     Icon="{ui:ImageIcon 'pack://application:,,,/Lumenox;component/Resources/Brand/Lumenox-icon.png'}"
+                     ShowMinimize="True" ShowMaximize="True" ShowClose="True"
+                     CanMaximize="True" />
+        <Grid Grid.Row="1" Background="{DynamicResource App.WindowBackground}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="248" />
             <ColumnDefinition Width="*" />
@@ -26,10 +36,8 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource App.AccentSoft}">
-                        <ui:SymbolIcon Symbol="Settings24" Foreground="{DynamicResource App.Accent}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Image Width="38" Height="38" Source="{StaticResource LumenoxAppIcon}"
+                           Stretch="Uniform" AutomationProperties.Name="Lumenox" />
                     <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource App.Name}" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource App.Foreground}" />
@@ -58,7 +66,7 @@
                     <Button x:Name="SettingsNav" Tag="{x:Type pages:SettingsPage}" Click="Navigate_Click" Style="{StaticResource NavButton}">
                         <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Settings24" Width="20" Margin="0,0,12,0"/><TextBlock Text="{DynamicResource Nav.Settings}" /></StackPanel>
                     </Button>
-                    <TextBlock Text="LUMENOX · 0.1" FontSize="10"
+                    <TextBlock Text="LUMENOX · WINDOWS" FontSize="10"
                                Foreground="{DynamicResource App.SecondaryForeground}" Margin="14,16,0,0" />
                 </StackPanel>
             </Grid>
@@ -97,7 +105,7 @@
                         <TextBlock x:Name="LanguageButtonText" Text="EN" FontSize="12" FontWeight="SemiBold" />
                     </Button>
                     <Button Style="{StaticResource HeaderButton}" Click="Theme_Click">
-                        <TextBlock Text="◐" FontSize="16" Foreground="{DynamicResource App.SecondaryForeground}" />
+                        <ui:SymbolIcon Symbol="DarkTheme24" Width="18" Foreground="{DynamicResource App.SecondaryForeground}" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -109,6 +117,7 @@
                 <TextBlock HorizontalAlignment="Right" Text="{DynamicResource Shell.Version}" FontSize="11"
                            Foreground="{DynamicResource App.SecondaryForeground}" />
             </Grid>
+        </Grid>
         </Grid>
     </Grid>
 </ui:FluentWindow>

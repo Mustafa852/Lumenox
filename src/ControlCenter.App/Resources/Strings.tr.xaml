@@ -13,45 +13,160 @@
     <sys:String x:Key="Page.Hardware.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Donanım İzleme</sys:String>
     <sys:String x:Key="Page.Customization.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Özelleştirme</sys:String>
     <sys:String x:Key="Page.Settings.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ayarlar</sys:String>
-    <sys:String x:Key="Common.NotConnected" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bu modül henüz donanım veya Windows API'sine bağlanmadı.</sys:String>
+    <sys:String x:Key="Common.NotConnected" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bu özellik bağlı donanım veya Windows sürücüsü tarafından desteklenmiyor.</sys:String>
     <sys:String x:Key="Shell.Subtitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yerel sistem kontrol merkezi</sys:String>
     <sys:String x:Key="Shell.LocalStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yerel ve hazır</sys:String>
-    <sys:String x:Key="Shell.Version" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox başlangıç sürümü</sys:String>
-    <sys:String x:Key="Shell.ReadOnlyStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Başlangıç sürümü · Sistem değişikliği yapılmıyor</sys:String>
-    <sys:String x:Key="Overview.Hero.Eyebrow" xmlns:sys="clr-namespace:System;assembly=mscorlib">BAŞLANGIÇ SÜRÜMÜ</sys:String>
-    <sys:String x:Key="Overview.Hero.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kontrol merkezi hazır. Tarama modülü sırada.</sys:String>
-    <sys:String x:Key="Overview.Hero.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bu sürümde gezinme, görünüm ve dil altyapısı hazır. Gerçek donanım değerleri, sistemden okuma modülleri eklendikten sonra gösterilecek.</sys:String>
+    <sys:String x:Key="Shell.Version" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox · Windows kontrol merkezi</sys:String>
+    <sys:String x:Key="Shell.ReadOnlyStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows değişiklikleri yalnızca onayınızla yapılır.</sys:String>
+    <sys:String x:Key="Overview.Hero.Eyebrow" xmlns:sys="clr-namespace:System;assembly=mscorlib">CANLI SİSTEM DURUMU</sys:String>
+    <sys:String x:Key="Overview.Hero.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox sisteminizi yerel olarak izliyor.</sys:String>
+    <sys:String x:Key="Overview.Hero.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Donanım değerleri Windows ve desteklenen sensörlerden okunur. Öneriler, algılanan özelliklere göre gösterilir.</sys:String>
     <sys:String x:Key="Overview.Section.System" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sistem Özeti</sys:String>
     <sys:String x:Key="Overview.Card.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlemci</sys:String>
     <sys:String x:Key="Overview.Card.Memory" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bellek</sys:String>
     <sys:String x:Key="Overview.Card.Displays" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekranlar</sys:String>
-    <sys:String x:Key="Overview.Card.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Tarama modülü bekleniyor</sys:String>
+    <sys:String x:Key="Overview.Card.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Veri okunamadı veya özellik desteklenmiyor</sys:String>
     <sys:String x:Key="Overview.Advisor.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Akıllı sistem önerileri</sys:String>
-    <sys:String x:Key="Overview.Advisor.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Öneri motoru donanım ve ayar taraması tamamlandıktan sonra öneri sunacak.</sys:String>
-    <sys:String x:Key="Monitors.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bağlı ekranlarınızı keşfedin ve desteklenen ayarlarını yönetin.</sys:String>
-    <sys:String x:Key="Monitors.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Henüz ekran keşfedilmedi</sys:String>
-    <sys:String x:Key="Monitors.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">DDC/CI ve Windows DisplayConfig bağlantıları sonraki geliştirme aşamasında eklenecek.</sys:String>
-    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Planlanan: ekran bilgisi, parlaklık, kontrast, HDR ve yenileme hızı (ekran desteğine bağlı).</sys:String>
-    <sys:String x:Key="Hardware.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Telemetri, desteklenen sensörlerden gerçek zamanlı okunacak.</sys:String>
+    <sys:String x:Key="Overview.Advisor.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran, güç planı ve Windows ayarlarını tarıyor.</sys:String>
+    <sys:String x:Key="Overview.Card.Gpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran kartı</sys:String>
+    <sys:String x:Key="Overview.ValueUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Veri kullanılamıyor</sys:String>
+    <sys:String x:Key="Overview.CpuUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Anlık kullanım % {0}</sys:String>
+    <sys:String x:Key="Overview.MemoryUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bellek kullanım oranı % {0}</sys:String>
+    <sys:String x:Key="Overview.GpuUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU yükü % {0}</sys:String>
+    <sys:String x:Key="Overview.GpuUsageUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU yük sensörü bildirilmedi.</sys:String>
+    <sys:String x:Key="Overview.NoDisplays" xmlns:sys="clr-namespace:System;assembly=mscorlib">Etkin ekran bulunamadı</sys:String>
+    <sys:String x:Key="Overview.DisplayStatusUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows etkin ekran bildirmedi.</sys:String>
+    <sys:String x:Key="Overview.DisplayCount" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} ekran bağlı</sys:String>
+    <sys:String x:Key="Overview.Status.Error" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sistem taraması tamamlanamadı: {0}</sys:String>
+    <sys:String x:Key="Overview.Advisor.None" xmlns:sys="clr-namespace:System;assembly=mscorlib">Mevcut donanım ve ayarlara göre uygulanabilir öneri yok.</sys:String>
+    <sys:String x:Key="Overview.Advisor.Count" xmlns:sys="clr-namespace:System;assembly=mscorlib">Uygulanabilir öneri: {0}</sys:String>
+    <sys:String x:Key="Overview.Advisor.Refresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0}, {1} Hz değerine kadar destek bildiriyor.</sys:String>
+    <sys:String x:Key="Overview.Advisor.Hdr" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} HDR destekliyor; Windows'ta HDR kapalı.</sys:String>
+    <sys:String x:Key="Overview.Advisor.GameMode" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Oyun Modu kapalı.</sys:String>
+    <sys:String x:Key="Overview.Advisor.PowerPlan" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yüksek Performans güç planı etkin değil.</sys:String>
+    <sys:String x:Key="Overview.Advisor.ApplyRefresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hz değerini yükselt</sys:String>
+    <sys:String x:Key="Overview.Advisor.ApplyHdr" xmlns:sys="clr-namespace:System;assembly=mscorlib">HDR'yi aç</sys:String>
+    <sys:String x:Key="Overview.Advisor.ApplyGameMode" xmlns:sys="clr-namespace:System;assembly=mscorlib">Oyun Modu'nu aç</sys:String>
+    <sys:String x:Key="Overview.Advisor.ApplyPowerPlan" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yüksek Performans'ı seç</sys:String>
+    <sys:String x:Key="Overview.Advisor.Applying" xmlns:sys="clr-namespace:System;assembly=mscorlib">Öneri uygulanıyor…</sys:String>
+    <sys:String x:Key="Monitors.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows'un algıladığı ekranları ve her ekranın desteklediği kontrolleri yönetin.</sys:String>
+    <sys:String x:Key="Monitors.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows etkin ekran bildirmedi</sys:String>
+    <sys:String x:Key="Monitors.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran bağlantısını kontrol edip Yenile'ye basın.</sys:String>
+    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Parlaklık ve kontrast DDC/CI ya da dizüstü WMI desteğine; HDR ve yenileme hızı ekran ve sürücüye bağlıdır.</sys:String>
+    <sys:String x:Key="Hardware.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlemci, bellek ve disk bilgileri Windows'tan; sıcaklık ve fan verileri desteklenen donanım sensörlerinden okunur.</sys:String>
     <sys:String x:Key="Hardware.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlemci</sys:String>
     <sys:String x:Key="Hardware.Gpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran Kartı</sys:String>
-    <sys:String x:Key="Hardware.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Canlı sensör bağlantısı henüz kurulmadı.</sys:String>
+    <sys:String x:Key="Hardware.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sensörler okunuyor…</sys:String>
     <sys:String x:Key="Hardware.Fans" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fanlar</sys:String>
-    <sys:String x:Key="Hardware.Fans.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fan kontrolü yalnızca üretici ve donanım güvenli biçimde destekliyorsa sunulacak.</sys:String>
-    <sys:String x:Key="Hardware.Note" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sensör erişimi donanıma, sürücüye ve bazı durumlarda yönetici iznine bağlıdır.</sys:String>
-    <sys:String x:Key="Customization.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Her ayar açıklanabilir, yedeklenebilir ve geri alınabilir bir işlem olarak sunulacak.</sys:String>
-    <sys:String x:Key="Customization.Safety.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güvenlik ilkesi etkin</sys:String>
-    <sys:String x:Key="Customization.Safety.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bir ayar değişikliği sunulmadan önce mevcut değer yedeklenmeli; uygulama açık kullanıcı onayı istemeli ve geri yükleme sağlamalıdır.</sys:String>
-    <sys:String x:Key="Customization.Section" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ayar Kataloğu</sys:String>
-    <sys:String x:Key="Customization.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Henüz ayar eklenmedi</sys:String>
-    <sys:String x:Key="Customization.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kayıt defteri ve sistem ayarları için güvenli yedekleme/geri alma altyapısı kurulunca açılacak.</sys:String>
+    <sys:String x:Key="Hardware.Fans.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fan hızını yalnızca donanımın bildirdiği sensörlerden gösterir. Lumenox fan eğrisi veya hız ayarını değiştirmez.</sys:String>
+    <sys:String x:Key="Hardware.Note" xmlns:sys="clr-namespace:System;assembly=mscorlib">CPU/RAM/disk değerleri standart yetkiyle okunur. Anakart ve fan sensörleri isteğe bağlı yönetici modunda okunabilir; sensör erişimi donanıma ve sürücüye bağlıdır.</sys:String>
+    <sys:String x:Key="Customization.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Her işlem ayrı onay ister. Mevcut değerler değişiklikten önce %AppData%\Lumenox altında yedeklenir.</sys:String>
+    <sys:String x:Key="Customization.Safety.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Geri alınabilir Windows ayarları</sys:String>
+    <sys:String x:Key="Customization.Safety.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bir ayarı uygulamadan önce ne değişeceğini görür ve onaylarsınız. Kaydedilen yedekleri aşağıdaki düğmeyle geri yükleyebilirsiniz.</sys:String>
+    <sys:String x:Key="Customization.Section" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Ayarları</sys:String>
+    <sys:String x:Key="Customization.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ayarlar yükleniyor</sys:String>
+    <sys:String x:Key="Customization.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bir işlem uygulamadan önce onay alınır.</sys:String>
     <sys:String x:Key="Settings.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Görünüm ve dil kontrolleri pencerenin sağ üstündedir.</sys:String>
     <sys:String x:Key="Settings.Appearance.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Görünüm</sys:String>
     <sys:String x:Key="Settings.Appearance.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Açık/koyu tema düğmesi WPF-UI görünümünü ve uygulama renk paletini değiştirir.</sys:String>
     <sys:String x:Key="Settings.Language.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Dil</sys:String>
     <sys:String x:Key="Settings.Language.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Arayüz Türkçe ve İngilizce kaynak sözlükleri kullanır. Dil düğmesi anında geçiş yapar.</sys:String>
     <sys:String x:Key="Settings.Privacy.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Gizlilik ve çalışma ilkesi</sys:String>
-    <sys:String x:Key="Settings.Privacy.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Uygulama standart kullanıcı olarak başlar. Başlangıç sürümü sistem verisi göndermez ve Windows ayarlarını değiştirmez.</sys:String>
+    <sys:String x:Key="Settings.Privacy.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Donanım değerleri yerel olarak işlenir. Lumenox, güncellemeleri kontrol etmek ve yalnızca güncellemeyi siz başlattığınızda dosyaları indirmek için GitHub Releases'e bağlanır. Windows değişiklikleri onayınızla yapılır ve kaydedilen yedekten geri alınabilir.</sys:String>
+    <sys:String x:Key="Settings.Behavior.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Pencere davranışı</sys:String>
+    <sys:String x:Key="Settings.Tray.Label" xmlns:sys="clr-namespace:System;assembly=mscorlib">Küçült düğmesine basınca sistem tepsisine küçült</sys:String>
+    <sys:String x:Key="Settings.Tray.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Tepsi simgesine sol tıklayarak pencereyi geri açabilir veya tepsi menüsünden uygulamadan çıkabilirsiniz.</sys:String>
+    <sys:String x:Key="Settings.SaveError.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ayar kaydedilemedi</sys:String>
+    <sys:String x:Key="Common.On" xmlns:sys="clr-namespace:System;assembly=mscorlib">Açık</sys:String>
+    <sys:String x:Key="Common.Off" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kapalı</sys:String>
+    <sys:String x:Key="Hardware.NotDetected" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU adı okunamadı</sys:String>
+    <sys:String x:Key="Hardware.ValueUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kullanılamıyor</sys:String>
+    <sys:String x:Key="Hardware.CpuUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kullanım % {0}</sys:String>
+    <sys:String x:Key="Hardware.MemoryUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kullanım % {0}</sys:String>
+    <sys:String x:Key="Hardware.Memory" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bellek kullanımı</sys:String>
+    <sys:String x:Key="Hardware.Storage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yerel diskler</sys:String>
+    <sys:String x:Key="Hardware.DiskUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hazır yerel disk bulunamadı.</sys:String>
+    <sys:String x:Key="Hardware.Sensors" xmlns:sys="clr-namespace:System;assembly=mscorlib">Algılanan sensörler</sys:String>
+    <sys:String x:Key="Hardware.SensorsUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bu bilgisayar desteklenen sıcaklık, yük, saat, güç veya fan sensörü bildirmedi.</sys:String>
+    <sys:String x:Key="Hardware.StatusUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sensör durumu alınamadı.</sys:String>
+    <sys:String x:Key="Hardware.Temperature" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sıcaklık</sys:String>
+    <sys:String x:Key="Hardware.CpuTemperatureUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">CPU sıcaklık sensörü bildirilmedi.</sys:String>
+    <sys:String x:Key="Hardware.GpuTemperatureUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU sıcaklık sensörü bildirilmedi.</sys:String>
+    <sys:String x:Key="Hardware.GpuUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU yükü % {0}</sys:String>
+    <sys:String x:Key="Hardware.GpuUsageUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU yük sensörü bildirilmedi.</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Gelişmiş sensör erişimi</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bazı anakart ve fan denetleyicileri sensörlerini yalnızca yönetici yetkisiyle açar. Bu düğme uygulamayı yeniden başlatırken Windows onayı ister; uygulamanın normal açılışı standart yetkide kalır.</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Gelişmiş sensörler için yönetici olarak yeniden başlat</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Active" xmlns:sys="clr-namespace:System;assembly=mscorlib">Gelişmiş sensör modu yönetici yetkisiyle çalışıyor.</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Anakart/fan sensörlerine erişmek için Lumenox yeniden başlayacak ve Windows yönetici onayı isteyecek. Yalnızca güvendiğiniz bir bilgisayarda onaylayın. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Hardware.Advanced.LaunchError" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox yeniden başlatılamadı.</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Cancelled" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows yönetici izni verilmedi; uygulama standart yetkiyle çalışmaya devam ediyor.</sys:String>
+    <sys:String x:Key="Monitors.Refresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekranları yenile</sys:String>
+    <sys:String x:Key="Monitors.SyncBrightness" xmlns:sys="clr-namespace:System;assembly=mscorlib">Parlaklığı eşitle</sys:String>
+    <sys:String x:Key="Monitors.Profile.Game" xmlns:sys="clr-namespace:System;assembly=mscorlib">Oyun profili</sys:String>
+    <sys:String x:Key="Monitors.Profile.Night" xmlns:sys="clr-namespace:System;assembly=mscorlib">Gece profili</sys:String>
+    <sys:String x:Key="Monitors.Profile.Standard" xmlns:sys="clr-namespace:System;assembly=mscorlib">Standart profil</sys:String>
+    <sys:String x:Key="Monitors.Status.Discovering" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bağlı ekranlar algılanıyor…</sys:String>
+    <sys:String x:Key="Monitors.Status.None" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows etkin ekran bildirmedi.</sys:String>
+    <sys:String x:Key="Monitors.Status.Count" xmlns:sys="clr-namespace:System;assembly=mscorlib">Algılanan ekran: {0}</sys:String>
+    <sys:String x:Key="Monitors.Status.Error" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran bilgisi alınamadı: {0}</sys:String>
+    <sys:String x:Key="Monitors.ValueUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">bilinmiyor</sys:String>
+    <sys:String x:Key="Monitors.MaximumHz" xmlns:sys="clr-namespace:System;assembly=mscorlib">Maksimum {0}</sys:String>
+    <sys:String x:Key="Monitors.Brightness" xmlns:sys="clr-namespace:System;assembly=mscorlib">Parlaklık</sys:String>
+    <sys:String x:Key="Monitors.Contrast" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kontrast</sys:String>
+    <sys:String x:Key="Monitors.Apply" xmlns:sys="clr-namespace:System;assembly=mscorlib">Uygula</sys:String>
+    <sys:String x:Key="Monitors.CurrentValue" xmlns:sys="clr-namespace:System;assembly=mscorlib">Şu an {0} · aralık {1}–{2}</sys:String>
+    <sys:String x:Key="Monitors.BrightnessUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">Parlaklık kontrolü bu ekran için bildirilmedi.</sys:String>
+    <sys:String x:Key="Monitors.ContrastUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">DDC/CI kontrast kontrolü desteklenmiyor.</sys:String>
+    <sys:String x:Key="Monitors.RefreshRate" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yenileme hızı</sys:String>
+    <sys:String x:Key="Monitors.RefreshUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">Geçerli çözünürlük için sürücü yenileme hızı seçenekleri bildirmedi.</sys:String>
+    <sys:String x:Key="Monitors.HdrStatusUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows bu ekran için HDR durumunu bildirmedi.</sys:String>
+    <sys:String x:Key="Monitors.HdrUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows bu ekranda HDR desteği bildirmedi.</sys:String>
+    <sys:String x:Key="Monitors.HdrStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">HDR durumu: {0}</sys:String>
+    <sys:String x:Key="Monitors.Hdr.Enable" xmlns:sys="clr-namespace:System;assembly=mscorlib">HDR'yi aç</sys:String>
+    <sys:String x:Key="Monitors.Hdr.Disable" xmlns:sys="clr-namespace:System;assembly=mscorlib">HDR'yi kapat</sys:String>
+    <sys:String x:Key="Monitors.SyncUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Eşitleme için parlaklık kontrolü destekleyen en az iki ekran gerekir.</sys:String>
+    <sys:String x:Key="Monitors.ConfirmTitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ekran ayarını değiştir</sys:String>
+    <sys:String x:Key="Monitors.ConfirmValue" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} ekranında {1} değerini {2} yapmak istiyor musunuz?</sys:String>
+    <sys:String x:Key="Monitors.ConfirmRefresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} ekranının yenileme hızını {1} Hz yapmak istiyor musunuz? Görüntü kısa süreliğine kararıp Windows eski moda dönebilir.</sys:String>
+    <sys:String x:Key="Monitors.ConfirmHdr" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0}: {1}. Uygulama ekran ayarını Windows görüntü sürücüsü üzerinden değiştirir. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Monitors.ConfirmSync" xmlns:sys="clr-namespace:System;assembly=mscorlib">İlk desteklenen ekranın parlaklık oranı diğer {0} ekrana uygulanacak. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Monitors.ConfirmProfile" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} parlaklık seviyesi destekleyen {1} ekrana uygulanacak. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Görev çubuğu akrilik efekti</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Explorer'ın görev çubuğunda geçici bulanık/akrilik görünümü dener. Windows güncellemesi veya Explorer yeniden başlaması efekti sıfırlayabilir; geri alma yedeği alınır.</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Akrilik efekti uygula</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Görev çubuğunun mevcut kompozisyon ayarı yedeklenecek ve Windows Explorer'dan desteklenen akrilik efekt istenecek. Bu Windows'un belgelenmemiş bir arayüzünü kullanır; desteklenmezse ayar geri alınır. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Unsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">Bu Windows sürümü görev çubuğu akrilik efekti için uygun değil.</sys:String>
+    <sys:String x:Key="Customization.Search.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Görev çubuğu araması</sys:String>
+    <sys:String x:Key="Customization.Search.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows görev çubuğundaki arama kutusunu/simgesini gizler. Ayar yalnızca geçerli kullanıcı için değişir.</sys:String>
+    <sys:String x:Key="Customization.Search.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Aramayı gizle</sys:String>
+    <sys:String x:Key="Customization.Search.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Görev çubuğu arama görünümü gizlenecek. Önce mevcut kullanıcı ayarı yedeklenecek. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.ContextMenu.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows 11 klasik sağ tık menüsü</sys:String>
+    <sys:String x:Key="Customization.ContextMenu.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Dosya Gezgini için klasik bağlam menüsünü etkinleştirir. Değişikliğin görünmesi için Dosya Gezgini yeniden başlatılabilir veya oturum kapatılabilir.</sys:String>
+    <sys:String x:Key="Customization.ContextMenu.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Klasik menüyü etkinleştir</sys:String>
+    <sys:String x:Key="Customization.ContextMenu.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Geçerli kullanıcı için klasik sağ tık menüsü kaydı oluşturulacak. Önce aynı kayıt konumu yedeklenecek. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.Explorer.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Dosya Gezgini görünürlüğü</sys:String>
+    <sys:String x:Key="Customization.Explorer.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Dosya uzantılarını ve gizli dosyaları görünür yapar. Sistem dosyaları için ayrı bir değişiklik yapılmaz.</sys:String>
+    <sys:String x:Key="Customization.Explorer.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Uzantıları ve gizli dosyaları göster</sys:String>
+    <sys:String x:Key="Customization.Explorer.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Dosya Gezgini bilinen uzantıları ve gizli dosyaları gösterecek. Sistem dosyaları için ayar değişmeyecek. Önce geçerli seçenekler yedeklenecek. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.GameMode.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Oyun modu ve güç planı</sys:String>
+    <sys:String x:Key="Customization.GameMode.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Oyun Modu ayarını açabilir veya Windows'un Yüksek/Nihai Performans planını seçebilirsiniz. Güç planı değişikliği güç tüketimini ve ısıyı artırabilir.</sys:String>
+    <sys:String x:Key="Customization.GameMode.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Oyun Modu'nu aç</sys:String>
+    <sys:String x:Key="Customization.GameMode.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Oyun Modu geçerli kullanıcı için etkinleştirilecek. İlgili kayıt değerleri önce yedeklenecek. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.Power.High.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yüksek Performans planı</sys:String>
+    <sys:String x:Key="Customization.Power.High.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Yüksek Performans planı etkinleştirilecek. Önce şu anki plan yedeklenecek. Daha yüksek enerji tüketimi, fan sesi ve sıcaklık oluşabilir. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.Power.Ultimate.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Nihai Performans planı</sys:String>
+    <sys:String x:Key="Customization.Power.Ultimate.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Nihai Performans planı etkinleştirilecek veya sistemde yoksa oluşturulacak. Önce şu anki plan yedeklenecek. Daha yüksek enerji tüketimi, fan sesi ve sıcaklık oluşabilir. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.Restore.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Kaydedilen ayarları geri yükle</sys:String>
+    <sys:String x:Key="Customization.Restore.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox'un yaptığı değişikliklerden önceki kayıt defteri değerlerini ve güç planını geri yükler. Yalnızca Lumenox yedekleri kullanılır.</sys:String>
+    <sys:String x:Key="Customization.Restore.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Yedeklenen ayarları geri yükle</sys:String>
+    <sys:String x:Key="Customization.Restore.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox'un kaydettiği tüm Windows ayarları ilk değerlerine döndürülecek. Devam edilsin mi?</sys:String>
+    <sys:String x:Key="Customization.Confirm.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows ayarını değiştir</sys:String>
+    <sys:String x:Key="Customization.Backup.Saved" xmlns:sys="clr-namespace:System;assembly=mscorlib">Önceki değer için geri yükleme yedeği kayıtlı.</sys:String>
+    <sys:String x:Key="Customization.Backup.None" xmlns:sys="clr-namespace:System;assembly=mscorlib">Henüz değişiklik yapılmadı.</sys:String>
+    <sys:String x:Key="Customization.Status.Working" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ayar uygulanıyor…</sys:String>
+    <sys:String x:Key="Customization.Status.Success" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlem tamamlandı. Geri yükleme yedeği hazır.</sys:String>
+    <sys:String x:Key="Customization.Status.Error" xmlns:sys="clr-namespace:System;assembly=mscorlib">İşlem başarısız: {0}</sys:String>
     <sys:String x:Key="Update.Button.Check" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güncellemeleri denetle</sys:String>
     <sys:String x:Key="Update.Button.Checking" xmlns:sys="clr-namespace:System;assembly=mscorlib">Denetleniyor…</sys:String>
     <sys:String x:Key="Update.Button.UpToDate" xmlns:sys="clr-namespace:System;assembly=mscorlib">Güncel</sys:String>

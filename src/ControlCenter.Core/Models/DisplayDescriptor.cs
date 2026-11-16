@@ -12,4 +12,15 @@ public sealed record DisplayDescriptor(
     int? Height,
     double? RefreshRateHz,
     bool? SupportsHdr,
-    bool? HdrEnabled);
+    bool? HdrEnabled)
+{
+    public string ConnectionType { get; init; } = "Unknown";
+    public int? MinimumBrightness { get; init; }
+    public int? MaximumBrightness { get; init; }
+    public int? MinimumContrast { get; init; }
+    public int? MaximumContrast { get; init; }
+    public double? MaximumRefreshRateHz { get; init; }
+    public IReadOnlyList<double> SupportedRefreshRatesHz { get; init; } = Array.Empty<double>();
+    public bool SupportsBrightness { get; init; }
+    public bool SupportsContrast { get; init; }
+}

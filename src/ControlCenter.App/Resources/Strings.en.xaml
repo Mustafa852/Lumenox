@@ -13,45 +13,160 @@
     <sys:String x:Key="Page.Hardware.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hardware Monitoring</sys:String>
     <sys:String x:Key="Page.Customization.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Tweaks</sys:String>
     <sys:String x:Key="Page.Settings.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Settings</sys:String>
-    <sys:String x:Key="Common.NotConnected" xmlns:sys="clr-namespace:System;assembly=mscorlib">This module is not connected to hardware or Windows APIs yet.</sys:String>
+    <sys:String x:Key="Common.NotConnected" xmlns:sys="clr-namespace:System;assembly=mscorlib">This feature is not reported as supported by the connected device or Windows driver.</sys:String>
     <sys:String x:Key="Shell.Subtitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Local system control center</sys:String>
     <sys:String x:Key="Shell.LocalStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Local and ready</sys:String>
-    <sys:String x:Key="Shell.Version" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox starter</sys:String>
-    <sys:String x:Key="Shell.ReadOnlyStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Starter build · No system changes are applied</sys:String>
-    <sys:String x:Key="Overview.Hero.Eyebrow" xmlns:sys="clr-namespace:System;assembly=mscorlib">STARTER BUILD</sys:String>
-    <sys:String x:Key="Overview.Hero.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Control center is ready. System scanning is next.</sys:String>
-    <sys:String x:Key="Overview.Hero.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Navigation, appearance, and language support are in place. Live hardware values will appear after read-only system discovery is implemented.</sys:String>
+    <sys:String x:Key="Shell.Version" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox · Windows control center</sys:String>
+    <sys:String x:Key="Shell.ReadOnlyStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows changes are made only after your confirmation.</sys:String>
+    <sys:String x:Key="Overview.Hero.Eyebrow" xmlns:sys="clr-namespace:System;assembly=mscorlib">LIVE SYSTEM STATUS</sys:String>
+    <sys:String x:Key="Overview.Hero.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox is monitoring your system locally.</sys:String>
+    <sys:String x:Key="Overview.Hero.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hardware values come from Windows and supported sensors. Recommendations are based on capabilities that were detected.</sys:String>
     <sys:String x:Key="Overview.Section.System" xmlns:sys="clr-namespace:System;assembly=mscorlib">System summary</sys:String>
     <sys:String x:Key="Overview.Card.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Processor</sys:String>
     <sys:String x:Key="Overview.Card.Memory" xmlns:sys="clr-namespace:System;assembly=mscorlib">Memory</sys:String>
     <sys:String x:Key="Overview.Card.Displays" xmlns:sys="clr-namespace:System;assembly=mscorlib">Displays</sys:String>
-    <sys:String x:Key="Overview.Card.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Waiting for discovery module</sys:String>
+    <sys:String x:Key="Overview.Card.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">No data was read or the feature is unsupported</sys:String>
     <sys:String x:Key="Overview.Advisor.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Smart system recommendations</sys:String>
-    <sys:String x:Key="Overview.Advisor.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The advisor will make recommendations after hardware and settings discovery is available.</sys:String>
-    <sys:String x:Key="Monitors.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Discover connected displays and manage the settings they report as supported.</sys:String>
-    <sys:String x:Key="Monitors.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">No displays discovered yet</sys:String>
-    <sys:String x:Key="Monitors.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">DDC/CI and Windows DisplayConfig integration will be added in a later step.</sys:String>
-    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Planned: display details, brightness, contrast, HDR, and refresh rate (subject to device support).</sys:String>
-    <sys:String x:Key="Hardware.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Telemetry will be read live from sensors supported by the current hardware.</sys:String>
+    <sys:String x:Key="Overview.Advisor.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Scanning display, power plan, and Windows settings.</sys:String>
+    <sys:String x:Key="Overview.Card.Gpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Graphics card</sys:String>
+    <sys:String x:Key="Overview.ValueUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Data unavailable</sys:String>
+    <sys:String x:Key="Overview.CpuUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Current usage {0}%</sys:String>
+    <sys:String x:Key="Overview.MemoryUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Memory use {0}%</sys:String>
+    <sys:String x:Key="Overview.GpuUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU load {0}%</sys:String>
+    <sys:String x:Key="Overview.GpuUsageUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">No GPU load sensor was reported.</sys:String>
+    <sys:String x:Key="Overview.NoDisplays" xmlns:sys="clr-namespace:System;assembly=mscorlib">No active display found</sys:String>
+    <sys:String x:Key="Overview.DisplayStatusUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows did not report an active display.</sys:String>
+    <sys:String x:Key="Overview.DisplayCount" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} displays connected</sys:String>
+    <sys:String x:Key="Overview.Status.Error" xmlns:sys="clr-namespace:System;assembly=mscorlib">System scan could not complete: {0}</sys:String>
+    <sys:String x:Key="Overview.Advisor.None" xmlns:sys="clr-namespace:System;assembly=mscorlib">No actionable recommendations were found for the detected hardware and settings.</sys:String>
+    <sys:String x:Key="Overview.Advisor.Count" xmlns:sys="clr-namespace:System;assembly=mscorlib">Actionable recommendations: {0}</sys:String>
+    <sys:String x:Key="Overview.Advisor.Refresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} reports support for refresh rates up to {1} Hz.</sys:String>
+    <sys:String x:Key="Overview.Advisor.Hdr" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} reports HDR support, and HDR is currently off in Windows.</sys:String>
+    <sys:String x:Key="Overview.Advisor.GameMode" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Game Mode is off.</sys:String>
+    <sys:String x:Key="Overview.Advisor.PowerPlan" xmlns:sys="clr-namespace:System;assembly=mscorlib">The High Performance power plan is not active.</sys:String>
+    <sys:String x:Key="Overview.Advisor.ApplyRefresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">Increase refresh rate</sys:String>
+    <sys:String x:Key="Overview.Advisor.ApplyHdr" xmlns:sys="clr-namespace:System;assembly=mscorlib">Enable HDR</sys:String>
+    <sys:String x:Key="Overview.Advisor.ApplyGameMode" xmlns:sys="clr-namespace:System;assembly=mscorlib">Enable Game Mode</sys:String>
+    <sys:String x:Key="Overview.Advisor.ApplyPowerPlan" xmlns:sys="clr-namespace:System;assembly=mscorlib">Select High Performance</sys:String>
+    <sys:String x:Key="Overview.Advisor.Applying" xmlns:sys="clr-namespace:System;assembly=mscorlib">Applying recommendation…</sys:String>
+    <sys:String x:Key="Monitors.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Manage displays detected by Windows and controls each device reports as supported.</sys:String>
+    <sys:String x:Key="Monitors.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows did not report an active display</sys:String>
+    <sys:String x:Key="Monitors.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Check the display connection and click Refresh.</sys:String>
+    <sys:String x:Key="Monitors.Planned" xmlns:sys="clr-namespace:System;assembly=mscorlib">Brightness and contrast require DDC/CI or laptop WMI support; HDR and refresh rate depend on the display and driver.</sys:String>
+    <sys:String x:Key="Hardware.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Processor, memory, and disk details come from Windows; temperatures and fan values come from supported hardware sensors.</sys:String>
     <sys:String x:Key="Hardware.Cpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Processor</sys:String>
     <sys:String x:Key="Hardware.Gpu" xmlns:sys="clr-namespace:System;assembly=mscorlib">Graphics card</sys:String>
-    <sys:String x:Key="Hardware.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Live sensor connection is not implemented yet.</sys:String>
+    <sys:String x:Key="Hardware.Waiting" xmlns:sys="clr-namespace:System;assembly=mscorlib">Reading sensors…</sys:String>
     <sys:String x:Key="Hardware.Fans" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fans</sys:String>
-    <sys:String x:Key="Hardware.Fans.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fan controls will be shown only when the vendor and hardware support them safely.</sys:String>
-    <sys:String x:Key="Hardware.Note" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sensor access depends on hardware, drivers, and sometimes administrator privileges.</sys:String>
-    <sys:String x:Key="Customization.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Each setting will be presented as an explained, backed-up, reversible change.</sys:String>
-    <sys:String x:Key="Customization.Safety.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Safety policy is in place</sys:String>
-    <sys:String x:Key="Customization.Safety.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Before offering a change, the current value must be backed up; the app must ask for explicit consent and provide a restore path.</sys:String>
-    <sys:String x:Key="Customization.Section" xmlns:sys="clr-namespace:System;assembly=mscorlib">Settings catalog</sys:String>
-    <sys:String x:Key="Customization.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">No settings have been added</sys:String>
-    <sys:String x:Key="Customization.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">This area will open after safe backup and rollback support for registry and system settings is ready.</sys:String>
+    <sys:String x:Key="Hardware.Fans.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Fan speed is displayed only when the hardware reports a sensor. Lumenox does not change fan curves or speed.</sys:String>
+    <sys:String x:Key="Hardware.Note" xmlns:sys="clr-namespace:System;assembly=mscorlib">CPU, memory, and disk values are read as a standard user. Motherboard and fan sensors may require optional administrator mode; availability depends on hardware and drivers.</sys:String>
+    <sys:String x:Key="Customization.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Each action asks for separate confirmation. Existing values are backed up under %AppData%\Lumenox before changes.</sys:String>
+    <sys:String x:Key="Customization.Safety.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Reversible Windows settings</sys:String>
+    <sys:String x:Key="Customization.Safety.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">You can review and confirm each change. Restore saved settings below to return to the values captured before Lumenox changed them.</sys:String>
+    <sys:String x:Key="Customization.Section" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows settings</sys:String>
+    <sys:String x:Key="Customization.Empty.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Loading settings</sys:String>
+    <sys:String x:Key="Customization.Empty.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The app asks for confirmation before applying a change.</sys:String>
     <sys:String x:Key="Settings.Intro" xmlns:sys="clr-namespace:System;assembly=mscorlib">Appearance and language controls are in the upper-right corner.</sys:String>
     <sys:String x:Key="Settings.Appearance.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Appearance</sys:String>
     <sys:String x:Key="Settings.Appearance.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The light/dark control updates WPF-UI appearance and the app color palette.</sys:String>
     <sys:String x:Key="Settings.Language.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Language</sys:String>
     <sys:String x:Key="Settings.Language.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The interface uses Turkish and English resource dictionaries. The language control switches immediately.</sys:String>
     <sys:String x:Key="Settings.Privacy.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Privacy and operating mode</sys:String>
-    <sys:String x:Key="Settings.Privacy.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">The app starts as a standard user. This starter sends no system data and changes no Windows settings.</sys:String>
+    <sys:String x:Key="Settings.Privacy.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hardware readings are processed locally. Lumenox contacts GitHub Releases to check for updates and downloads files only when you start an update. Windows changes require your confirmation and can be restored from the saved backup.</sys:String>
+    <sys:String x:Key="Settings.Behavior.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Window behavior</sys:String>
+    <sys:String x:Key="Settings.Tray.Label" xmlns:sys="clr-namespace:System;assembly=mscorlib">Minimize to the system tray</sys:String>
+    <sys:String x:Key="Settings.Tray.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Left-click the tray icon to restore the window, or use its menu to exit.</sys:String>
+    <sys:String x:Key="Settings.SaveError.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Could not save setting</sys:String>
+    <sys:String x:Key="Common.On" xmlns:sys="clr-namespace:System;assembly=mscorlib">On</sys:String>
+    <sys:String x:Key="Common.Off" xmlns:sys="clr-namespace:System;assembly=mscorlib">Off</sys:String>
+    <sys:String x:Key="Hardware.NotDetected" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU name unavailable</sys:String>
+    <sys:String x:Key="Hardware.ValueUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Unavailable</sys:String>
+    <sys:String x:Key="Hardware.CpuUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Usage {0}%</sys:String>
+    <sys:String x:Key="Hardware.MemoryUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Usage {0}%</sys:String>
+    <sys:String x:Key="Hardware.Memory" xmlns:sys="clr-namespace:System;assembly=mscorlib">Memory usage</sys:String>
+    <sys:String x:Key="Hardware.Storage" xmlns:sys="clr-namespace:System;assembly=mscorlib">Local drives</sys:String>
+    <sys:String x:Key="Hardware.DiskUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">No ready local drives were found.</sys:String>
+    <sys:String x:Key="Hardware.Sensors" xmlns:sys="clr-namespace:System;assembly=mscorlib">Detected sensors</sys:String>
+    <sys:String x:Key="Hardware.SensorsUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">This computer did not report supported temperature, load, clock, power, or fan sensors.</sys:String>
+    <sys:String x:Key="Hardware.StatusUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sensor status is unavailable.</sys:String>
+    <sys:String x:Key="Hardware.Temperature" xmlns:sys="clr-namespace:System;assembly=mscorlib">Temperature</sys:String>
+    <sys:String x:Key="Hardware.CpuTemperatureUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">No CPU temperature sensor was reported.</sys:String>
+    <sys:String x:Key="Hardware.GpuTemperatureUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">No GPU temperature sensor was reported.</sys:String>
+    <sys:String x:Key="Hardware.GpuUsage" xmlns:sys="clr-namespace:System;assembly=mscorlib">GPU load {0}%</sys:String>
+    <sys:String x:Key="Hardware.GpuUsageUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">No GPU load sensor was reported.</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Advanced sensor access</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Some motherboard and fan controllers expose sensors only with administrator access. This restarts the app and asks Windows for approval; normal launches remain standard-user launches.</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Restart as administrator for advanced sensors</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Active" xmlns:sys="clr-namespace:System;assembly=mscorlib">Advanced sensor mode is running with administrator access.</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox will restart and ask Windows for administrator approval to access motherboard/fan sensors. Approve only on a computer you trust. Continue?</sys:String>
+    <sys:String x:Key="Hardware.Advanced.LaunchError" xmlns:sys="clr-namespace:System;assembly=mscorlib">Lumenox could not be restarted.</sys:String>
+    <sys:String x:Key="Hardware.Advanced.Cancelled" xmlns:sys="clr-namespace:System;assembly=mscorlib">Administrator access was not granted; Lumenox continues as a standard user.</sys:String>
+    <sys:String x:Key="Monitors.Refresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">Refresh displays</sys:String>
+    <sys:String x:Key="Monitors.SyncBrightness" xmlns:sys="clr-namespace:System;assembly=mscorlib">Sync brightness</sys:String>
+    <sys:String x:Key="Monitors.Profile.Game" xmlns:sys="clr-namespace:System;assembly=mscorlib">Game profile</sys:String>
+    <sys:String x:Key="Monitors.Profile.Night" xmlns:sys="clr-namespace:System;assembly=mscorlib">Night profile</sys:String>
+    <sys:String x:Key="Monitors.Profile.Standard" xmlns:sys="clr-namespace:System;assembly=mscorlib">Standard profile</sys:String>
+    <sys:String x:Key="Monitors.Status.Discovering" xmlns:sys="clr-namespace:System;assembly=mscorlib">Detecting connected displays…</sys:String>
+    <sys:String x:Key="Monitors.Status.None" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows did not report an active display.</sys:String>
+    <sys:String x:Key="Monitors.Status.Count" xmlns:sys="clr-namespace:System;assembly=mscorlib">Displays detected: {0}</sys:String>
+    <sys:String x:Key="Monitors.Status.Error" xmlns:sys="clr-namespace:System;assembly=mscorlib">Could not read display information: {0}</sys:String>
+    <sys:String x:Key="Monitors.ValueUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">unknown</sys:String>
+    <sys:String x:Key="Monitors.MaximumHz" xmlns:sys="clr-namespace:System;assembly=mscorlib">Maximum {0}</sys:String>
+    <sys:String x:Key="Monitors.Brightness" xmlns:sys="clr-namespace:System;assembly=mscorlib">Brightness</sys:String>
+    <sys:String x:Key="Monitors.Contrast" xmlns:sys="clr-namespace:System;assembly=mscorlib">Contrast</sys:String>
+    <sys:String x:Key="Monitors.Apply" xmlns:sys="clr-namespace:System;assembly=mscorlib">Apply</sys:String>
+    <sys:String x:Key="Monitors.CurrentValue" xmlns:sys="clr-namespace:System;assembly=mscorlib">Current {0} · range {1}–{2}</sys:String>
+    <sys:String x:Key="Monitors.BrightnessUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">Brightness control was not reported for this display.</sys:String>
+    <sys:String x:Key="Monitors.ContrastUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">DDC/CI contrast control is not supported.</sys:String>
+    <sys:String x:Key="Monitors.RefreshRate" xmlns:sys="clr-namespace:System;assembly=mscorlib">Refresh rate</sys:String>
+    <sys:String x:Key="Monitors.RefreshUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">The driver did not report refresh-rate choices for the current resolution.</sys:String>
+    <sys:String x:Key="Monitors.HdrStatusUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows did not report HDR status for this display.</sys:String>
+    <sys:String x:Key="Monitors.HdrUnsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows did not report HDR support for this display.</sys:String>
+    <sys:String x:Key="Monitors.HdrStatus" xmlns:sys="clr-namespace:System;assembly=mscorlib">HDR status: {0}</sys:String>
+    <sys:String x:Key="Monitors.Hdr.Enable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Enable HDR</sys:String>
+    <sys:String x:Key="Monitors.Hdr.Disable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Disable HDR</sys:String>
+    <sys:String x:Key="Monitors.SyncUnavailable" xmlns:sys="clr-namespace:System;assembly=mscorlib">Brightness sync requires at least two displays with brightness control.</sys:String>
+    <sys:String x:Key="Monitors.ConfirmTitle" xmlns:sys="clr-namespace:System;assembly=mscorlib">Change display setting</sys:String>
+    <sys:String x:Key="Monitors.ConfirmValue" xmlns:sys="clr-namespace:System;assembly=mscorlib">Set {1} to {2} on {0}?</sys:String>
+    <sys:String x:Key="Monitors.ConfirmRefresh" xmlns:sys="clr-namespace:System;assembly=mscorlib">Set {0} to {1} Hz? The screen may briefly go black and Windows may revert to the previous mode.</sys:String>
+    <sys:String x:Key="Monitors.ConfirmHdr" xmlns:sys="clr-namespace:System;assembly=mscorlib">{0} on {1}. The display setting will be changed through the Windows display driver. Continue?</sys:String>
+    <sys:String x:Key="Monitors.ConfirmSync" xmlns:sys="clr-namespace:System;assembly=mscorlib">Apply the first supported display's brightness ratio to the other {0} displays? Continue?</sys:String>
+    <sys:String x:Key="Monitors.ConfirmProfile" xmlns:sys="clr-namespace:System;assembly=mscorlib">Apply {0} brightness to {1} supported displays? Continue?</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Taskbar acrylic effect</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Requests a temporary blur/acrylic appearance from Windows Explorer. A Windows update or Explorer restart may reset it; the previous composition policy is backed up.</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Apply acrylic effect</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">The current taskbar composition policy will be backed up and Windows Explorer will be asked to apply the supported acrylic effect. This uses an undocumented Windows interface; if the request fails, the change is rolled back. Continue?</sys:String>
+    <sys:String x:Key="Customization.Acrylic.Unsupported" xmlns:sys="clr-namespace:System;assembly=mscorlib">This Windows version is not supported for the taskbar acrylic effect.</sys:String>
+    <sys:String x:Key="Customization.Search.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Taskbar search</sys:String>
+    <sys:String x:Key="Customization.Search.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hides the taskbar search box/icon for the current user.</sys:String>
+    <sys:String x:Key="Customization.Search.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Hide search</sys:String>
+    <sys:String x:Key="Customization.Search.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">The taskbar search display will be hidden. The current user setting will be backed up first. Continue?</sys:String>
+    <sys:String x:Key="Customization.ContextMenu.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows 11 classic context menu</sys:String>
+    <sys:String x:Key="Customization.ContextMenu.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Enables the classic File Explorer context menu. File Explorer may need to restart or you may need to sign out for the change to appear.</sys:String>
+    <sys:String x:Key="Customization.ContextMenu.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Enable classic menu</sys:String>
+    <sys:String x:Key="Customization.ContextMenu.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">A classic context-menu registry key will be created for the current user. Its previous state will be backed up first. Continue?</sys:String>
+    <sys:String x:Key="Customization.Explorer.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">File Explorer visibility</sys:String>
+    <sys:String x:Key="Customization.Explorer.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Shows file-name extensions and hidden files. It does not change the separate protected operating-system file setting.</sys:String>
+    <sys:String x:Key="Customization.Explorer.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Show extensions and hidden files</sys:String>
+    <sys:String x:Key="Customization.Explorer.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">File Explorer will show known file extensions and hidden files. The protected operating-system files setting will not change. Existing options will be backed up first. Continue?</sys:String>
+    <sys:String x:Key="Customization.GameMode.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Game Mode and power plan</sys:String>
+    <sys:String x:Key="Customization.GameMode.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Enable Game Mode or select Windows High/Ultimate Performance power plans. A performance plan can increase power use and heat.</sys:String>
+    <sys:String x:Key="Customization.GameMode.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Enable Game Mode</sys:String>
+    <sys:String x:Key="Customization.GameMode.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">Windows Game Mode will be enabled for the current user. The related registry values will be backed up first. Continue?</sys:String>
+    <sys:String x:Key="Customization.Power.High.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">High Performance plan</sys:String>
+    <sys:String x:Key="Customization.Power.High.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">The Windows High Performance plan will be activated. The current plan will be backed up first. This can increase power use, fan noise, and temperature. Continue?</sys:String>
+    <sys:String x:Key="Customization.Power.Ultimate.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Ultimate Performance plan</sys:String>
+    <sys:String x:Key="Customization.Power.Ultimate.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">The Windows Ultimate Performance plan will be activated or created if it is not present. The current plan will be backed up first. This can increase power use, fan noise, and temperature. Continue?</sys:String>
+    <sys:String x:Key="Customization.Restore.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Restore saved settings</sys:String>
+    <sys:String x:Key="Customization.Restore.Body" xmlns:sys="clr-namespace:System;assembly=mscorlib">Restores registry values and the power plan saved before Lumenox changed them. Only Lumenox backups are used.</sys:String>
+    <sys:String x:Key="Customization.Restore.Button" xmlns:sys="clr-namespace:System;assembly=mscorlib">Restore backed-up settings</sys:String>
+    <sys:String x:Key="Customization.Restore.Confirm" xmlns:sys="clr-namespace:System;assembly=mscorlib">All Windows settings saved by Lumenox will be returned to their captured values. Continue?</sys:String>
+    <sys:String x:Key="Customization.Confirm.Title" xmlns:sys="clr-namespace:System;assembly=mscorlib">Change Windows setting</sys:String>
+    <sys:String x:Key="Customization.Backup.Saved" xmlns:sys="clr-namespace:System;assembly=mscorlib">A restore backup of the previous value is saved.</sys:String>
+    <sys:String x:Key="Customization.Backup.None" xmlns:sys="clr-namespace:System;assembly=mscorlib">No change has been applied yet.</sys:String>
+    <sys:String x:Key="Customization.Status.Working" xmlns:sys="clr-namespace:System;assembly=mscorlib">Applying setting…</sys:String>
+    <sys:String x:Key="Customization.Status.Success" xmlns:sys="clr-namespace:System;assembly=mscorlib">Done. A restore backup is available.</sys:String>
+    <sys:String x:Key="Customization.Status.Error" xmlns:sys="clr-namespace:System;assembly=mscorlib">The operation failed: {0}</sys:String>
     <sys:String x:Key="Update.Button.Check" xmlns:sys="clr-namespace:System;assembly=mscorlib">Check for updates</sys:String>
     <sys:String x:Key="Update.Button.Checking" xmlns:sys="clr-namespace:System;assembly=mscorlib">Checking…</sys:String>
     <sys:String x:Key="Update.Button.UpToDate" xmlns:sys="clr-namespace:System;assembly=mscorlib">Up to date</sys:String>

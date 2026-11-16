@@ -6,7 +6,14 @@ using System.IO;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using Application = System.Windows.Application;
 using FluentWindow = Wpf.Ui.Controls.FluentWindow;
+using DrawingIcon = System.Drawing.Icon;
+using WinFormsContextMenu = System.Windows.Forms.ContextMenuStrip;
+using WinFormsMouseButtons = System.Windows.Forms.MouseButtons;
+using WinFormsNotifyIcon = System.Windows.Forms.NotifyIcon;
+using WinFormsToolStripMenuItem = System.Windows.Forms.ToolStripMenuItem;
 using WpfButton = System.Windows.Controls.Button;
 
 namespace ControlCenter.App.Views;
@@ -17,25 +24,35 @@ public partial class MainWindow : FluentWindow
     private readonly ILocalizationService _localization;
     private readonly IAppearanceService _appearance;
     private readonly IUpdateService _updateService;
+    private readonly IUserPreferencesService _preferences;
     private Type _currentPageType = typeof(OverviewPage);
     private AvailableUpdate? _availableUpdate;
     private bool _isCheckingForUpdate;
     private string? _updateStatusKey;
+    private WinFormsNotifyIcon? _trayIcon;
+    private WinFormsContextMenu? _trayMenu;
+    private WinFormsToolStripMenuItem? _trayOpenItem;
+    private WinFormsToolStripMenuItem? _trayExitItem;
+    private DrawingIcon? _trayDrawingIcon;
 
     public MainWindow(
         IServiceProvider services,
         ILocalizationService localization,
         IAppearanceService appearance,
-        IUpdateService updateService)
+        IUpdateService updateService,
+        IUserPreferencesService preferences)
     {
         _services = services;
         _localization = localization;
         _appearance = appearance;
         _updateService = updateService;
+        _preferences = preferences;
         InitializeComponent();
+        Icon = (ImageSource)FindResource("LumenoxAppIcon");
         NavigateTo(typeof(OverviewPage));
         UpdateLocalizedText();
         Loaded += MainWindow_Loaded;
+        StateChanged += MainWindow_StateChanged;
     }
 
     private void Navigate_Click(object sender, RoutedEventArgs e)
@@ -75,9 +92,113 @@ public partial class MainWindow : FluentWindow
     {
         _localization.ToggleLanguage();
         UpdateLocalizedText();
+        UpdateTrayMenuText();
     }
 
     private void Theme_Click(object sender, RoutedEventArgs e) => _appearance.ToggleTheme();
+
+    private void MainWindow_StateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized && _preferences.Current.MinimizeToTray)
+        {
+            MinimizeToTray();
+        }
+    }
+
+    private void MinimizeToTray()
+    {
+        EnsureTrayIcon();
+        ShowInTaskbar = false;
+        Hide();
+    }
+
+    private void EnsureTrayIcon()
+    {
+        if (_trayIcon is not null)
+        {
+            _trayIcon.Visible = true;
+            return;
+        }
+
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Lumenox.ico");
+        DrawingIcon trayIcon;
+        if (File.Exists(iconPath))
+        {
+            trayIcon = new DrawingIcon(iconPath);
+        }
+        else if (!string.IsNullOrWhiteSpace(Environment.ProcessPath))
+        {
+            trayIcon = DrawingIcon.ExtractAssociatedIcon(Environment.ProcessPath)
+                ?? new DrawingIcon(System.Drawing.SystemIcons.Application, new System.Drawing.Size(32, 32));
+        }
+        else
+        {
+            trayIcon = new DrawingIcon(System.Drawing.SystemIcons.Application, new System.Drawing.Size(32, 32));
+        }
+
+        _trayDrawingIcon = trayIcon;
+        _trayIcon = new WinFormsNotifyIcon
+        {
+            Icon = trayIcon,
+            Text = "Lumenox",
+            Visible = true
+        };
+        _trayIcon.MouseClick += TrayIcon_MouseClick;
+        _trayMenu = new WinFormsContextMenu();
+        _trayOpenItem = new WinFormsToolStripMenuItem();
+        _trayExitItem = new WinFormsToolStripMenuItem();
+        _trayOpenItem.Click += (_, _) => RestoreFromTray();
+        _trayExitItem.Click += (_, _) => Close();
+        _trayMenu.Items.Add(_trayOpenItem);
+        _trayMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        _trayMenu.Items.Add(_trayExitItem);
+        _trayIcon.ContextMenuStrip = _trayMenu;
+        UpdateTrayMenuText();
+    }
+
+    private void TrayIcon_MouseClick(object? sender, System.Windows.Forms.MouseEventArgs e)
+    {
+        if (e.Button == WinFormsMouseButtons.Left)
+        {
+            RestoreFromTray();
+        }
+    }
+
+    private void RestoreFromTray()
+    {
+        ShowInTaskbar = true;
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void UpdateTrayMenuText()
+    {
+        if (_trayOpenItem is null || _trayExitItem is null)
+        {
+            return;
+        }
+
+        _trayOpenItem.Text = _localization.CurrentLanguage == "tr" ? "Lumenox'u aç" : "Open Lumenox";
+        _trayExitItem.Text = _localization.CurrentLanguage == "tr" ? "Çıkış" : "Exit";
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_trayIcon is not null)
+        {
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+            _trayIcon = null;
+        }
+
+        _trayDrawingIcon?.Dispose();
+        _trayDrawingIcon = null;
+
+        _trayMenu?.Dispose();
+        _trayMenu = null;
+        base.OnClosed(e);
+    }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync();
 

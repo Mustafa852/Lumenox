@@ -1,7 +1,9 @@
 # Privacy Policy
 
-Lumenox does not collect or transmit personal user data or telemetry. The current release is a desktop shell; live hardware sensor readings are not yet active. When hardware monitoring is implemented, sensor readings are intended to be processed locally on the user's computer.
+Lumenox reads hardware and display information locally on your Windows computer to show monitoring data and available controls. It does not collect personal user data, analytics, or telemetry, and it does not send hardware readings to third parties.
 
-Lumenox checks the public GitHub Releases API for update information. If the user chooses to install an available update, the app downloads the release installer and its SHA-256 checksum from GitHub over HTTPS, verifies the checksum, and launches the installer. GitHub may receive ordinary connection metadata, such as the user's IP address and request details, as part of serving these requests. Lumenox does not send that information to other services.
+Lumenox contacts the public GitHub Releases API to check whether an update is available. If you choose to install an update, it downloads the release installer and checksum from GitHub over HTTPS, verifies the SHA-256 checksum, and launches the installer. GitHub may receive ordinary connection metadata, such as your IP address and request details, while serving these requests. Lumenox does not send that metadata to another service.
 
-The application does not use analytics, advertising, or third-party telemetry services. The source code and release history are available at [github.com/Mustafa852/Lumenox](https://github.com/Mustafa852/Lumenox).
+No other network service is used by the application. Windows personalization changes are applied only after your confirmation; their rollback data is stored locally under `%AppData%\Lumenox`.
+
+Source code and releases: [github.com/Mustafa852/Lumenox](https://github.com/Mustafa852/Lumenox).

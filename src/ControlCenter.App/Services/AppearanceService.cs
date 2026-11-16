@@ -1,6 +1,7 @@
 using System.Windows;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
+using Application = System.Windows.Application;
 
 namespace ControlCenter.App.Services;
 
@@ -8,10 +9,22 @@ public sealed class AppearanceService : IAppearanceService
 {
     private const string DarkPalette = "pack://application:,,,/Lumenox;component/Resources/Colors.Dark.xaml";
     private const string LightPalette = "pack://application:,,,/Lumenox;component/Resources/Colors.Light.xaml";
+    private readonly IUserPreferencesService _preferences;
+
+    public AppearanceService(IUserPreferencesService preferences) => _preferences = preferences;
 
     public void ApplySystemTheme()
     {
-        ApplicationThemeManager.ApplySystemTheme();
+        var savedTheme = _preferences.Current.Theme;
+        if (savedTheme == "system")
+        {
+            ApplicationThemeManager.ApplySystemTheme();
+        }
+        else
+        {
+            ApplicationThemeManager.Apply(savedTheme == "dark" ? ApplicationTheme.Dark : ApplicationTheme.Light, WindowBackdropType.Mica);
+        }
+
         SetPalette(ApplicationThemeManager.GetAppTheme() == ApplicationTheme.Dark);
     }
 
@@ -21,6 +34,8 @@ public sealed class AppearanceService : IAppearanceService
         var theme = dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
         ApplicationThemeManager.Apply(theme, WindowBackdropType.Mica);
         SetPalette(dark);
+        _preferences.Current.Theme = dark ? "dark" : "light";
+        _preferences.Save();
     }
 
     private static void SetPalette(bool dark)
