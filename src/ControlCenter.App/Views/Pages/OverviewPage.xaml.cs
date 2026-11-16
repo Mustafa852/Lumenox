@@ -5,10 +5,12 @@ using System.Windows.Threading;
 using ControlCenter.App.Services;
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Models;
+using Wpf.Ui.Controls;
 using Application = System.Windows.Application;
 using UserControl = System.Windows.Controls.UserControl;
-using WpfMessageBox = System.Windows.MessageBox;
 using Button = System.Windows.Controls.Button;
+using ProgressBar = System.Windows.Controls.ProgressBar;
+using TextBlock = System.Windows.Controls.TextBlock;
 using Brush = System.Windows.Media.Brush;
 
 namespace ControlCenter.App.Views.Pages;
@@ -45,6 +47,8 @@ public partial class OverviewPage : UserControl
 
     private async void Timer_Tick(object? sender, EventArgs e) => await RefreshAsync();
 
+    private async void Rescan_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+
     private async Task RefreshAsync()
     {
         if (_refreshing)
@@ -53,6 +57,8 @@ public partial class OverviewPage : UserControl
         }
 
         _refreshing = true;
+        RescanButton.IsEnabled = false;
+        SystemHealthText.Text = GetText("Overview.Status.Scanning");
         try
         {
             var snapshotTask = _hardwareMonitor.CaptureAsync();
@@ -63,14 +69,19 @@ public partial class OverviewPage : UserControl
             RenderHardware(snapshotTask.Result);
             RenderDisplays(_displays);
             RenderRecommendations(_displays, optimizationTask.Result);
+            SystemHealthText.Text = GetText("Overview.Status.Ready");
+            SystemSummaryText.Text = GetText("Overview.Status.ReadySummary");
         }
         catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or DllNotFoundException or TimeoutException)
         {
             AdvisorStatusText.Text = string.Format(GetText("Overview.Status.Error"), exception.Message);
+            SystemHealthText.Text = GetText("Overview.Status.ErrorTitle");
+            SystemSummaryText.Text = GetText("Overview.Status.ErrorSummary");
         }
         finally
         {
             _refreshing = false;
+            RescanButton.IsEnabled = true;
         }
     }
 
@@ -80,17 +91,23 @@ public partial class OverviewPage : UserControl
         CpuUsageText.Text = snapshot.CpuUsagePercent is { } cpu
             ? string.Format(GetText("Overview.CpuUsage"), cpu.ToString("0", System.Globalization.CultureInfo.CurrentCulture))
             : GetText("Overview.ValueUnavailable");
+        CpuBadgeText.Text = snapshot.CpuUsagePercent is { } cpuBadge ? $"{cpuBadge:0}%" : "—";
+        SetProgress(CpuUsageBar, snapshot.CpuUsagePercent);
 
         if (snapshot.MemoryUsedBytes is { } used && snapshot.MemoryTotalBytes is { } total)
         {
             var percent = total == 0 ? 0 : used * 100d / total;
             MemoryValueText.Text = $"{FormatBytes(used)} / {FormatBytes(total)}";
             MemoryStatusText.Text = string.Format(GetText("Overview.MemoryUsage"), percent.ToString("0", System.Globalization.CultureInfo.CurrentCulture));
+            MemoryBadgeText.Text = $"{percent:0}%";
+            SetProgress(MemoryUsageBar, percent);
         }
         else
         {
             MemoryValueText.Text = GetText("Overview.ValueUnavailable");
             MemoryStatusText.Text = string.Empty;
+            MemoryBadgeText.Text = "—";
+            SetProgress(MemoryUsageBar, null);
         }
 
         GpuNameText.Text = snapshot.GpuName ?? GetText("Overview.ValueUnavailable");
@@ -99,6 +116,8 @@ public partial class OverviewPage : UserControl
         GpuStatusText.Text = gpuLoad?.Value is { } load
             ? string.Format(GetText("Overview.GpuUsage"), load.ToString("0", System.Globalization.CultureInfo.CurrentCulture))
             : GetText("Overview.GpuUsageUnavailable");
+        GpuBadgeText.Text = gpuLoad?.Value is { } gpuBadge ? $"{gpuBadge:0}%" : "—";
+        SetProgress(GpuUsageBar, gpuLoad?.Value);
     }
 
     private void RenderDisplays(IReadOnlyList<DisplayDescriptor> displays)
@@ -107,10 +126,14 @@ public partial class OverviewPage : UserControl
         {
             DisplayValueText.Text = GetText("Overview.NoDisplays");
             DisplayStatusText.Text = GetText("Overview.DisplayStatusUnavailable");
+            DisplayBadgeText.Text = "0";
+            DisplayStatusBar.Value = 0;
             return;
         }
 
         DisplayValueText.Text = string.Format(GetText("Overview.DisplayCount"), displays.Count);
+        DisplayBadgeText.Text = displays.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        DisplayStatusBar.Value = Math.Min(displays.Count, DisplayStatusBar.Maximum);
         var first = displays[0];
         var resolution = first.Width is { } width && first.Height is { } height ? $"{width} × {height}" : GetText("Overview.ValueUnavailable");
         var rate = first.RefreshRateHz is { } refresh ? $" · {refresh:0.##} Hz" : string.Empty;
@@ -169,8 +192,33 @@ public partial class OverviewPage : UserControl
     private FrameworkElement CreateRecommendation(string description, AdvisorAction? action)
     {
         var row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var symbolName = action?.Kind switch
+        {
+            AdvisorActionKind.RefreshRate => "ArrowCircleUp24",
+            AdvisorActionKind.EnableHdr => "Desktop24",
+            AdvisorActionKind.GameMode => "Games24",
+            AdvisorActionKind.PowerPlan => "Flash24",
+            _ => "CheckmarkCircle24"
+        };
+        row.Children.Add(new Border
+        {
+            Width = 32,
+            Height = 32,
+            CornerRadius = new CornerRadius(10),
+            Background = (Brush)FindResource("App.AccentGlow"),
+            Margin = new Thickness(0, 0, 10, 0),
+            Child = new SymbolIcon
+            {
+                Symbol = Enum.Parse<SymbolRegular>(symbolName),
+                Width = 18,
+                Height = 18,
+                Foreground = (Brush)FindResource(action is null ? "App.Success" : "App.AccentSecondary"),
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        });
         var text = new TextBlock
         {
             Text = description,
@@ -179,6 +227,7 @@ public partial class OverviewPage : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 12, 0)
         };
+        Grid.SetColumn(text, 1);
         row.Children.Add(text);
         if (action is not null)
         {
@@ -193,11 +242,12 @@ public partial class OverviewPage : UserControl
             {
                 Content = buttonText,
                 Tag = action,
+                Style = (Style)FindResource("AccentButton"),
                 Padding = new Thickness(12, 4, 12, 4),
                 VerticalAlignment = VerticalAlignment.Center
             };
             button.Click += Recommendation_Click;
-            Grid.SetColumn(button, 1);
+            Grid.SetColumn(button, 2);
             row.Children.Add(button);
         }
 
@@ -219,7 +269,7 @@ public partial class OverviewPage : UserControl
             _ => (GetText("Customization.Power.High.Confirm"), GetText("Customization.Confirm.Title"))
         };
 
-        if (WpfMessageBox.Show(confirmation, title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (!FluentDialog.Confirm(Window.GetWindow(this), title, confirmation))
         {
             return;
         }
@@ -252,6 +302,12 @@ public partial class OverviewPage : UserControl
     }
 
     private string GetText(string key) => Application.Current.TryFindResource(key) as string ?? key;
+
+    private static void SetProgress(ProgressBar progressBar, double? value)
+    {
+        progressBar.Value = value is { } actual ? Math.Clamp(actual, 0d, 100d) : 0d;
+        progressBar.Opacity = value is null ? 0.35 : 1d;
+    }
 
     private static string FormatBytes(long value) => value >= 1024L * 1024 * 1024
         ? $"{value / (1024d * 1024 * 1024):0.0} GB"

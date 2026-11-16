@@ -19,6 +19,11 @@ public sealed class AppearanceService : IAppearanceService
         if (savedTheme == "system")
         {
             ApplicationThemeManager.ApplySystemTheme();
+            var systemTheme = ApplicationThemeManager.GetAppTheme();
+            if (systemTheme is ApplicationTheme.Dark or ApplicationTheme.Light)
+            {
+                ApplicationThemeManager.Apply(systemTheme, WindowBackdropType.Mica);
+            }
         }
         else
         {

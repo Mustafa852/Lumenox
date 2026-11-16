@@ -5,19 +5,24 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="14,11" />
+        <Setter Property="Padding" Value="13,10" />
         <Setter Property="Margin" Value="0,3" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="8">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="Center" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" Margin="1,0,0,0" />
+                        </Border>
+                        <Border x:Name="Indicator" Width="3" Height="21" HorizontalAlignment="Left"
+                                VerticalAlignment="Center" Background="{DynamicResource App.BrandGradient}"
+                                CornerRadius="2" Visibility="Collapsed" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource App.CardHover}" />
@@ -28,6 +33,38 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.55" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="AccentButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource App.AccentForeground}" />
+        <Setter Property="Background" Value="{DynamicResource App.Accent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Accent}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.86" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.72" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.45" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -61,12 +98,90 @@
         </Setter>
     </Style>
 
+    <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource HeaderButton}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Margin" Value="1,0" />
+        <Setter Property="Padding" Value="9,7" />
+    </Style>
+
     <Style x:Key="CardBorder" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource App.CardBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="14" />
-        <Setter Property="Padding" Value="22" />
+        <Setter Property="Padding" Value="20" />
+    </Style>
+
+    <Style x:Key="ToolbarGroup" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource App.ToolbarBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="Padding" Value="4" />
+    </Style>
+
+    <Style x:Key="ModernSlider" TargetType="Slider">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid Height="22" VerticalAlignment="Center">
+                        <ProgressBar Minimum="{Binding Minimum, RelativeSource={RelativeSource TemplatedParent}}"
+                                     Maximum="{Binding Maximum, RelativeSource={RelativeSource TemplatedParent}}"
+                                     Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}"
+                                     Height="4" Margin="8,0" Padding="0" BorderThickness="0"
+                                     Background="{DynamicResource App.Border}"
+                                     Foreground="{DynamicResource App.Accent}"
+                                     VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <Track x:Name="PART_Track"
+                               HorizontalAlignment="Stretch"
+                               Orientation="{Binding Orientation, RelativeSource={RelativeSource TemplatedParent}}"
+                               Minimum="{Binding Minimum, RelativeSource={RelativeSource TemplatedParent}}"
+                               Maximum="{Binding Maximum, RelativeSource={RelativeSource TemplatedParent}}"
+                               Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}"
+                               IsEnabled="{Binding IsEnabled, RelativeSource={RelativeSource TemplatedParent}}"
+                               IsDirectionReversed="{Binding IsDirectionReversed, RelativeSource={RelativeSource TemplatedParent}}">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" IsTabStop="False" Focusable="False"
+                                              Background="Transparent" BorderThickness="0">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Height="4" CornerRadius="3" Background="{TemplateBinding Background}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Width="16" Height="16" Cursor="Hand" Background="{DynamicResource App.Accent}"
+                                       BorderBrush="{DynamicResource App.CardBackground}" BorderThickness="2">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Fill="{TemplateBinding Background}"
+                                                     Stroke="{TemplateBinding BorderBrush}"
+                                                     StrokeThickness="{TemplateBinding BorderThickness}" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" IsTabStop="False" Focusable="False"
+                                              Background="Transparent" BorderThickness="0">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Height="4" CornerRadius="3" Background="{TemplateBinding Background}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="PageHeading" TargetType="TextBlock">

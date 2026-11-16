@@ -80,11 +80,17 @@ public partial class MainWindow : FluentWindow
 
         foreach (WpfButton button in new[] { OverviewNav, MonitorsNav, HardwareNav, CustomizationNav, SettingsNav })
         {
-            button.Background = ReferenceEquals(button, selected)
+            var isSelected = ReferenceEquals(button, selected);
+            button.Background = isSelected
                 ? (System.Windows.Media.Brush)FindResource("App.AccentSoft")
                 : System.Windows.Media.Brushes.Transparent;
             button.Foreground = (System.Windows.Media.Brush)FindResource(
-                ReferenceEquals(button, selected) ? "App.Accent" : "App.SecondaryForeground");
+                isSelected ? "App.Accent" : "App.SecondaryForeground");
+            button.ApplyTemplate();
+            if (button.Template.FindName("Indicator", button) is Border indicator)
+            {
+                indicator.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
     }
 

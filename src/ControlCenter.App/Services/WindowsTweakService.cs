@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using Timer = System.Threading.Timer;
 
 namespace ControlCenter.App.Services;
 
@@ -18,8 +19,12 @@ public interface IWindowsTweakService
 {
     bool HasBackup(string tweakId);
     bool IsAcrylicSupported { get; }
+    bool IsAcrylicActive { get; }
+    bool IsTweakActive(string tweakId);
     Task<WindowsOptimizationStatus> GetOptimizationStatusAsync(CancellationToken cancellationToken = default);
     Task ApplyTaskbarAcrylicAsync(CancellationToken cancellationToken = default);
+    Task RestoreTweakAsync(string tweakId, CancellationToken cancellationToken = default);
+    Task RestoreTaskbarAcrylicAsync(CancellationToken cancellationToken = default);
     Task HideTaskbarSearchAsync(CancellationToken cancellationToken = default);
     Task ApplyClassicContextMenuAsync(CancellationToken cancellationToken = default);
     Task ShowExplorerExtensionsAndHiddenFilesAsync(CancellationToken cancellationToken = default);
@@ -31,7 +36,7 @@ public interface IWindowsTweakService
 public sealed record WindowsOptimizationStatus(bool GameModeEnabled, bool PerformancePlanActive);
 
 /// <summary>Applies individual, current-user Windows settings after the UI has asked for confirmation.</summary>
-public sealed class WindowsTweakService : IWindowsTweakService
+public sealed class WindowsTweakService : IWindowsTweakService, IDisposable
 {
     public const string AcrylicId = "taskbar-acrylic";
     public const string SearchId = "taskbar-search";
@@ -42,6 +47,7 @@ public sealed class WindowsTweakService : IWindowsTweakService
 
     private const string SearchKey = @"Software\Microsoft\Windows\CurrentVersion\Search";
     private const string ExplorerKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+    private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     private const string GameBarKey = @"Software\Microsoft\GameBar";
     private const string ClassicMenuKey = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
     private const string HighPerformanceTemplate = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
@@ -50,11 +56,19 @@ public sealed class WindowsTweakService : IWindowsTweakService
     private const int AccentEnableAcrylicBlurBehind = 4;
     private const int AccentFlagsDrawAllBorders = 2;
     private const int MinimumAcrylicBuild = 18362;
+    private const int MinimumSystemBackdropBuild = 22621;
+    private const uint DwmAttributeSystemBackdropType = 38;
+    private const int DwmBackdropAuto = 0;
+    private const int DwmBackdropTransientAcrylic = 3;
+    private const uint AcrylicGradientColor = 0xCC131A25;
+    private static readonly TimeSpan AcrylicRefreshInterval = TimeSpan.FromSeconds(1.5);
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     private readonly string _backupPath;
     private readonly object _gate = new();
     private BackupDocument _backup;
+    private Timer? _acrylicRefreshTimer;
+    private int _acrylicRefreshRunning;
 
     public WindowsTweakService()
     {
@@ -62,9 +76,37 @@ public sealed class WindowsTweakService : IWindowsTweakService
         Directory.CreateDirectory(directory);
         _backupPath = Path.Combine(directory, "windows-tweak-backup.json");
         _backup = LoadBackup(_backupPath);
+        if (_backup.Tweaks.ContainsKey(AcrylicId))
+        {
+            _acrylicRefreshTimer = new Timer(RefreshTaskbarAcrylic, null, AcrylicRefreshInterval, AcrylicRefreshInterval);
+        }
+    }
+
+    public void Dispose()
+    {
+        Timer? timer;
+        lock (_gate)
+        {
+            timer = _acrylicRefreshTimer;
+            _acrylicRefreshTimer = null;
+            timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+
+        timer?.Dispose();
     }
 
     public bool IsAcrylicSupported => OperatingSystem.IsWindowsVersionAtLeast(10, 0, MinimumAcrylicBuild);
+
+    public bool IsAcrylicActive
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _acrylicRefreshTimer is not null && _backup.Tweaks.ContainsKey(AcrylicId);
+            }
+        }
+    }
 
     public Task<WindowsOptimizationStatus> GetOptimizationStatusAsync(CancellationToken cancellationToken = default) =>
         Task.Run(() => GetOptimizationStatus(cancellationToken), cancellationToken);
@@ -77,7 +119,42 @@ public sealed class WindowsTweakService : IWindowsTweakService
         }
     }
 
+    public bool IsTweakActive(string tweakId)
+    {
+        try
+        {
+            return tweakId switch
+            {
+                AcrylicId => IsAcrylicActive,
+                SearchId => ReadDword(Registry.CurrentUser, SearchKey, "SearchboxTaskbarMode") == 0,
+                ContextMenuId => RegistryKeyExists(Registry.CurrentUser, ClassicMenuKey),
+                ExplorerId => ReadDword(Registry.CurrentUser, ExplorerKey, "HideFileExt") == 0
+                    && ReadDword(Registry.CurrentUser, ExplorerKey, "Hidden") == 1,
+                GameModeId => ReadDword(Registry.CurrentUser, GameBarKey, "AllowAutoGameMode") == 1
+                    && ReadDword(Registry.CurrentUser, GameBarKey, "AutoGameModeEnabled") == 1,
+                _ => false
+            };
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public Task ApplyTaskbarAcrylicAsync(CancellationToken cancellationToken = default) => Task.Run(() => ApplyTaskbarAcrylic(cancellationToken), cancellationToken);
+    public async Task RestoreTaskbarAcrylicAsync(CancellationToken cancellationToken = default)
+        => await RestoreTweakAsync(AcrylicId, cancellationToken);
+
+    public async Task RestoreTweakAsync(string tweakId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (tweakId == AcrylicId)
+        {
+            await StopAcrylicRefreshAsync();
+        }
+
+        await Task.Run(() => RestoreTweak(tweakId, cancellationToken), cancellationToken);
+    }
     public Task HideTaskbarSearchAsync(CancellationToken cancellationToken = default) => Task.Run(() => ApplyRegistryTweak(SearchId, cancellationToken, new RegistryWrite(SearchKey, "SearchboxTaskbarMode", 0, RegistryValueKind.DWord)), cancellationToken);
     public Task ApplyClassicContextMenuAsync(CancellationToken cancellationToken = default) => Task.Run(() => ApplyClassicMenu(cancellationToken), cancellationToken);
     public Task ShowExplorerExtensionsAndHiddenFilesAsync(CancellationToken cancellationToken = default) => Task.Run(() => ApplyRegistryTweak(
@@ -91,7 +168,28 @@ public sealed class WindowsTweakService : IWindowsTweakService
         new RegistryWrite(GameBarKey, "AllowAutoGameMode", 1, RegistryValueKind.DWord),
         new RegistryWrite(GameBarKey, "AutoGameModeEnabled", 1, RegistryValueKind.DWord)), cancellationToken);
     public Task ActivatePowerPlanAsync(PowerPlanChoice choice, CancellationToken cancellationToken = default) => Task.Run(() => ActivatePowerPlan(choice, cancellationToken), cancellationToken);
-    public Task RestoreAllAsync(CancellationToken cancellationToken = default) => Task.Run(() => RestoreAll(cancellationToken), cancellationToken);
+    public async Task RestoreAllAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await StopAcrylicRefreshAsync();
+        await Task.Run(() => RestoreAll(cancellationToken), cancellationToken);
+    }
+
+    private async Task StopAcrylicRefreshAsync()
+    {
+        Timer? timer;
+        lock (_gate)
+        {
+            timer = _acrylicRefreshTimer;
+            _acrylicRefreshTimer = null;
+            timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+
+        if (timer is not null)
+        {
+            await timer.DisposeAsync();
+        }
+    }
 
     private void ApplyTaskbarAcrylic(CancellationToken cancellationToken)
     {
@@ -107,23 +205,70 @@ public sealed class WindowsTweakService : IWindowsTweakService
             throw new InvalidOperationException("Windows Explorer's taskbar window could not be found.");
         }
 
+        var dwmTargets = FindTaskbarDwmTargets(taskbars);
+        var originalDwmPolicies = new List<DwmPolicyChange>();
+        var originalTransparency = CaptureRegistryValue(PersonalizeKey, "EnableTransparency");
+        var originalColorPrevalence = CaptureRegistryValue(PersonalizeKey, "ColorPrevalence");
+
         lock (_gate)
         {
-            if (!_backup.Tweaks.ContainsKey(AcrylicId))
+            if (!_backup.Tweaks.TryGetValue(AcrylicId, out var acrylicBackup))
             {
-                var savedPolicies = new Dictionary<string, AccentPolicyBackup>(StringComparer.OrdinalIgnoreCase);
-                foreach (var (taskbar, backupKey) in GetTaskbarsWithBackupKeys(taskbars))
-                {
-                    if (!TryGetAccentPolicy(taskbar.Handle, out var policy))
-                    {
-                        throw new NotSupportedException("Windows did not expose the current taskbar composition policy, so the change was not made.");
-                    }
+                acrylicBackup = new TweakBackup();
+                _backup.Tweaks[AcrylicId] = acrylicBackup;
+            }
 
-                    savedPolicies[backupKey] = new AccentPolicyBackup(policy.AccentState, policy.AccentFlags, policy.GradientColor, policy.AnimationId);
+            if (!acrylicBackup.RegistryValues.Any(value =>
+                    string.Equals(value.KeyPath, PersonalizeKey, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(value.ValueName, "EnableTransparency", StringComparison.OrdinalIgnoreCase)))
+            {
+                acrylicBackup.RegistryValues.Add(originalTransparency);
+                SaveBackup();
+            }
+
+            if (!acrylicBackup.RegistryValues.Any(value =>
+                    string.Equals(value.KeyPath, PersonalizeKey, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(value.ValueName, "ColorPrevalence", StringComparison.OrdinalIgnoreCase)))
+            {
+                acrylicBackup.RegistryValues.Add(originalColorPrevalence);
+                SaveBackup();
+            }
+
+            foreach (var (taskbar, backupKey) in GetTaskbarsWithBackupKeys(taskbars))
+            {
+                if (acrylicBackup.AccentPolicies.ContainsKey(backupKey)
+                    || acrylicBackup.AccentPolicies.ContainsKey(taskbar.ClassName))
+                {
+                    continue;
                 }
 
-                _backup.Tweaks[AcrylicId] = new TweakBackup { AccentPolicies = savedPolicies };
+                if (!TryGetAccentPolicy(taskbar.Handle, out var policy))
+                {
+                    if (acrylicBackup.AccentPolicies.Count == 0)
+                    {
+                        _backup.Tweaks.Remove(AcrylicId);
+                    }
+
+                    throw new NotSupportedException("Windows did not expose the current taskbar composition policy, so the change was not made.");
+                }
+
+                acrylicBackup.AccentPolicies[backupKey] = new AccentPolicyBackup(policy.AccentState, policy.AccentFlags, policy.GradientColor, policy.AnimationId);
                 SaveBackup();
+            }
+
+            foreach (var target in dwmTargets)
+            {
+                if (acrylicBackup.DwmBackdropPolicies.ContainsKey(target.BackupKey))
+                {
+                    continue;
+                }
+
+                if (TryGetDwmBackdrop(target.Handle, out var originalBackdrop))
+                {
+                    acrylicBackup.DwmBackdropPolicies[target.BackupKey] = originalBackdrop;
+                    originalDwmPolicies.Add(new DwmPolicyChange(target, originalBackdrop));
+                    SaveBackup();
+                }
             }
         }
 
@@ -139,14 +284,24 @@ public sealed class WindowsTweakService : IWindowsTweakService
                 }
 
                 applied.Add((taskbar.Handle, original));
-                var acrylic = original;
-                acrylic.AccentState = AccentEnableAcrylicBlurBehind;
-                acrylic.AccentFlags = AccentFlagsDrawAllBorders;
-                acrylic.GradientColor = 0xCC131A25;
-                acrylic.AnimationId = 0;
+                var acrylic = CreateAcrylicPolicy();
                 if (!TrySetAccentPolicy(taskbar.Handle, acrylic))
                 {
                     throw new InvalidOperationException("Windows Explorer did not accept the acrylic taskbar setting.");
+                }
+            }
+
+            SetTaskbarTransparencyEnabled();
+            DisableTaskbarColorPrevalence();
+            foreach (var target in dwmTargets)
+            {
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, MinimumSystemBackdropBuild)
+                    && TryGetDwmBackdrop(target.Handle, out var previousBackdrop))
+                {
+                    if (TrySetDwmBackdrop(target.Handle, DwmBackdropTransientAcrylic))
+                    {
+                        originalDwmPolicies.Add(new DwmPolicyChange(target, previousBackdrop));
+                    }
                 }
             }
         }
@@ -157,8 +312,158 @@ public sealed class WindowsTweakService : IWindowsTweakService
                 TrySetAccentPolicy(item.Handle, item.Original);
             }
 
+            foreach (var item in originalDwmPolicies.DistinctBy(change => change.Target.Handle))
+            {
+                TrySetDwmBackdrop(item.Target.Handle, item.OriginalValue);
+            }
+
+            RestoreRegistryValue(originalTransparency);
+            RestoreRegistryValue(originalColorPrevalence);
+            BroadcastExplorerSettingsChanged();
+            lock (_gate)
+            {
+                _backup.Tweaks.Remove(AcrylicId);
+                SaveBackup();
+            }
+
             throw;
         }
+
+        lock (_gate)
+        {
+            _acrylicRefreshTimer ??= new Timer(
+                RefreshTaskbarAcrylic,
+                null,
+                AcrylicRefreshInterval,
+                AcrylicRefreshInterval);
+        }
+
+        BroadcastExplorerSettingsChanged();
+    }
+
+    private void RefreshTaskbarAcrylic(object? state)
+    {
+        if (Interlocked.Exchange(ref _acrylicRefreshRunning, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            lock (_gate)
+            {
+                if (!_backup.Tweaks.TryGetValue(AcrylicId, out var backup))
+                {
+                    return;
+                }
+
+                var taskbars = FindTaskbars();
+                var backupChanged = false;
+                foreach (var (taskbar, backupKey) in GetTaskbarsWithBackupKeys(taskbars))
+                {
+                    if (!backup.AccentPolicies.ContainsKey(backupKey)
+                        && !backup.AccentPolicies.ContainsKey(taskbar.ClassName)
+                        && TryGetAccentPolicy(taskbar.Handle, out var original))
+                    {
+                        backup.AccentPolicies[backupKey] = new AccentPolicyBackup(original.AccentState, original.AccentFlags, original.GradientColor, original.AnimationId);
+                        backupChanged = true;
+                    }
+
+                    if (TryGetAccentPolicy(taskbar.Handle, out var current) && !IsAcrylicPolicy(current))
+                    {
+                        TrySetAccentPolicy(taskbar.Handle, CreateAcrylicPolicy());
+                    }
+                }
+
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, MinimumSystemBackdropBuild))
+                {
+                    foreach (var target in FindTaskbarDwmTargets(taskbars))
+                    {
+                        if (!backup.DwmBackdropPolicies.ContainsKey(target.BackupKey)
+                            && TryGetDwmBackdrop(target.Handle, out var originalBackdrop))
+                        {
+                            backup.DwmBackdropPolicies[target.BackupKey] = originalBackdrop;
+                            backupChanged = true;
+                        }
+
+                        if (TryGetDwmBackdrop(target.Handle, out var currentBackdrop)
+                            && currentBackdrop != DwmBackdropTransientAcrylic)
+                        {
+                            TrySetDwmBackdrop(target.Handle, DwmBackdropTransientAcrylic);
+                        }
+                    }
+                }
+
+                if (backupChanged)
+                {
+                    SaveBackup();
+                }
+            }
+        }
+        catch
+        {
+            // Taskbar windows can temporarily disappear during an Explorer restart; retry on the next tick.
+        }
+        finally
+        {
+            Volatile.Write(ref _acrylicRefreshRunning, 0);
+        }
+    }
+
+    private static AccentPolicy CreateAcrylicPolicy() => new(
+        AccentEnableAcrylicBlurBehind,
+        AccentFlagsDrawAllBorders,
+        AcrylicGradientColor,
+        0);
+
+    private static bool IsAcrylicPolicy(AccentPolicy policy) =>
+        policy.AccentState == AccentEnableAcrylicBlurBehind
+        && policy.AccentFlags == AccentFlagsDrawAllBorders
+        && policy.GradientColor == AcrylicGradientColor;
+
+    private void RestoreTweak(string tweakId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            if (!_backup.Tweaks.TryGetValue(tweakId, out var backup))
+            {
+                return;
+            }
+
+            foreach (var value in backup.RegistryValues)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                RestoreRegistryValue(value);
+            }
+
+            if (tweakId == PowerPlanId && !string.IsNullOrWhiteSpace(backup.PowerPlanId))
+            {
+                RunPowerCfg("/setactive", backup.PowerPlanId);
+                foreach (var createdPlan in backup.CreatedPowerPlanIds ?? new List<string>())
+                {
+                    RunPowerCfg("/delete", createdPlan);
+                }
+            }
+
+            if (tweakId == AcrylicId)
+            {
+                RestoreAccentPolicies(backup.AccentPolicies);
+                RestoreDwmBackdropPolicies(backup.DwmBackdropPolicies);
+            }
+
+            _backup.Tweaks.Remove(tweakId);
+            if (_backup.Tweaks.Count == 0)
+            {
+                if (File.Exists(_backupPath)) File.Delete(_backupPath);
+            }
+            else
+            {
+                SaveBackup();
+            }
+        }
+
+        BroadcastExplorerSettingsChanged();
     }
 
     private void ApplyClassicMenu(CancellationToken cancellationToken)
@@ -288,6 +593,7 @@ public sealed class WindowsTweakService : IWindowsTweakService
                 if (tweakId == AcrylicId)
                 {
                     RestoreAccentPolicies(backup.AccentPolicies);
+                    RestoreDwmBackdropPolicies(backup.DwmBackdropPolicies);
                 }
             }
 
@@ -503,6 +809,79 @@ public sealed class WindowsTweakService : IWindowsTweakService
         return windows;
     }
 
+    private static List<DwmWindowTarget> FindTaskbarDwmTargets(IReadOnlyList<TaskbarWindow> taskbars)
+    {
+        var targets = new List<DwmWindowTarget>();
+        foreach (var (taskbar, taskbarKey) in GetTaskbarsWithBackupKeys(taskbars))
+        {
+            targets.Add(new DwmWindowTarget(taskbar.Handle, taskbarKey));
+            var ordinals = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            EnumChildWindows(taskbar.Handle, (handle, _) =>
+            {
+                var className = new StringBuilder(128);
+                GetClassName(handle, className, className.Capacity);
+                var name = className.ToString();
+                if (name.Contains("Xaml", StringComparison.OrdinalIgnoreCase)
+                    || name.Contains("Composition", StringComparison.OrdinalIgnoreCase))
+                {
+                    ordinals.TryGetValue(name, out var ordinal);
+                    ordinals[name] = ordinal + 1;
+                    targets.Add(new DwmWindowTarget(handle, $"{taskbarKey}|{name}#{ordinal}"));
+                }
+
+                return true;
+            }, IntPtr.Zero);
+        }
+
+        return targets;
+    }
+
+    private static bool TryGetDwmBackdrop(IntPtr window, out int backdropType)
+    {
+        backdropType = DwmBackdropAuto;
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, MinimumSystemBackdropBuild))
+        {
+            return false;
+        }
+
+        return DwmGetWindowAttribute(window, DwmAttributeSystemBackdropType, out backdropType, sizeof(int)) >= 0;
+    }
+
+    private static bool TrySetDwmBackdrop(IntPtr window, int backdropType) =>
+        DwmSetWindowAttribute(window, DwmAttributeSystemBackdropType, ref backdropType, sizeof(int)) >= 0;
+
+    private static void SetTaskbarTransparencyEnabled()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(PersonalizeKey, writable: true)
+            ?? throw new InvalidOperationException("The current user's Windows personalization setting could not be opened.");
+        if (key.GetValue("EnableTransparency") is not int enabled || enabled != 1)
+        {
+            key.SetValue("EnableTransparency", 1, RegistryValueKind.DWord);
+        }
+    }
+
+    private static void DisableTaskbarColorPrevalence()
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(PersonalizeKey, writable: true)
+            ?? throw new InvalidOperationException("The current user's Windows personalization setting could not be opened.");
+        if (key.GetValue("ColorPrevalence") is not int enabled || enabled != 0)
+        {
+            key.SetValue("ColorPrevalence", 0, RegistryValueKind.DWord);
+        }
+    }
+
+    private static int? ReadDword(RegistryKey root, string keyPath, string valueName)
+    {
+        using var key = root.OpenSubKey(keyPath, writable: false);
+        return key?.GetValue(valueName) is int value ? value : null;
+    }
+
+    private static bool RegistryKeyExists(RegistryKey root, string keyPath)
+    {
+        using var key = root.OpenSubKey(keyPath, writable: false);
+        return key is not null;
+    }
+
     private static bool TryGetAccentPolicy(IntPtr window, out AccentPolicy policy)
     {
         policy = default;
@@ -574,6 +953,22 @@ public sealed class WindowsTweakService : IWindowsTweakService
         }
     }
 
+    private static void RestoreDwmBackdropPolicies(IReadOnlyDictionary<string, int> savedPolicies)
+    {
+        if (savedPolicies.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var target in FindTaskbarDwmTargets(FindTaskbars()))
+        {
+            if (savedPolicies.TryGetValue(target.BackupKey, out var saved))
+            {
+                TrySetDwmBackdrop(target.Handle, saved);
+            }
+        }
+    }
+
     private static void BroadcastExplorerSettingsChanged()
     {
         SendMessageTimeout(new IntPtr(0xFFFF), 0x001A, IntPtr.Zero, IntPtr.Zero, 0x0002, 5000, out _);
@@ -581,6 +976,8 @@ public sealed class WindowsTweakService : IWindowsTweakService
 
     private sealed record RegistryWrite(string KeyPath, string ValueName, object Value, RegistryValueKind Kind);
     private sealed record TaskbarWindow(IntPtr Handle, string ClassName);
+    private sealed record DwmWindowTarget(IntPtr Handle, string BackupKey);
+    private sealed record DwmPolicyChange(DwmWindowTarget Target, int OriginalValue);
 
     private sealed class BackupDocument
     {
@@ -594,6 +991,7 @@ public sealed class WindowsTweakService : IWindowsTweakService
         public string? SelectedPowerPlanId { get; set; }
         public List<string>? CreatedPowerPlanIds { get; set; }
         public Dictionary<string, AccentPolicyBackup> AccentPolicies { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> DwmBackdropPolicies { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
     private sealed class RegistryValueBackup
@@ -642,6 +1040,10 @@ public sealed class WindowsTweakService : IWindowsTweakService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr parameter);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern int GetClassName(IntPtr window, StringBuilder className, int maxCount);
 
@@ -652,6 +1054,12 @@ public sealed class WindowsTweakService : IWindowsTweakService
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowCompositionAttribute(IntPtr window, ref WindowCompositionAttributeData data);
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out int value, int valueSize);
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr window, uint attribute, ref int value, int valueSize);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);

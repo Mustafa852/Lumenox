@@ -1,13 +1,22 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="App.WindowBackground" Color="#F4F6FA" />
-    <SolidColorBrush x:Key="App.SidebarBackground" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="App.CardBackground" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="App.CardHover" Color="#F0F4FA" />
-    <SolidColorBrush x:Key="App.Border" Color="#E0E5ED" />
-    <SolidColorBrush x:Key="App.Foreground" Color="#1B2430" />
-    <SolidColorBrush x:Key="App.SecondaryForeground" Color="#647184" />
-    <SolidColorBrush x:Key="App.Accent" Color="#1769D2" />
-    <SolidColorBrush x:Key="App.AccentSoft" Color="#E4F0FF" />
+    <SolidColorBrush x:Key="App.WindowBackground" Color="#F0F1F5FA" />
+    <SolidColorBrush x:Key="App.SidebarBackground" Color="#F8EAF0FA" />
+    <SolidColorBrush x:Key="App.CardBackground" Color="#FCFFFFFF" />
+    <SolidColorBrush x:Key="App.CardHover" Color="#E5EEF9" />
+    <SolidColorBrush x:Key="App.Border" Color="#FFD9E2F0" />
+    <SolidColorBrush x:Key="App.Foreground" Color="#142033" />
+    <SolidColorBrush x:Key="App.SecondaryForeground" Color="#586A83" />
+    <SolidColorBrush x:Key="App.Accent" Color="#006B98" />
+    <SolidColorBrush x:Key="App.AccentSecondary" Color="#634ED6" />
+    <SolidColorBrush x:Key="App.AccentForeground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="App.AccentSoft" Color="#DCECF5" />
     <SolidColorBrush x:Key="App.Success" Color="#117A57" />
+    <SolidColorBrush x:Key="App.Warning" Color="#9B5D00" />
+    <SolidColorBrush x:Key="App.ToolbarBackground" Color="#EFF5FA" />
+    <SolidColorBrush x:Key="App.AccentGlow" Color="#2800A6C8" />
+    <LinearGradientBrush x:Key="App.BrandGradient" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#00A9CC" Offset="0" />
+        <GradientStop Color="#6550DB" Offset="1" />
+    </LinearGradientBrush>
 </ResourceDictionary>

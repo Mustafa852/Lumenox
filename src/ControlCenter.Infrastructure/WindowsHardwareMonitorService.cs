@@ -70,13 +70,11 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDi
                     VisitHardware(hardware, readings, ref gpuName);
                 }
 
-                _sensorStatus = _advancedSensors
-                    ? "Advanced sensor access requested. Sensor availability depends on hardware and drivers."
-                    : "Standard sensor mode. Motherboard and controller fan sensors require the optional elevated mode.";
+                _sensorStatus = _advancedSensors ? "advanced" : "standard";
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                _sensorStatus = exception.Message;
+                _sensorStatus = "error";
                 if (_computerOpened)
                 {
                     try { _computer.Close(); } catch { }

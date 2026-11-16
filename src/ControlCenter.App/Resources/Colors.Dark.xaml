@@ -1,13 +1,22 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="App.WindowBackground" Color="#101319" />
-    <SolidColorBrush x:Key="App.SidebarBackground" Color="#151A22" />
-    <SolidColorBrush x:Key="App.CardBackground" Color="#1A202A" />
-    <SolidColorBrush x:Key="App.CardHover" Color="#222A36" />
-    <SolidColorBrush x:Key="App.Border" Color="#29313D" />
-    <SolidColorBrush x:Key="App.Foreground" Color="#F3F5F8" />
-    <SolidColorBrush x:Key="App.SecondaryForeground" Color="#A4ADBA" />
-    <SolidColorBrush x:Key="App.Accent" Color="#78A9FF" />
-    <SolidColorBrush x:Key="App.AccentSoft" Color="#243B5A" />
-    <SolidColorBrush x:Key="App.Success" Color="#4BC59A" />
+    <SolidColorBrush x:Key="App.WindowBackground" Color="#E60B0F17" />
+    <SolidColorBrush x:Key="App.SidebarBackground" Color="#F20E1420" />
+    <SolidColorBrush x:Key="App.CardBackground" Color="#F0131926" />
+    <SolidColorBrush x:Key="App.CardHover" Color="#FF1B2638" />
+    <SolidColorBrush x:Key="App.Border" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="App.Foreground" Color="#F3F7FF" />
+    <SolidColorBrush x:Key="App.SecondaryForeground" Color="#9AAAC0" />
+    <SolidColorBrush x:Key="App.Accent" Color="#00D2FF" />
+    <SolidColorBrush x:Key="App.AccentSecondary" Color="#7B61FF" />
+    <SolidColorBrush x:Key="App.AccentForeground" Color="#07131C" />
+    <SolidColorBrush x:Key="App.AccentSoft" Color="#29213F5A" />
+    <SolidColorBrush x:Key="App.Success" Color="#53E1B2" />
+    <SolidColorBrush x:Key="App.Warning" Color="#FFBD6B" />
+    <SolidColorBrush x:Key="App.ToolbarBackground" Color="#D0131A28" />
+    <SolidColorBrush x:Key="App.AccentGlow" Color="#2700D2FF" />
+    <LinearGradientBrush x:Key="App.BrandGradient" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#00D2FF" Offset="0" />
+        <GradientStop Color="#7B61FF" Offset="1" />
+    </LinearGradientBrush>
 </ResourceDictionary>

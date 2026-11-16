@@ -3,7 +3,6 @@ using System.Windows;
 using System.IO;
 using ControlCenter.App.Services;
 using UserControl = System.Windows.Controls.UserControl;
-using WpfMessageBox = System.Windows.MessageBox;
 
 namespace ControlCenter.App.Views.Pages;
 
@@ -36,11 +35,7 @@ public partial class SettingsPage : UserControl
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            WpfMessageBox.Show(
-                exception.Message,
-                (string)FindResource("Settings.SaveError.Title"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+            FluentDialog.ShowMessage(Window.GetWindow(this), (string)FindResource("Settings.SaveError.Title"), exception.Message);
             _isInitializing = true;
             MinimizeToTrayCheckBox.IsChecked = previousValue;
             _preferences.Current.MinimizeToTray = previousValue;

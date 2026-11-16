@@ -1,14 +1,17 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using ControlCenter.App.Services;
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Models;
 using Application = System.Windows.Application;
 using UserControl = System.Windows.Controls.UserControl;
-using WpfMessageBox = System.Windows.MessageBox;
 using Button = System.Windows.Controls.Button;
 using ComboBox = System.Windows.Controls.ComboBox;
+using TextBlock = System.Windows.Controls.TextBlock;
 using Brush = System.Windows.Media.Brush;
+using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using Wpf.Ui.Controls;
 
 namespace ControlCenter.App.Views.Pages;
 
@@ -61,23 +64,81 @@ public partial class MonitorsPage : UserControl
     private void RenderDisplays()
     {
         DisplayCards.Children.Clear();
+        if (_displays.Count == 0)
+        {
+            var empty = new Border
+            {
+                Style = (Style)FindResource("CardBorder"),
+                Padding = new Thickness(24),
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            var emptyPanel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            emptyPanel.Children.Add(new SymbolIcon
+            {
+                Symbol = SymbolRegular.Desktop24,
+                Width = 28,
+                Height = 28,
+                Foreground = (Brush)FindResource("App.Accent"),
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            emptyPanel.Children.Add(CreateText(GetText("Monitors.Empty.Title"), 16, true));
+            emptyPanel.Children.Add(CreateText(GetText("Monitors.Empty.Body"), 12));
+            empty.Child = emptyPanel;
+            DisplayCards.Children.Add(empty);
+            return;
+        }
+
         foreach (var display in _displays)
         {
             var card = new Border
             {
                 Style = (Style)FindResource("CardBorder"),
-                Margin = new Thickness(0, 0, 0, 12)
+                Margin = new Thickness(0, 0, 0, 14),
+                Padding = new Thickness(19)
             };
             var body = new StackPanel();
             card.Child = body;
-            body.Children.Add(CreateText(display.FriendlyName, 18, true));
 
             var resolution = display.Width is { } width && display.Height is { } height
                 ? $"{width} × {height}"
                 : GetText("Monitors.ValueUnavailable");
             var refresh = display.RefreshRateHz is { } currentRate ? $"{currentRate:0.##} Hz" : GetText("Monitors.ValueUnavailable");
             var maximum = display.MaximumRefreshRateHz is { } maximumRate ? $"{maximumRate:0.##} Hz" : GetText("Monitors.ValueUnavailable");
-            body.Children.Add(CreateText($"{resolution} · {refresh} · {display.ConnectionType} · {string.Format(GetText("Monitors.MaximumHz"), maximum)}", 12));
+            var header = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.Children.Add(new Border
+            {
+                Width = 40,
+                Height = 40,
+                CornerRadius = new CornerRadius(12),
+                Background = (Brush)FindResource("App.AccentGlow"),
+                Margin = new Thickness(0, 0, 12, 0),
+                Child = new SymbolIcon
+                {
+                    Symbol = SymbolRegular.Desktop24,
+                    Width = 21,
+                    Height = 21,
+                    Foreground = (Brush)FindResource("App.Accent"),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            });
+            var name = CreateText(display.FriendlyName, 17, true);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(name, 1);
+            header.Children.Add(name);
+            var currentBadge = CreateMetricBadge(GetText("Monitors.Meta.Current"), refresh, "App.Accent");
+            Grid.SetColumn(currentBadge, 2);
+            header.Children.Add(currentBadge);
+            body.Children.Add(header);
+
+            var metadata = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+            metadata.Children.Add(CreateMetricBadge(GetText("Monitors.Meta.Resolution"), resolution));
+            metadata.Children.Add(CreateMetricBadge(GetText("Monitors.Meta.Connection"), display.ConnectionType));
+            metadata.Children.Add(CreateMetricBadge(GetText("Monitors.Meta.Maximum"), maximum));
+            body.Children.Add(metadata);
 
             if (display.SupportsBrightness)
             {
@@ -128,16 +189,19 @@ public partial class MonitorsPage : UserControl
             Value = current.Value,
             TickFrequency = Math.Max(1, (maximum.Value - minimum.Value) / 20d),
             IsSnapToTickEnabled = false,
+            Foreground = (Brush)FindResource("App.Accent"),
             Margin = new Thickness(8, 0, 12, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Tag = new SliderContext(display, isBrightness)
         };
+        slider.Style = (Style)FindResource("ModernSlider");
         Grid.SetColumn(slider, 1);
         row.Children.Add(slider);
         var apply = new Button
         {
             Content = GetText("Monitors.Apply"),
             Tag = slider,
+            Style = (Style)FindResource("AccentButton"),
             VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(14, 4, 14, 4)
         };
@@ -174,7 +238,7 @@ public partial class MonitorsPage : UserControl
         }
 
         row.Children.Add(choices);
-        var apply = new Button { Content = GetText("Monitors.Apply"), Tag = choices, Padding = new Thickness(14, 4, 14, 4) };
+        var apply = new Button { Content = GetText("Monitors.Apply"), Tag = choices, Style = (Style)FindResource("AccentButton"), Padding = new Thickness(14, 4, 14, 4) };
         apply.Click += ApplyRefreshRate_Click;
         row.Children.Add(apply);
         parent.Children.Add(row);
@@ -200,6 +264,7 @@ public partial class MonitorsPage : UserControl
         {
             Content = display.HdrEnabled == true ? GetText("Monitors.Hdr.Disable") : GetText("Monitors.Hdr.Enable"),
             Tag = new HdrContext(display, display.HdrEnabled != true),
+            Style = (Style)FindResource("AccentButton"),
             Margin = new Thickness(12, 0, 0, 0),
             Padding = new Thickness(14, 4, 14, 4)
         };
@@ -382,11 +447,26 @@ public partial class MonitorsPage : UserControl
         }
     }
 
-    private bool Confirm(string message) => WpfMessageBox.Show(
-        message,
-        GetText("Monitors.ConfirmTitle"),
-        MessageBoxButton.YesNo,
-        MessageBoxImage.Question) == MessageBoxResult.Yes;
+    private bool Confirm(string message) => FluentDialog.Confirm(Window.GetWindow(this), GetText("Monitors.ConfirmTitle"), message);
+
+    private Border CreateMetricBadge(string label, string value, string foregroundKey = "App.SecondaryForeground")
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(CreateText(label, 9, true));
+        var valueText = CreateText(value, 11, true);
+        valueText.Foreground = (Brush)FindResource(foregroundKey);
+        panel.Children.Add(valueText);
+        return new Border
+        {
+            Background = (Brush)FindResource("App.CardHover"),
+            BorderBrush = (Brush)FindResource("App.Border"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(0, 0, 8, 6),
+            Child = panel
+        };
+    }
 
     private TextBlock CreateText(string text, double size, bool semibold = false) => new()
     {

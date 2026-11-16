@@ -72,7 +72,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Column="1" Margin="32,22,32,20">
+        <Grid Grid.Column="1" Margin="30,22,30,20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="18" />
@@ -88,26 +88,29 @@
                     <TextBlock Text="{DynamicResource Shell.Subtitle}" FontSize="12" Margin="0,3,0,0"
                                Foreground="{DynamicResource App.SecondaryForeground}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="UpdateStatusText" VerticalAlignment="Center" FontSize="11"
-                               Foreground="{DynamicResource App.SecondaryForeground}" Margin="0,0,6,0" />
-                    <Button x:Name="UpdateButton" Style="{StaticResource HeaderButton}" Click="Update_Click"
-                            Content="{DynamicResource Update.Button.Check}" />
-                    <Border Background="{DynamicResource App.CardBackground}" BorderBrush="{DynamicResource App.Border}"
-                            BorderThickness="1" CornerRadius="8" Padding="10,7" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="7" Height="7" Fill="{DynamicResource App.Success}" VerticalAlignment="Center" />
-                            <TextBlock Text="{DynamicResource Shell.LocalStatus}" FontSize="11" Margin="7,0,0,0"
-                                       Foreground="{DynamicResource App.SecondaryForeground}" />
-                        </StackPanel>
-                    </Border>
-                    <Button Style="{StaticResource HeaderButton}" Click="Language_Click">
-                        <TextBlock x:Name="LanguageButtonText" Text="EN" FontSize="12" FontWeight="SemiBold" />
-                    </Button>
-                    <Button Style="{StaticResource HeaderButton}" Click="Theme_Click">
-                        <ui:SymbolIcon Symbol="DarkTheme24" Width="18" Foreground="{DynamicResource App.SecondaryForeground}" />
-                    </Button>
-                </StackPanel>
+                <Border Grid.Column="1" Style="{StaticResource ToolbarGroup}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="UpdateStatusText" Width="82" VerticalAlignment="Center" FontSize="10"
+                                   Foreground="{DynamicResource App.SecondaryForeground}" Margin="4,0,2,0"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Button x:Name="UpdateButton" Style="{StaticResource ToolbarButton}" Click="Update_Click"
+                                Content="{DynamicResource Update.Button.Check}" />
+                        <Border Width="1" Height="22" Background="{DynamicResource App.Border}" Margin="4,0" />
+                        <Border Background="{DynamicResource App.AccentGlow}" CornerRadius="8" Padding="9,7" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource App.Success}" VerticalAlignment="Center" />
+                                <TextBlock Text="{DynamicResource Shell.LocalStatus}" FontSize="10" Margin="7,0,0,0"
+                                           Foreground="{DynamicResource App.Foreground}" />
+                            </StackPanel>
+                        </Border>
+                        <Button Style="{StaticResource ToolbarButton}" Click="Language_Click" ToolTip="{DynamicResource Settings.Language.Title}">
+                            <TextBlock x:Name="LanguageButtonText" Text="EN" FontSize="11" FontWeight="SemiBold" />
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButton}" Click="Theme_Click" ToolTip="{DynamicResource Settings.Appearance.Title}">
+                            <ui:SymbolIcon Symbol="DarkTheme24" Width="18" Foreground="{DynamicResource App.Accent}" />
+                        </Button>
+                    </StackPanel>
+                </Border>
             </Grid>
 
             <ContentControl x:Name="PageHost" Grid.Row="2" />
