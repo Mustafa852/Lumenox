@@ -34,7 +34,7 @@ VersionInfoVersion={#AppFileVersion}
 VersionInfoProductName={#AppName}
 VersionInfoDescription=Lumenox Windows application installer
 VersionInfoCompany=Mustafa852
-VersionInfoProductVersion={#AppVersion}
+VersionInfoProductVersion={#AppFileVersion}
 VersionInfoCopyright=Copyright (C) 2026 Mustafa852
 
 #if GetEnv("LUMENOX_SIGNING_ENABLED") == "1"
