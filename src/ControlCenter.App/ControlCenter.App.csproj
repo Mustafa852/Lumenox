@@ -8,10 +8,14 @@
     <RootNamespace>ControlCenter.App</RootNamespace>
     <AssemblyName>Lumenox</AssemblyName>
     <Version>0.1.0</Version>
+    <AssemblyVersion>$(Version)</AssemblyVersion>
+    <FileVersion>$(Version)</FileVersion>
     <Title>Lumenox</Title>
-    <Product>Lumenox</Product>
+    <Product>Lumenox Control Center</Product>
     <Company>Mustafa852</Company>
-    <Description>Windows control and hardware monitoring</Description>
+    <Authors>Mustafa852</Authors>
+    <Description>Lumenox Windows desktop control center.</Description>
+    <Copyright>Copyright © 2026 Mustafa852</Copyright>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\ControlCenter.Core\ControlCenter.Core.csproj" />

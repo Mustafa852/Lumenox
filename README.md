@@ -9,13 +9,17 @@ Lumenox is a Windows control and hardware-monitoring desktop application. It is 
 After a GitHub Release is published, open [Lumenox Releases](https://github.com/Mustafa852/Lumenox/releases/latest) and download:
 
 - **`Lumenox-Setup-win-x64.exe`** — recommended. Installs Lumenox for the current Windows user, adds a Start menu shortcut, and optionally creates a desktop shortcut. The app can be removed through Windows Settings → Apps.
-- **`Lumenox-Portable-win-x64.exe`** — one self-contained file you can run directly by double-clicking. It does not need a separate .NET installation.
+- **`Lumenox-Portable-win-x64.zip`** — a self-contained portable folder. Extract it, then run `Lumenox.exe`; it does not need a separate .NET installation.
 
 The installed app checks GitHub Releases when it starts. If a newer version exists, the header shows an **Update** button. Clicking it downloads the installer, verifies its SHA-256 checksum, closes Lumenox, and opens setup. Setup replaces the installed version and starts the updated app when finished.
 
 ## Publishing a release
 
-The GitHub Actions workflow builds both Windows executables whenever a commit reaches the `main` or `master` branch. It automatically assigns an increasing `v0.1.N` release number and publishes the installer, portable executable, generated release notes, and `SHA256SUMS.txt`. For a manually versioned release, pushing a tag such as `v1.0.0` publishes that version instead. No installer is built or uploaded by hand. The GitHub repository's **Settings → Actions → General → Workflow permissions** must allow read/write access so the workflow can publish Releases.
+The GitHub Actions workflow builds the Windows installer and portable archive whenever a commit reaches the `main` or `master` branch. It automatically assigns an increasing `v0.1.N` release number and publishes both packages, generated release notes, and `SHA256SUMS.txt`. For a manually versioned release, pushing a tag such as `v1.0.0` publishes that version instead. No installer is built or uploaded by hand. The GitHub repository's **Settings → Actions → General → Workflow permissions** must allow read/write access so the workflow can publish Releases.
+
+### Code signing
+
+The release workflow can sign `Lumenox.exe`, the installer, and the Inno Setup uninstaller. Add the password-protected, publicly trusted Authenticode PFX as the `WINDOWS_SIGNING_CERT_BASE64` and `WINDOWS_SIGNING_CERT_PASSWORD` repository Actions secrets. The certificate is decoded only on the temporary GitHub Actions runner; never commit a PFX or its password. If these secrets are absent, CI can build the packages for validation but skips publishing a GitHub Release. Code signing identifies the publisher and helps reputation build over time, but does not guarantee that a new release will never show a SmartScreen warning or antivirus detection.
 
 ## Developer build
 
@@ -69,10 +73,14 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Bug repor
 
 ### İndir ve kur
 
-İlk sürüm GitHub’da yayınlandıktan sonra [Lumenox Releases](https://github.com/Mustafa852/Lumenox/releases/latest) sayfasından **`Lumenox-Setup-win-x64.exe`** dosyasını indirip aç. Kurulum Başlat menüsüne Lumenox kısayolu ekler; masaüstü kısayolu isteğe bağlıdır. Kurulum gerektirmeyen tek dosyalık sürüm için **`Lumenox-Portable-win-x64.exe`** dosyasını indirip çift tıkla.
+İlk sürüm GitHub’da yayınlandıktan sonra [Lumenox Releases](https://github.com/Mustafa852/Lumenox/releases/latest) sayfasından **`Lumenox-Setup-win-x64.exe`** dosyasını indirip aç. Kurulum Başlat menüsüne Lumenox kısayolu ekler; masaüstü kısayolu isteğe bağlıdır. Kurulum gerektirmeyen taşınabilir sürüm için **`Lumenox-Portable-win-x64.zip`** dosyasını çıkar ve klasör içindeki `Lumenox.exe` dosyasını çalıştır. İki seçenek de ayrı .NET kurulumu gerektirmez.
 
 Lumenox açılırken GitHub’daki son sürümü kontrol eder. Yeni sürüm varsa üst bölümde **Güncelle** düğmesi görünür. Tıklayınca kurulum dosyası indirilir, SHA-256 özeti doğrulanır, uygulama kapatılır ve kurulum başlatılır. Kurulum tamamlanınca güncel uygulama açılır.
 
-Dosyaları `Mustafa852/Lumenox` deposunun `main` dalına gönderdiğinde GitHub Actions her güncellemede `.exe` ve kurulum dosyasını otomatik üretip Release sayfasına ekler. Son kullanıcıların .NET SDK veya PowerShell komutlarına ihtiyacı yoktur.
+Dosyaları `Mustafa852/Lumenox` deposunun `main` dalına gönderdiğinde GitHub Actions kurulum dosyasını ve taşınabilir ZIP arşivini otomatik üretip Release sayfasına ekler. Son kullanıcıların .NET SDK veya PowerShell komutlarına ihtiyacı yoktur.
+
+### Kod imzalama
+
+Release iş akışı `Lumenox.exe` dosyasını, kurulum paketini ve Inno Setup kaldırıcısını imzalayabilir. GitHub deposunda **Settings → Secrets and variables → Actions** altında kamuya güvenilir Authenticode PFX dosyasının Base64 içeriğini `WINDOWS_SIGNING_CERT_BASE64`, parolasını `WINDOWS_SIGNING_CERT_PASSWORD` adlı secret olarak tanımla. PFX dosyasını veya parolasını depoya yükleme. Secret’lar eklenmezse CI paketleri doğrulama için derler ancak GitHub Release yayımlamaz. Kod imzası yayıncıyı doğrular ve zamanla itibara katkı sağlar; yeni sürümlerde SmartScreen veya antivirüs uyarısı olmayacağını garanti etmez.
 
 Şu an arayüz, gezinme, tema/dil kontrolleri ve güncelleme altyapısı hazır. Donanım taraması, monitör kontrolü ve Windows özelleştirmeleri henüz etkin değil. Uygulama yönetici izni istemeden başlar ve sistem ayarlarını değiştirmez.

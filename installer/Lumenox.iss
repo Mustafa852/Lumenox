@@ -3,7 +3,9 @@
   #define AppVersion "0.1.0"
 #endif
 #define AppExeName "Lumenox.exe"
-#define PublishDir "..\artifacts\publish\win-x64"
+#ifndef PublishDir
+  #define PublishDir "..\artifacts\publish\win-x64"
+#endif
 
 [Setup]
 AppId={{FCBBCE4C-BC92-4858-AE16-E6C0F7913425}
@@ -15,24 +17,32 @@ DefaultGroupName={#AppName}
 UninstallDisplayIcon={app}\{#AppExeName}
 OutputDir=..\artifacts\release
 OutputBaseFilename=Lumenox-Setup-win-x64
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 CloseApplications=yes
 RestartApplications=yes
-Compression=lzma2/ultra64
-SolidCompression=yes
+Compression=lzma2/normal
+SolidCompression=no
 WizardStyle=modern
 DisableProgramGroupPage=yes
 VersionInfoVersion={#AppVersion}.0
 VersionInfoProductName={#AppName}
 VersionInfoDescription=Lumenox Windows application installer
+VersionInfoCompany=Mustafa852
+VersionInfoProductVersion={#AppVersion}
+VersionInfoCopyright=Copyright (C) 2026 Mustafa852
+
+#if GetEnv("LUMENOX_SIGNING_ENABLED") == "1"
+SignTool=LumenoxSign
+SignedUninstaller=yes
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "{#PublishDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"

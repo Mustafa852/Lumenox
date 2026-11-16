@@ -1,8 +1,12 @@
 # Build output
 **/bin/
 **/obj/
-artifacts/
-publish/
+**/publish/
+**/artifacts/
+
+# Never commit exportable code-signing private keys
+*.pfx
+*.p12
 
 # Visual Studio / Rider
 .vs/
