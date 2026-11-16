@@ -79,6 +79,7 @@ jobs:
         env:
           WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
           WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+          SIGNPATH_ENABLED: ${{ vars.SIGNPATH_ENABLED }}
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
           SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
@@ -96,17 +97,22 @@ jobs:
           }
           $configuredSignPathValues = @($signPathValues.GetEnumerator() | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Value) })
           $missingSignPathValues = @($signPathValues.GetEnumerator() | Where-Object { [string]::IsNullOrWhiteSpace($_.Value) } | ForEach-Object { $_.Key })
+          $signPathEnabled = $env:SIGNPATH_ENABLED -eq 'true'
           $certificateBase64 = $env:WINDOWS_SIGNING_CERT_BASE64
           $certificatePassword = $env:WINDOWS_SIGNING_CERT_PASSWORD
-          if ($configuredSignPathValues.Count -gt 0 -and $missingSignPathValues.Count -gt 0) {
-            throw "SignPath is partially configured. Set all of these repository values/secrets or leave SignPath inactive: $($missingSignPathValues -join ', ')."
+          if ($signPathEnabled -and $missingSignPathValues.Count -gt 0) {
+            throw "SIGNPATH_ENABLED is true, but required SignPath values are missing: $($missingSignPathValues -join ', ')."
           }
 
-          if ($configuredSignPathValues.Count -eq $signPathValues.Count) {
+          if ($signPathEnabled) {
             "provider=signpath" >> $env:GITHUB_OUTPUT
             "release_notice=The application executable and installer were successfully signed through SignPath Foundation." >> $env:GITHUB_OUTPUT
             "LUMENOX_SIGNING_ENABLED=0" >> $env:GITHUB_ENV
             exit 0
+          }
+
+          if ($configuredSignPathValues.Count -gt 0) {
+            Write-Warning "SignPath configuration is present but SIGNPATH_ENABLED is not true. SignPath stays inactive."
           }
 
           if ([string]::IsNullOrWhiteSpace($certificateBase64) -and [string]::IsNullOrWhiteSpace($certificatePassword)) {
