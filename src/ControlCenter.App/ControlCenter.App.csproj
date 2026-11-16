@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>ControlCenter.App</RootNamespace>
+    <AssemblyName>Lumenox</AssemblyName>
+    <Version>0.1.0</Version>
+    <Title>Lumenox</Title>
+    <Product>Lumenox</Product>
+    <Company>Mustafa852</Company>
+    <Description>Windows control and hardware monitoring</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ControlCenter.Core\ControlCenter.Core.csproj" />
+    <ProjectReference Include="..\ControlCenter.Infrastructure\ControlCenter.Infrastructure.csproj" />
+    <PackageReference Include="WPF-UI" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="UpdateRepository.json" LogicalName="ControlCenter.App.UpdateRepository.json" />
+  </ItemGroup>
+</Project>
