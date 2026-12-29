@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>ControlCenter.Tests</RootNamespace>
+    <AssemblyName>ControlCenter.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ControlCenter.Core\ControlCenter.Core.csproj" />
+    <ProjectReference Include="..\..\src\ControlCenter.Presentation\ControlCenter.Presentation.csproj" />
+  </ItemGroup>
+</Project>

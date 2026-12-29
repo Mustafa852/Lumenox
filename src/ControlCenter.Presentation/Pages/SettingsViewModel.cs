@@ -1,0 +1,180 @@
+using System.Collections.ObjectModel;
+using ControlCenter.Core.Settings;
+
+namespace ControlCenter.Presentation.Pages;
+
+public sealed record Option(string Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record AccentOption(string Id, string Color, bool IsSelected, RelayCommand SelectCommand);
+
+public sealed class SettingsViewModel : PageViewModel
+{
+    public static IReadOnlyList<(string Id, string Color)> Accents { get; } =
+    [
+        ("aurora", "#22D3EE"),
+        ("violet", "#8B7CFF"),
+        ("emerald", "#34D399"),
+        ("rose", "#FB7185"),
+        ("amber", "#FBBF24")
+    ];
+
+    public SettingsViewModel(Shell shell) : base(shell, "Settings", "Settings24")
+    {
+        OpenDataFolderCommand = new RelayCommand(() => Services.Shell.Open(Services.DataDirectory));
+        OpenRepositoryCommand = new RelayCommand(() => Services.Shell.Open("https://github.com/Mustafa852/Lumenox"));
+        // Language names never change, so this list is not rebuilt while its own selection is changing.
+        Replace(Languages, [new Option("tr", "Türkçe"), new Option("en", "English")]);
+        Build();
+    }
+
+    private AppSettings Settings => Services.Settings.Current;
+
+    public RelayCommand OpenDataFolderCommand { get; }
+
+    public RelayCommand OpenRepositoryCommand { get; }
+
+    public UpdateViewModel Updates => Shell.Updates;
+
+    public ObservableCollection<Option> Themes { get; } = new();
+
+    public ObservableCollection<Option> Languages { get; } = new();
+
+    public ObservableCollection<Option> UpdateModeOptions { get; } = new();
+
+    public ObservableCollection<AccentOption> AccentOptions { get; } = new();
+
+    public Option? Theme
+    {
+        get => Themes.FirstOrDefault(option => option.Value == Settings.Theme);
+        set
+        {
+            if (value is not null && value.Value != Settings.Theme)
+            {
+                Settings.Theme = value.Value;
+                Services.Appearance.Apply(Settings.Theme, Settings.Accent);
+                Persist();
+            }
+        }
+    }
+
+    public Option? Language
+    {
+        get => Languages.FirstOrDefault(option => option.Value == Settings.Language);
+        set
+        {
+            if (value is not null && value.Value != Settings.Language)
+            {
+                Shell.SetLanguage(value.Value);
+            }
+        }
+    }
+
+    public Option? UpdateMode
+    {
+        get => UpdateModeOptions.FirstOrDefault(option => option.Value == Settings.UpdateMode);
+        set
+        {
+            if (value is not null && value.Value != Settings.UpdateMode)
+            {
+                Settings.UpdateMode = value.Value;
+                Persist();
+            }
+        }
+    }
+
+    public bool StartWithWindows
+    {
+        get => Services.Autostart.IsEnabled;
+        set
+        {
+            try
+            {
+                Services.Autostart.Set(value);
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+            {
+                Shell.Toasts.Error(exception);
+            }
+
+            Raise();
+        }
+    }
+
+    public bool MinimizeToTray
+    {
+        get => Settings.MinimizeToTray;
+        set
+        {
+            Settings.MinimizeToTray = value;
+            Persist();
+        }
+    }
+
+    public bool CloseToTray
+    {
+        get => Settings.CloseToTray;
+        set
+        {
+            Settings.CloseToTray = value;
+            Persist();
+        }
+    }
+
+    public bool ConfirmChanges
+    {
+        get => Settings.ConfirmChanges;
+        set
+        {
+            Settings.ConfirmChanges = value;
+            Persist();
+        }
+    }
+
+    public override void OnLanguageChanged()
+    {
+        Build();
+        base.OnLanguageChanged();
+    }
+
+    private void Persist()
+    {
+        if (!Services.Settings.Save())
+        {
+            Shell.Toasts.Error(T["Settings.SaveFailed"]);
+        }
+
+        RaiseAll();
+    }
+
+    private void Build()
+    {
+        Replace(Themes,
+        [
+            new Option("system", T["Settings.Theme.System"]),
+            new Option("light", T["Settings.Theme.Light"]),
+            new Option("dark", T["Settings.Theme.Dark"])
+        ]);
+        Replace(UpdateModeOptions,
+        [
+            new Option(UpdateModes.Automatic, T["Settings.Update.Auto"]),
+            new Option(UpdateModes.Notify, T["Settings.Update.Notify"]),
+            new Option(UpdateModes.Off, T["Settings.Update.Off"])
+        ]);
+        BuildAccents();
+    }
+
+    private void BuildAccents() => Replace(AccentOptions, Accents.Select(accent => new AccentOption(
+        accent.Id,
+        accent.Color,
+        accent.Id == Settings.Accent,
+        new RelayCommand(() =>
+        {
+            Settings.Accent = accent.Id;
+            Services.Appearance.Apply(Settings.Theme, Settings.Accent);
+            Persist();
+            BuildAccents();
+        }))).ToArray());
+}

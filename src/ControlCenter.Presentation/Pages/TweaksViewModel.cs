@@ -1,0 +1,225 @@
+using System.Collections.ObjectModel;
+using ControlCenter.Core;
+using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Tweaks;
+
+namespace ControlCenter.Presentation.Pages;
+
+public sealed class TweakItem : ObservableObject
+{
+    private readonly Func<TweakItem, bool, Task> _change;
+    private bool _isOn;
+    private bool _hasBackup;
+
+    public TweakItem(TweakDefinition definition, Func<TweakItem, bool, Task> change)
+    {
+        Definition = definition;
+        _change = change;
+    }
+
+    public TweakDefinition Definition { get; }
+    public string Icon => Definition.Icon;
+    public required string Title { get; init; }
+    public required string Description { get; init; }
+    public bool NeedsSignOut => Definition.NeedsSignOut;
+
+    public bool HasBackup
+    {
+        get => _hasBackup;
+        private set => Set(ref _hasBackup, value);
+    }
+
+    public bool IsOn
+    {
+        get => _isOn;
+        set
+        {
+            if (Set(ref _isOn, value))
+            {
+                _ = _change(this, value);
+            }
+        }
+    }
+
+    /// <summary>Shows the real state of the system, without applying anything.</summary>
+    public void Reflect(bool isOn, bool hasBackup)
+    {
+        _isOn = isOn;
+        HasBackup = hasBackup;
+        Raise(nameof(IsOn));
+    }
+}
+
+public sealed record TweakSection(string Title, IReadOnlyList<TweakItem> Items);
+
+public sealed record PowerPlanItem(string Id, string Name, bool IsActive, AsyncCommand ActivateCommand)
+{
+    public bool CanActivate => !IsActive;
+}
+
+public sealed class TweaksViewModel : PageViewModel
+{
+    private readonly List<TweakItem> _all = new();
+    private string _search = string.Empty;
+
+    public TweaksViewModel(Shell shell) : base(shell, "Tweaks", "Options24")
+    {
+        RestoreAllCommand = Command(RestoreAllAsync);
+        HighPerformanceCommand = Command(() => ActivateWellKnownAsync(WellKnownPowerPlan.HighPerformance, "Power.ConfirmHigh"));
+        UltimateCommand = Command(() => ActivateWellKnownAsync(WellKnownPowerPlan.UltimatePerformance, "Power.ConfirmUltimate"));
+    }
+
+    public AsyncCommand RestoreAllCommand { get; }
+
+    public AsyncCommand HighPerformanceCommand { get; }
+
+    public AsyncCommand UltimateCommand { get; }
+
+    public ObservableCollection<TweakSection> Sections { get; } = new();
+
+    public ObservableCollection<PowerPlanItem> PowerPlans { get; } = new();
+
+    public bool HasAnyBackup => Services.Tweaks.HasAnyBackup;
+
+    public string Search
+    {
+        get => _search;
+        set
+        {
+            if (Set(ref _search, value ?? string.Empty))
+            {
+                BuildSections();
+            }
+        }
+    }
+
+    public override async Task ActivateAsync()
+    {
+        if (_all.Count == 0)
+        {
+            Build();
+        }
+
+        ReflectState();
+        await LoadPowerPlansAsync();
+    }
+
+    public override void OnLanguageChanged()
+    {
+        _all.Clear();
+        Build();
+        ReflectState();
+        base.OnLanguageChanged();
+    }
+
+    private void Build()
+    {
+        _all.Clear();
+        _all.AddRange(Services.Tweaks.Available.Select(definition => new TweakItem(definition, ChangeAsync)
+        {
+            Title = T[$"Tweak.{definition.Id}.Title"],
+            Description = T[$"Tweak.{definition.Id}.Body"]
+        }));
+        BuildSections();
+    }
+
+    private void BuildSections()
+    {
+        var matching = _all.Where(item => Search.Length == 0
+            || item.Title.Contains(Search, StringComparison.CurrentCultureIgnoreCase)
+            || item.Description.Contains(Search, StringComparison.CurrentCultureIgnoreCase));
+        Replace(Sections, matching
+            .GroupBy(item => item.Definition.Category)
+            .OrderBy(group => group.Key)
+            .Select(group => new TweakSection(T["Category." + group.Key], group.ToArray())));
+    }
+
+    private void ReflectState()
+    {
+        foreach (var item in _all)
+        {
+            item.Reflect(Services.Tweaks.IsActive(item.Definition), Services.Tweaks.HasBackup(item.Definition.Id));
+        }
+
+        Raise(nameof(HasAnyBackup));
+    }
+
+    private async Task ChangeAsync(TweakItem item, bool enabled)
+    {
+        try
+        {
+            if (await ConfirmChangeAsync(T.Format(enabled ? "Tweaks.ConfirmOn" : "Tweaks.ConfirmOff", item.Title, item.Description)))
+            {
+                await Services.Tweaks.SetAsync(item.Definition.Id, enabled);
+                if (item.NeedsSignOut)
+                {
+                    Shell.Toasts.Info(T["Tweaks.SignOutNeeded"]);
+                }
+                else
+                {
+                    Shell.Toasts.Success(T.Format(enabled ? "Tweaks.Applied" : "Tweaks.Removed", item.Title));
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            Shell.Toasts.Error(exception);
+        }
+
+        ReflectState();
+    }
+
+    private async Task LoadPowerPlansAsync()
+    {
+        var plans = await Services.Power.ListAsync();
+        Replace(PowerPlans, plans.Select(plan => new PowerPlanItem(
+            plan.Id, plan.Name, plan.IsActive, Command(() => ActivateAsync(plan)))));
+    }
+
+    private async Task ActivateAsync(PowerPlan plan)
+    {
+        if (!await ConfirmChangeAsync(T.Format("Power.Confirm", plan.Name)))
+        {
+            return;
+        }
+
+        await Services.Tweaks.ActivatePowerPlanAsync(plan.Id);
+        Shell.Toasts.Success(T["Power.Activated"]);
+        await LoadPowerPlansAsync();
+        Raise(nameof(HasAnyBackup));
+    }
+
+    private async Task ActivateWellKnownAsync(WellKnownPowerPlan plan, string confirmKey)
+    {
+        if (!await ConfirmChangeAsync(T[confirmKey]))
+        {
+            return;
+        }
+
+        await Services.Tweaks.ActivatePowerPlanAsync(plan);
+        Shell.Toasts.Success(T["Power.Activated"]);
+        await LoadPowerPlansAsync();
+        Raise(nameof(HasAnyBackup));
+    }
+
+    private async Task RestoreAllAsync()
+    {
+        if (!await Shell.Dialog.ConfirmAsync(T["Tweaks.RestoreAll"], T["Tweaks.RestoreAllMessage"]))
+        {
+            return;
+        }
+
+        var failures = await Services.Tweaks.RestoreAllAsync();
+        if (failures.Count == 0)
+        {
+            Shell.Toasts.Success(T["Tweaks.Restored"]);
+        }
+        else
+        {
+            Shell.Toasts.Error(string.Join('\n', failures));
+        }
+
+        ReflectState();
+        await LoadPowerPlansAsync();
+    }
+}

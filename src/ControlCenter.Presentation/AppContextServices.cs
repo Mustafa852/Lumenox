@@ -1,0 +1,39 @@
+using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Localization;
+using ControlCenter.Core.Settings;
+using ControlCenter.Core.SystemTools;
+using ControlCenter.Core.Tweaks;
+using ControlCenter.Core.Updates;
+
+namespace ControlCenter.Presentation;
+
+/// <summary>Theme and window state live in the desktop project.</summary>
+public interface IAppearanceHost
+{
+    void Apply(string theme, string accent);
+
+    bool IsWindowHidden { get; }
+}
+
+/// <summary>Everything the pages need. The desktop project builds it once at start-up.</summary>
+public sealed class AppServices
+{
+    public required Localizer Text { get; init; }
+    public required SettingsStore Settings { get; init; }
+    public required IHardwareMonitorService Hardware { get; init; }
+    public required ISensorControlService Fans { get; init; }
+    public required IDisplayControlService Displays { get; init; }
+    public required IProcessService Processes { get; init; }
+    public required IMemoryService Memory { get; init; }
+    public required IPowerPlanService Power { get; init; }
+    public required IShellService Shell { get; init; }
+    public required IAppearanceHost Appearance { get; init; }
+    public required TweakEngine Tweaks { get; init; }
+    public required StartupManager Startup { get; init; }
+    public required AutostartSetting Autostart { get; init; }
+    public required CleanupService Cleanup { get; init; }
+    public required NetworkMonitor Network { get; init; }
+    public required SystemInformation System { get; init; }
+    public required UpdateManager Updates { get; init; }
+    public required string DataDirectory { get; init; }
+}

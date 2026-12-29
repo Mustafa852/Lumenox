@@ -1,17 +1,54 @@
 <Application x:Class="ControlCenter.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:app="clr-namespace:ControlCenter.App.Platform"
+             xmlns:views="clr-namespace:ControlCenter.App.Views"
+             xmlns:pages="clr-namespace:ControlCenter.Presentation.Pages;assembly=ControlCenter.Presentation"
+             ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <ResourceDictionary>
-            <BitmapImage x:Key="LumenoxAppIcon" UriSource="pack://application:,,,/Lumenox;component/Resources/Brand/Lumenox-icon.png" />
             <ResourceDictionary.MergedDictionaries>
                 <ui:ThemesDictionary Theme="Dark" />
                 <ui:ControlsDictionary />
-                <ResourceDictionary Source="Resources/Controls.xaml" />
-                <ResourceDictionary Source="Resources/Colors.Dark.xaml" />
-                <ResourceDictionary Source="Resources/Strings.tr.xaml" />
+                <ResourceDictionary Source="Theme/Dark.xaml" />
+                <ResourceDictionary Source="Theme/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <app:IconConverter x:Key="Icon" />
+            <app:VisibleConverter x:Key="Visible" />
+            <app:ColorBrushConverter x:Key="ColorBrush" />
+            <SolidColorBrush x:Key="App.Accent" Color="#22D3EE" />
+            <SolidColorBrush x:Key="App.AccentSoft" Color="#2622D3EE" />
+            <SolidColorBrush x:Key="App.OnAccent" Color="#061018" />
+
+            <DataTemplate DataType="{x:Type pages:DashboardViewModel}">
+                <views:DashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type pages:MonitorsViewModel}">
+                <views:MonitorsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type pages:HardwareViewModel}">
+                <views:HardwareView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type pages:ProcessesViewModel}">
+                <views:ProcessesView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type pages:StartupViewModel}">
+                <views:StartupView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type pages:CleanerViewModel}">
+                <views:CleanerView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type pages:NetworkViewModel}">
+                <views:NetworkView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type pages:TweaksViewModel}">
+                <views:TweaksView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type pages:SettingsViewModel}">
+                <views:SettingsView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

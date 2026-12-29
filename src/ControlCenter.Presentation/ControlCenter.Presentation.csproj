@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>ControlCenter.Presentation</RootNamespace>
+    <AssemblyName>ControlCenter.Presentation</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ControlCenter.Core\ControlCenter.Core.csproj" />
+  </ItemGroup>
+</Project>

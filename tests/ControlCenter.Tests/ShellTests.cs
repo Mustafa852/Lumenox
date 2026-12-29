@@ -1,0 +1,235 @@
+using ControlCenter.Core.Localization;
+using ControlCenter.Core.Settings;
+using ControlCenter.Core.SystemTools;
+using ControlCenter.Core.Tweaks;
+using ControlCenter.Core.Updates;
+using ControlCenter.Presentation;
+using ControlCenter.Presentation.Pages;
+
+namespace ControlCenter.Tests;
+
+/// <summary>Builds every page against fake hardware, so view model mistakes show up without Windows.</summary>
+internal sealed class ShellTests : IDisposable
+{
+    private readonly TempFolder _folder = new();
+    private readonly FakeRegistry _registry = new();
+    private readonly FakeShell _windows = new();
+    private readonly FakeFans _fans = new();
+    private readonly FakeHardware _hardware = new();
+    private readonly FakeDisplays _displays = new();
+    private readonly FakeMemory _memory = new();
+    private readonly FakeAppearance _appearance = new();
+    private readonly FakeGitHub _github = new();
+    private readonly List<string> _launched = new();
+
+    private sealed class FakeAppearance : IAppearanceHost
+    {
+        public (string Theme, string Accent) Applied { get; private set; }
+        public bool IsWindowHidden { get; set; }
+        public void Apply(string theme, string accent) => Applied = (theme, accent);
+    }
+
+    private Shell Build(string language = "tr")
+    {
+        var settings = new SettingsStore(Path.Combine(_folder.Path, "data"));
+        settings.Current.Language = language;
+        var power = new FakePower();
+        var application = Path.Combine(_folder.Path, "app");
+        var shell = new Shell(new AppServices
+        {
+            Text = new Localizer(language),
+            Settings = settings,
+            Hardware = _hardware,
+            Fans = _fans,
+            Displays = _displays,
+            Processes = new FakeProcesses(),
+            Memory = _memory,
+            Power = power,
+            Shell = _windows,
+            Appearance = _appearance,
+            Tweaks = new TweakEngine(_registry, new FakeTaskbar(), power, new FakeNotifier(), _folder.Path, 22631),
+            Startup = new StartupManager(_registry, Path.Combine(_folder.Path, "startup"), string.Empty),
+            Autostart = new AutostartSetting(_registry, "Lumenox.exe"),
+            Cleanup = new CleanupService(new CleanupFolders(
+                Path.Combine(_folder.Path, "temp"), Path.Combine(_folder.Path, "w"),
+                Path.Combine(_folder.Path, "l"), Path.Combine(_folder.Path, "p")), new FakeRecycleBin()),
+            Network = new NetworkMonitor(),
+            System = new SystemInformation("Windows 11", "Test PC", null, null, 22631),
+            Updates = new UpdateManager(_github.Client(), settings,
+                new InstallEnvironment(new Version(2, 0, 0, 0), UpdatePackageKind.Installer, application,
+                    Path.Combine(application, "Lumenox.exe"), Path.Combine(_folder.Path, "downloads")),
+                start =>
+                {
+                    _launched.Add(string.Join(' ', start.ArgumentList));
+                    return true;
+                }),
+            DataDirectory = _folder.Path
+        });
+
+        // Say yes to every question, as the user would.
+        shell.Dialog.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DialogViewModel.IsOpen) && shell.Dialog.IsOpen)
+            {
+                _ = Task.Run(() => shell.Dialog.AcceptCommand.Execute(null));
+            }
+        };
+        return shell;
+    }
+
+    private static void NoErrors(Shell shell)
+    {
+        var errors = shell.Toasts.Items.Where(toast => toast.Kind == ToastKind.Error).Select(toast => toast.Message).ToArray();
+        Assert.True(errors.Length == 0, "errors: " + string.Join(" | ", errors));
+    }
+
+    [Test]
+    public async Task Every_page_opens_in_both_languages()
+    {
+        _folder.File("temp/old.tmp", "1234", TimeSpan.FromDays(1));
+        _registry.Write(Core.Abstractions.RegistryRoot.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Run",
+            "Chat", Core.Abstractions.RegistryData.Text("chat.exe"));
+        var shell = Build();
+        foreach (var language in new[] { "tr", "en", "tr" })
+        {
+            shell.SetLanguage(language);
+            foreach (var page in shell.Pages.Append(shell.Settings))
+            {
+                await shell.NavigateAsync(page);
+                await shell.TickAsync();
+                await shell.TickAsync();
+                Assert.False(page.Title.StartsWith("Nav.", StringComparison.Ordinal), "untranslated title " + page.Title);
+            }
+        }
+
+        NoErrors(shell);
+        Assert.True(shell.Dashboard.SystemLines.Count == 8);
+        Assert.Equal(2, shell.Monitors.Displays.Count);
+        Assert.True(shell.Tweaks.Sections.Sum(section => section.Items.Count) == TweakCatalog.All.Count);
+    }
+
+    [Test]
+    public async Task Changing_the_theme_and_accent_applies_and_saves_them()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Settings);
+        shell.Settings.Theme = shell.Settings.Themes.Single(option => option.Value == "dark");
+        shell.Settings.AccentOptions.Single(option => option.Id == "rose").SelectCommand.Execute(null);
+        Assert.Equal(("dark", "rose"), _appearance.Applied);
+        Assert.Equal("rose", new SettingsStore(Path.Combine(_folder.Path, "data")).Current.Accent);
+        shell.Settings.Language = shell.Settings.Languages.Single(option => option.Value == "en");
+        Assert.Equal("Settings", shell.Settings.Title);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Profiles_save_and_apply_brightness()
+    {
+        var shell = Build();
+        await shell.Monitors.ApplyProfileAsync("Night");
+        Assert.Sequence([("one", 30), ("two", 30)], _displays.Brightness);
+        await shell.Monitors.SaveProfileCommand.ExecuteAsync();
+        await shell.Monitors.ApplyProfileAsync("Game");
+        await shell.Monitors.ApplyProfileAsync("Custom");
+        Assert.Equal(30, (int)shell.Monitors.Displays[0].Brightness!.Value);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Fans_are_commanded_only_when_the_user_moves_a_slider()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Hardware);
+        var fan = shell.Hardware.Fans.Single();
+
+        // The fan reports 20% while the slider starts at 30%: a clamped echo must not take control.
+        fan.Percent = 30;
+        Assert.Equal(0, _fans.Commands.Count);
+        Assert.False(fan.IsManual);
+
+        fan.Percent = 70;
+        Assert.Sequence([("fan1", 70)], _fans.Commands);
+        Assert.True(fan.IsManual);
+
+        _hardware.CpuTemperature = 92;
+        await shell.Telemetry.PollAsync();
+        shell.Hardware.EnforceFanSafety();
+        Assert.False(fan.IsManual);
+        Assert.Equal(1, _fans.Resets);
+    }
+
+    [Test]
+    public async Task Confirmed_actions_run()
+    {
+        _folder.File("temp/old.tmp", "1234", TimeSpan.FromDays(1));
+        var shell = Build();
+        await shell.Cleaner.RelieveMemoryAsync();
+        Assert.Equal(1, _memory.Calls);
+        Assert.True(shell.Cleaner.HasMemoryResult);
+
+        await shell.NavigateAsync(shell.Cleaner);
+        await shell.Cleaner.CleanCommand.ExecuteAsync();
+        Assert.True(shell.Cleaner.HasResult);
+        Assert.False(File.Exists(Path.Combine(_folder.Path, "temp", "old.tmp")));
+
+        await shell.NavigateAsync(shell.Tweaks);
+        var dark = shell.Tweaks.Sections.SelectMany(section => section.Items).Single(item => item.Definition.Id == "dark-mode");
+        dark.IsOn = true;
+        await Until(() => shell.Tweaks.HasAnyBackup);
+        await shell.Tweaks.RestoreAllCommand.ExecuteAsync();
+        Assert.False(shell.Tweaks.HasAnyBackup);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Protected_processes_cannot_be_ended()
+    {
+        var shell = Build();
+        var page = shell.Pages.OfType<ProcessesViewModel>().Single();
+        await shell.NavigateAsync(page);
+        Assert.False(page.Items.Single(item => item.Name == "explorer").CanEnd);
+        Assert.Equal("browser", page.Items[0].Name);
+        page.SortByCpu = true;
+        Assert.Equal("editor", page.Items[0].Name);
+        page.Search = "brow";
+        Assert.Equal(1, page.Items.Count);
+        await page.Items[0].EndCommand.ExecuteAsync();
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Start_up_update_installs_at_once_when_the_window_is_hidden()
+    {
+        _appearance.IsWindowHidden = true;
+        var shell = Build();
+        await shell.Updates.RunStartupCheckAsync();
+        Assert.True(_windows.ExitRequested);
+        Assert.True(_launched.Single().Contains("/RELAUNCHMIN"));
+    }
+
+    [Test]
+    public async Task Start_up_update_can_be_postponed_during_the_countdown()
+    {
+        var shell = Build();
+        var check = shell.Updates.RunStartupCheckAsync();
+        await Until(() => shell.Updates.IsCountingDown);
+        Assert.True(shell.Updates.CountdownText.Contains("v2.1.0", StringComparison.Ordinal));
+        shell.Updates.PostponeCommand.Execute(null);
+        await check;
+        Assert.False(_windows.ExitRequested);
+        Assert.True(shell.Updates.IsBannerVisible);
+        Assert.Equal("• Faster", shell.Updates.ReleaseNotes.Split('\n')[1]);
+    }
+
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 500 && !condition(); i++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.True(condition(), "condition never became true");
+    }
+
+    public void Dispose() => _folder.Dispose();
+}

@@ -1,25 +1,30 @@
-using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
-using Microsoft.Win32;
-using LibreHardwareMonitor.Hardware;
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Models;
+using ControlCenter.Core.SystemTools;
+using LibreHardwareMonitor.Hardware;
+using LibreHardwareMonitor.PawnIo;
+using Microsoft.Win32;
+using ControlCenter.Core.Localization;
 
 namespace ControlCenter.Infrastructure;
 
-/// <summary>Collects read-only Windows memory/CPU data and sensors exposed by LibreHardwareMonitor.</summary>
-public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDisposable
+/// <summary>Windows counters plus the sensors and fan controls exposed by LibreHardwareMonitor.</summary>
+public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, ISensorControlService, IDisposable
 {
     private readonly object _gate = new();
     private readonly Computer _computer;
     private readonly bool _advancedSensors;
+    private readonly Dictionary<string, (IControl Control, string Name, string Hardware)> _controls = new();
+    private readonly HashSet<string> _manual = new();
+    private readonly Lazy<string?> _processorName = new(ReadProcessorName);
     private bool _computerOpened;
-    private string? _sensorStatus;
+    private bool _disposed;
     private ulong? _lastIdle;
     private ulong? _lastKernel;
     private ulong? _lastUser;
 
+    /// <param name="advancedSensors">Motherboard and fan controller access, which needs administrator rights.</param>
     public WindowsHardwareMonitorService(bool advancedSensors)
     {
         _advancedSensors = advancedSensors;
@@ -34,18 +39,109 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDi
         };
     }
 
+    public bool IsSensorDriverInstalled
+    {
+        get
+        {
+            try
+            {
+                return PawnIo.IsInstalled;
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or TypeInitializationException)
+            {
+                return false;
+            }
+        }
+    }
+
     public Task<HardwareSnapshot> CaptureAsync(CancellationToken cancellationToken = default) =>
         Task.Run(() => Capture(cancellationToken), cancellationToken);
+
+    public IReadOnlyList<FanChannel> GetFanChannels()
+    {
+        lock (_gate)
+        {
+            return _controls.Select(pair =>
+            {
+                var (control, name, hardware) = pair.Value;
+                double? current = control.Sensor.Value is { } value && float.IsFinite(value) ? value : null;
+                return new FanChannel(
+                    pair.Key,
+                    name,
+                    hardware,
+                    current,
+                    (int)Math.Ceiling(control.MinSoftwareValue),
+                    control.MaxSoftwareValue > 0 ? (int)control.MaxSoftwareValue : 100,
+                    _manual.Contains(pair.Key));
+            }).OrderBy(channel => channel.HardwareName).ThenBy(channel => channel.Name).ToArray();
+        }
+    }
+
+    public void SetFanSpeed(string channelId, int percent)
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_controls.TryGetValue(channelId, out var entry))
+            {
+                throw new InvalidOperationException(Localizer.Instance["Error.FanGone"]);
+            }
+
+            var control = entry.Control;
+            var maximum = control.MaxSoftwareValue > 0 ? (int)control.MaxSoftwareValue : 100;
+            // The floor is enforced here too, so no caller can stop a fan.
+            var safe = FanSafety.Clamp(percent, (int)Math.Ceiling(control.MinSoftwareValue), maximum);
+            _manual.Add(channelId);
+            control.SetSoftware(safe);
+        }
+    }
+
+    public void ResetFan(string channelId)
+    {
+        lock (_gate)
+        {
+            if (_controls.TryGetValue(channelId, out var entry) && _manual.Remove(channelId))
+            {
+                entry.Control.SetDefault();
+            }
+        }
+    }
+
+    public void ResetAllFans()
+    {
+        lock (_gate)
+        {
+            foreach (var id in _manual.ToArray())
+            {
+                try
+                {
+                    ResetFan(id);
+                }
+                catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+                {
+                    // Keep returning the remaining fans to automatic control.
+                }
+            }
+        }
+    }
 
     public void Dispose()
     {
         lock (_gate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            ResetAllFans();
             if (_computerOpened)
             {
                 _computer.Close();
                 _computerOpened = false;
             }
+
+            _controls.Clear();
+            _disposed = true;
         }
     }
 
@@ -56,8 +152,10 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDi
         {
             var readings = new List<SensorReading>();
             string? gpuName = null;
+            string status;
             try
             {
+                ObjectDisposedException.ThrowIf(_disposed, this);
                 if (!_computerOpened)
                 {
                     _computer.Open();
@@ -67,67 +165,76 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDi
                 foreach (var hardware in _computer.Hardware)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    VisitHardware(hardware, readings, ref gpuName);
+                    Visit(hardware, readings, ref gpuName);
                 }
 
-                _sensorStatus = _advancedSensors ? "advanced" : "standard";
+                status = _advancedSensors ? "advanced" : "standard";
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                _sensorStatus = "error";
-                if (_computerOpened)
-                {
-                    try { _computer.Close(); } catch { }
-                    _computerOpened = false;
-                }
+                // A faulty sensor driver must not take the CPU, memory and drive figures with it.
+                status = "error";
             }
 
-            var memory = ReadMemory();
-            var cpuUsage = ReadCpuUsagePercent();
-            var drives = ReadDriveUsage();
+            var (used, total) = ReadMemory();
             return new HardwareSnapshot(DateTimeOffset.UtcNow, readings)
             {
-                ProcessorName = ReadProcessorName(),
-                CpuUsagePercent = cpuUsage,
-                MemoryUsedBytes = memory.Used,
-                MemoryTotalBytes = memory.Total,
+                ProcessorName = _processorName.Value,
+                CpuUsagePercent = ReadCpuUsagePercent(),
+                MemoryUsedBytes = used,
+                MemoryTotalBytes = total,
                 GpuName = gpuName,
-                Drives = drives,
-                SensorStatus = _sensorStatus
+                Drives = ReadDrives(),
+                SensorStatus = status
             };
         }
     }
 
-    private static void VisitHardware(IHardware hardware, List<SensorReading> readings, ref string? gpuName)
+    private void Visit(IHardware hardware, List<SensorReading> readings, ref string? gpuName)
     {
-        try { hardware.Update(); } catch { }
-        var hardwareName = hardware.Name;
-        if (gpuName is null && hardware.HardwareType.ToString().StartsWith("Gpu", StringComparison.OrdinalIgnoreCase))
+        try
         {
-            gpuName = hardwareName;
+            hardware.Update();
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException or ExternalException)
+        {
+        }
+
+        var type = hardware.HardwareType.ToString();
+        if (gpuName is null && type.StartsWith("Gpu", StringComparison.OrdinalIgnoreCase))
+        {
+            gpuName = hardware.Name;
         }
 
         foreach (var sensor in hardware.Sensors)
         {
-            var value = sensor.Value is { } reading && float.IsFinite(reading) ? reading : (float?)null;
             readings.Add(new SensorReading(
-                hardwareName,
+                hardware.Name,
                 sensor.Name,
                 sensor.SensorType.ToString(),
-                value,
-                GetUnit(sensor.SensorType))
+                Finite(sensor.Value),
+                Unit(sensor.SensorType))
             {
-                HardwareType = hardware.HardwareType.ToString()
+                HardwareType = type,
+                Minimum = Finite(sensor.Min),
+                Maximum = Finite(sensor.Max)
             });
+
+            if (sensor.Control is { } control)
+            {
+                _controls[sensor.Identifier.ToString()] = (control, sensor.Name, hardware.Name);
+            }
         }
 
         foreach (var child in hardware.SubHardware)
         {
-            VisitHardware(child, readings, ref gpuName);
+            Visit(child, readings, ref gpuName);
         }
     }
 
-    private static string GetUnit(SensorType sensorType) => sensorType switch
+    private static double? Finite(float? value) => value is { } number && float.IsFinite(number) ? number : null;
+
+    private static string Unit(SensorType type) => type switch
     {
         SensorType.Temperature => "°C",
         SensorType.Load => "%",
@@ -137,9 +244,7 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDi
         SensorType.Power => "W",
         SensorType.Data => "GB",
         SensorType.SmallData => "MB",
-        SensorType.Throughput => "B/s",
-        SensorType.Energy => "Wh",
-        SensorType.TimeSpan => "s",
+        SensorType.Control => "%",
         _ => string.Empty
     };
 
@@ -148,14 +253,17 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDi
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0", writable: false);
-            return key?.GetValue("ProcessorNameString") as string;
+            return (key?.GetValue("ProcessorNameString") as string)?.Trim();
         }
-        catch (UnauthorizedAccessException) { return null; }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return null;
+        }
     }
 
-    private (long? Used, long? Total) ReadMemory()
+    private static (long? Used, long? Total) ReadMemory()
     {
-        var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+        var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
         if (!GlobalMemoryStatusEx(ref status) || status.TotalPhysical == 0)
         {
             return (null, null);
@@ -171,56 +279,39 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDi
             return null;
         }
 
-        var idleTime = idle.ToUInt64();
-        var kernelTime = kernel.ToUInt64();
-        var userTime = user.ToUInt64();
-        var previousIdle = _lastIdle;
-        var previousKernel = _lastKernel;
-        var previousUser = _lastUser;
-        _lastIdle = idleTime;
-        _lastKernel = kernelTime;
-        _lastUser = userTime;
+        var (previousIdle, previousKernel, previousUser) = (_lastIdle, _lastKernel, _lastUser);
+        (_lastIdle, _lastKernel, _lastUser) = (idle, kernel, user);
         if (previousIdle is null || previousKernel is null || previousUser is null)
         {
             return null;
         }
 
-        var idleDelta = idleTime - previousIdle.Value;
-        var totalDelta = (kernelTime - previousKernel.Value) + (userTime - previousUser.Value);
-        return totalDelta == 0 ? null : Math.Clamp((totalDelta - idleDelta) * 100d / totalDelta, 0d, 100d);
+        var total = (kernel - previousKernel.Value) + (user - previousUser.Value);
+        return total == 0 ? null : Math.Clamp((total - (double)(idle - previousIdle.Value)) * 100d / total, 0d, 100d);
     }
 
-    private static IReadOnlyList<DriveUsage> ReadDriveUsage()
+    private static IReadOnlyList<DriveUsage> ReadDrives()
     {
         var drives = new List<DriveUsage>();
         foreach (var drive in DriveInfo.GetDrives())
         {
             try
             {
-                if (!drive.IsReady || drive.DriveType is not (DriveType.Fixed or DriveType.Removable) || drive.TotalSize <= 0)
+                if (drive.DriveType is DriveType.Fixed or DriveType.Removable && drive.IsReady && drive.TotalSize > 0)
                 {
-                    continue;
+                    drives.Add(new DriveUsage(drive.Name, drive.TotalSize - drive.AvailableFreeSpace, drive.TotalSize));
                 }
-
-                drives.Add(new DriveUsage(drive.Name, drive.TotalSize - drive.AvailableFreeSpace, drive.TotalSize));
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
         }
 
         return drives;
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct FileTime
-    {
-        public uint Low;
-        public uint High;
-        public readonly ulong ToUInt64() => ((ulong)High << 32) | Low;
-    }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-    private struct MemoryStatusEx
+    private struct MemoryStatus
     {
         public uint Length;
         public uint MemoryLoad;
@@ -233,11 +324,12 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, IDi
         public ulong AvailableExtendedVirtual;
     }
 
+    // FILETIME is two DWORDs, which is layout-compatible with a 64-bit integer.
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetSystemTimes(out FileTime idleTime, out FileTime kernelTime, out FileTime userTime);
+    private static extern bool GetSystemTimes(out ulong idleTime, out ulong kernelTime, out ulong userTime);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatus buffer);
 }

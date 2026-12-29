@@ -23,4 +23,10 @@ public sealed record DisplayDescriptor(
     public IReadOnlyList<double> SupportedRefreshRatesHz { get; init; } = Array.Empty<double>();
     public bool SupportsBrightness { get; init; }
     public bool SupportsContrast { get; init; }
+
+    /// <summary>Optional MCCS features that the monitor answered for, keyed by VCP code.</summary>
+    public IReadOnlyList<MonitorFeature> Features { get; init; } = Array.Empty<MonitorFeature>();
 }
+
+/// <summary>A readable MCCS feature. <see cref="Options"/> is empty for continuous (slider) features.</summary>
+public sealed record MonitorFeature(byte Code, int Current, int Maximum, IReadOnlyList<int> Options);

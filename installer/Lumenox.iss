@@ -1,9 +1,9 @@
 #define AppName "Lumenox"
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "2.0.0"
 #endif
 #ifndef AppFileVersion
-  #define AppFileVersion "0.1.0.0"
+  #define AppFileVersion "2.0.0.0"
 #endif
 #define AppExeName "Lumenox.exe"
 #ifndef PublishDir
@@ -24,8 +24,9 @@ OutputBaseFilename=Lumenox-Setup-win-x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
+; Updates run silently while Lumenox is closing; [Run] below starts it again.
 CloseApplications=yes
-RestartApplications=yes
+RestartApplications=no
 Compression=lzma2/normal
 SolidCompression=no
 WizardStyle=modern
@@ -42,8 +43,12 @@ SignTool=LumenoxSign
 SignedUninstaller=yes
 #endif
 
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
+
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -53,4 +58,23 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: postinstall nowait skipifsilent
+; Silent self-update: Lumenox passes /RELAUNCH or /RELAUNCHMIN to be started again.
+Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: RelaunchRequested('/RELAUNCH')
+Filename: "{app}\{#AppExeName}"; Parameters: "--minimized"; Flags: nowait; Check: RelaunchRequested('/RELAUNCHMIN')
+
+[Code]
+function RelaunchRequested(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if not WizardSilent then
+    Exit;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;

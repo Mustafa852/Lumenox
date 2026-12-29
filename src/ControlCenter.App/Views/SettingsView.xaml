@@ -1,0 +1,167 @@
+<UserControl x:Class="ControlCenter.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:app="clr-namespace:ControlCenter.App.Platform"
+             xmlns:c="clr-namespace:ControlCenter.App.Controls">
+    <ScrollViewer Style="{StaticResource PageScroller}">
+        <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{app:T Settings.Appearance}" Style="{StaticResource Text.Heading}" Margin="0,0,0,6" />
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="240" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{app:T Settings.Theme}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="240" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{app:T Settings.Language}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="240" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{app:T Settings.Accent}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding AccentOptions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding SelectCommand}" Width="34" Height="34" Margin="0,0,10,0" Cursor="Hand"
+                                            ToolTip="{Binding Id}" AutomationProperties.Name="{Binding Id}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Grid Background="Transparent">
+                                                    <Ellipse x:Name="Ring" Stroke="{DynamicResource App.Foreground}" StrokeThickness="2" Opacity="0" />
+                                                    <Ellipse Margin="5" Fill="{Binding Color, Converter={StaticResource ColorBrush}}" />
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter TargetName="Ring" Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                                        <Setter TargetName="Ring" Property="Opacity" Value="0.6" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{app:T Settings.Behavior}" Style="{StaticResource Text.Heading}" Margin="0,0,0,6" />
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.StartWithWindows}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.StartWithWindowsBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding StartWithWindows, Mode=TwoWay}" VerticalAlignment="Center"
+                                         AutomationProperties.Name="{app:T Settings.StartWithWindows}" />
+                    </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.MinimizeToTray}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.MinimizeToTrayBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}" VerticalAlignment="Center"
+                                         AutomationProperties.Name="{app:T Settings.MinimizeToTray}" />
+                    </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.CloseToTray}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.CloseToTrayBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding CloseToTray, Mode=TwoWay}" VerticalAlignment="Center"
+                                         AutomationProperties.Name="{app:T Settings.CloseToTray}" />
+                    </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.ConfirmChanges}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.ConfirmChangesBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding ConfirmChanges, Mode=TwoWay}" VerticalAlignment="Center"
+                                         AutomationProperties.Name="{app:T Settings.ConfirmChanges}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{app:T Settings.Updates}" Style="{StaticResource Text.Heading}" Margin="0,0,0,6" />
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="240" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{app:T Settings.UpdateMode}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding UpdateModeOptions}" SelectedItem="{Binding UpdateMode, Mode=TwoWay}" />
+                    </Grid>
+                    <DockPanel Margin="0,10,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="{app:T Update.Check}" Command="{Binding Updates.CheckCommand}" Style="{StaticResource Button.Base}" />
+                            <Button Content="{Binding Updates.PrimaryText}" Command="{Binding Updates.PrimaryCommand}" Margin="0"
+                                    Style="{StaticResource Button.Primary}"
+                                    Visibility="{Binding Updates.CanUsePrimary, Converter={StaticResource Visible}}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Updates.CurrentVersionText}" Style="{StaticResource Text.Heading}" />
+                            <TextBlock Text="{Binding Updates.StatusText}" Style="{StaticResource Text.Muted}" Margin="0,0,12,0" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ProgressBar Value="{Binding Updates.ProgressPercent, Mode=OneWay}" Style="{StaticResource UsageBar}" Margin="0,10,0,0"
+                                 Visibility="{Binding Updates.IsDownloading, Converter={StaticResource Visible}}" />
+                    <StackPanel Visibility="{Binding Updates.HasRelease, Converter={StaticResource Visible}}" Margin="0,12,0,0">
+                        <TextBlock Text="{Binding Updates.ReleaseNotes}" Style="{StaticResource Text.Body}" />
+                        <Button Content="{app:T Update.OpenPage}" Command="{Binding Updates.OpenReleaseCommand}" HorizontalAlignment="Left"
+                                Style="{StaticResource Button.Ghost}" Foreground="{DynamicResource App.Accent}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{app:T Settings.About}" Style="{StaticResource Text.Heading}" />
+                    <TextBlock Text="{app:T Settings.AboutBody}" Style="{StaticResource Text.Muted}" Margin="0,4,0,12" />
+                    <WrapPanel>
+                        <Button Content="GitHub" Command="{Binding OpenRepositoryCommand}" Style="{StaticResource Button.Base}" />
+                        <Button Content="{app:T Settings.OpenData}" Command="{Binding OpenDataFolderCommand}" Style="{StaticResource Button.Base}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,9 +1,17 @@
 # Privacy Policy
 
-Lumenox reads hardware and display information locally on your Windows computer to show monitoring data and available controls. It does not collect personal user data, analytics, or telemetry, and it does not send hardware readings to third parties.
+Lumenox reads hardware, display, process, network adapter and startup information locally on your Windows computer to show it to you. It does not collect personal data, analytics or telemetry, and it does not send hardware readings anywhere.
 
-Lumenox contacts the public GitHub Releases API to check whether an update is available. If you choose to install an update, it downloads the release installer and checksum from GitHub over HTTPS, verifies the SHA-256 checksum, and launches the installer. GitHub may receive ordinary connection metadata, such as your IP address and request details, while serving these requests. Lumenox does not send that metadata to another service.
+## Network use
 
-No other network service is used by the application. Windows personalization changes are applied only after your confirmation; their rollback data is stored locally under `%AppData%\Lumenox`.
+- **Updates.** When it starts and every four hours, Lumenox asks the public GitHub Releases API for the newest version. In the default *Install automatically* mode it then downloads the installer (or portable archive) and its checksum from GitHub over HTTPS, verifies the SHA-256 and installs it. In *Tell me* mode nothing is downloaded until you ask. *Don't check* turns these requests off; the change is under Settings → Updates.
+- **Latency test.** Only when you press the button on the Network page, Lumenox pings `1.1.1.1`, `8.8.8.8` and `github.com`.
+- **Links.** Buttons that open a website use your browser.
+
+GitHub and the pinged services can see ordinary connection metadata, such as your IP address. Lumenox sends that metadata nowhere else and uses no other network service.
+
+## Data on your computer
+
+Settings, the backups of changed Windows values and a small error log are stored under `%AppData%\Lumenox`. Downloaded updates are kept under `%LocalAppData%\Lumenox` until they are installed. A hardware report is written only where you choose to save it.
 
 Source code and releases: [github.com/Mustafa852/Lumenox](https://github.com/Mustafa852/Lumenox).

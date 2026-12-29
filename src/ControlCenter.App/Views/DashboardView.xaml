@@ -1,0 +1,182 @@
+<UserControl x:Class="ControlCenter.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:app="clr-namespace:ControlCenter.App.Platform"
+             xmlns:c="clr-namespace:ControlCenter.App.Controls">
+    <ScrollViewer Style="{StaticResource PageScroller}">
+        <StackPanel>
+            <Border Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Grid Width="150" Height="150">
+                            <c:RingGauge Value="{Binding HealthScore, Mode=OneWay}" Thickness="12"
+                                         TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding HealthScore, Mode=OneWay}" Style="{StaticResource Text.Metric}"
+                                           FontSize="42" HorizontalAlignment="Center" />
+                                <TextBlock Text="{app:T Dashboard.Health}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding HealthRating}" Style="{StaticResource Text.Heading}" Margin="0,10,0,0"
+                                   Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="20,0,0,0">
+                        <StackPanel Visibility="{Binding IsHealthy, Converter={StaticResource Visible}}">
+                            <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="34" HorizontalAlignment="Left"
+                                           Foreground="{DynamicResource App.Success}" />
+                            <TextBlock Text="{app:T Dashboard.AllGood}" Style="{StaticResource Text.Heading}" Margin="0,8,0,4" />
+                            <TextBlock Text="{app:T Dashboard.AllGoodBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Findings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource App.CardRaised}" CornerRadius="10" Padding="12,9" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ui:SymbolIcon Symbol="Warning24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource App.Warning}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Message}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                                            <Button Grid.Column="2" Content="{Binding ActionText}" Command="{Binding Command}" Margin="10,0,0,0"
+                                                    Style="{StaticResource Button.Ghost}" Foreground="{DynamicResource App.Accent}"
+                                                    Visibility="{Binding HasAction, Converter={StaticResource Visible}}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <UniformGrid Columns="4">
+            <Border Style="{StaticResource Card}" Margin="0,0,14,14">
+                <StackPanel>
+                    <TextBlock Text="{app:T Gauge.Cpu}" Style="{StaticResource Text.Heading}" />
+                    <Grid Width="118" Height="118" Margin="0,14,0,8">
+                        <c:RingGauge Value="{Binding CpuPercent, Mode=OneWay}" Thickness="10"
+                                     TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
+                        <TextBlock Text="{Binding CpuPercent, StringFormat={}{0:0}%}" Style="{StaticResource Text.Metric}"
+                                   FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding CpuDetail}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding CpuDetail}" />
+                    <c:Sparkline Values="{Binding CpuHistory}" Height="34" Margin="0,10,0,0" Stroke="{DynamicResource App.Accent}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,14,14">
+                <StackPanel>
+                    <TextBlock Text="{app:T Gauge.Memory}" Style="{StaticResource Text.Heading}" />
+                    <Grid Width="118" Height="118" Margin="0,14,0,8">
+                        <c:RingGauge Value="{Binding MemoryPercent, Mode=OneWay}" Thickness="10"
+                                     TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
+                        <TextBlock Text="{Binding MemoryPercent, StringFormat={}{0:0}%}" Style="{StaticResource Text.Metric}"
+                                   FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding MemoryDetail}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding MemoryDetail}" />
+                    <c:Sparkline Values="{Binding MemoryHistory}" Height="34" Margin="0,10,0,0" Stroke="{DynamicResource App.Accent}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,14,14">
+                <StackPanel>
+                    <TextBlock Text="{app:T Gauge.Gpu}" Style="{StaticResource Text.Heading}" />
+                    <Grid Width="118" Height="118" Margin="0,14,0,8">
+                        <c:RingGauge Value="{Binding GpuPercent, Mode=OneWay}" Thickness="10"
+                                     TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
+                        <TextBlock Text="{Binding GpuPercent, StringFormat={}{0:0}%}" Style="{StaticResource Text.Metric}"
+                                   FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding GpuDetail}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding GpuDetail}" />
+                    <c:Sparkline Values="{Binding GpuHistory}" Height="34" Margin="0,10,0,0" Stroke="{DynamicResource App.Accent}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="{app:T Gauge.Disk}" Style="{StaticResource Text.Heading}" />
+                    <Grid Width="118" Height="118" Margin="0,14,0,8">
+                        <c:RingGauge Value="{Binding DiskPercent, Mode=OneWay}" Thickness="10"
+                                     TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
+                        <TextBlock Text="{Binding DiskPercent, StringFormat={}{0:0}%}" Style="{StaticResource Text.Metric}"
+                                   FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="{Binding DiskDetail}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                    <Button Content="{app:T Nav.Cleaner}" Command="{Binding OpenCleanerCommand}"
+                            Style="{StaticResource Button.Ghost}" HorizontalAlignment="Center" Margin="0,8,0,0"
+                            Foreground="{DynamicResource App.Accent}" />
+                </StackPanel>
+            </Border>
+            </UniformGrid>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}" Margin="0,0,14,14">
+                    <StackPanel>
+                        <TextBlock Text="{app:T Dashboard.QuickActions}" Style="{StaticResource Text.Heading}" Margin="0,0,0,12" />
+                        <WrapPanel>
+                        <Button Style="{StaticResource Button.Base}" Command="{Binding RelieveMemoryCommand}" Margin="0,0,10,10"
+                                Padding="14,12" MinWidth="190" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Flash24" FontSize="20" Foreground="{DynamicResource App.Accent}" Margin="0,0,10,0" />
+                                <TextBlock Text="{app:T Dashboard.FreeMemory}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Button.Base}" Command="{Binding OpenCleanerCommand}" Margin="0,0,10,10"
+                                Padding="14,12" MinWidth="190" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Broom24" FontSize="20" Foreground="{DynamicResource App.Accent}" Margin="0,0,10,0" />
+                                <TextBlock Text="{app:T Dashboard.CleanDisk}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Button.Base}" Command="{Binding BoostCommand}" Margin="0,0,10,10"
+                                Padding="14,12" MinWidth="190" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Rocket24" FontSize="20" Foreground="{DynamicResource App.Accent}" Margin="0,0,10,0" />
+                                <TextBlock Text="{app:T Dashboard.Performance}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource Button.Base}" Command="{Binding FlushDnsCommand}" Margin="0,0,10,10"
+                                Padding="14,12" MinWidth="190" HorizontalContentAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="ArrowSync24" FontSize="20" Foreground="{DynamicResource App.Accent}" Margin="0,0,10,0" />
+                                <TextBlock Text="{app:T Network.FlushDns}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{app:T Dashboard.SystemInfo}" Style="{StaticResource Text.Heading}" Margin="0,0,0,10" />
+                        <ItemsControl ItemsSource="{Binding SystemLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="120" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Muted}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource Text.Body}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -4,4 +4,8 @@
     <RootNamespace>ControlCenter.Core</RootNamespace>
     <AssemblyName>ControlCenter.Core</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\tr.json" LogicalName="ControlCenter.Core.Localization.tr.json" />
+    <EmbeddedResource Include="Localization\en.json" LogicalName="ControlCenter.Core.Localization.en.json" />
+  </ItemGroup>
 </Project>

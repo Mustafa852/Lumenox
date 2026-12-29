@@ -1,0 +1,98 @@
+using System.Text.RegularExpressions;
+using ControlCenter.Core.Localization;
+using ControlCenter.Core.SystemTools;
+using ControlCenter.Core.Tweaks;
+
+namespace ControlCenter.Tests;
+
+internal sealed class LocalizationTests
+{
+    private static readonly Regex Literal = new(
+        "\"((?:App|Nav|Subtitle|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|Settings|Update|Tray|Error)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
+        RegexOptions.Compiled);
+
+    private static readonly Regex Markup = new(@"\{app:T ([A-Za-z0-9.]+)\}", RegexOptions.Compiled);
+
+    /// <summary>These are WPF resource names, not text keys.</summary>
+    private static readonly string[] NotText = ["App.Accent", "App.AccentSoft", "App.OnAccent"];
+
+    [Test]
+    public void Both_languages_have_the_same_keys_and_placeholders()
+    {
+        var turkish = Localizer.Table("tr");
+        var english = Localizer.Table("en");
+        Assert.Sequence(turkish.Keys.Order(), english.Keys.Order());
+        foreach (var (key, text) in turkish)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(text) || string.IsNullOrWhiteSpace(english[key]), $"empty text: {key}");
+            Assert.True(Placeholders(text).SequenceEqual(Placeholders(english[key])), $"placeholders differ: {key}");
+        }
+    }
+
+    [Test]
+    public void Every_key_used_by_the_source_exists()
+    {
+        var table = Localizer.Table("tr");
+        var used = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var file in SourceFiles())
+        {
+            var source = File.ReadAllText(file);
+            var pattern = file.EndsWith(".xaml", StringComparison.Ordinal) ? Markup : Literal;
+            used.UnionWith(pattern.Matches(source).Select(match => match.Groups[1].Value));
+        }
+
+        used.ExceptWith(NotText);
+        Assert.True(used.Count > 100, "the source scan found almost nothing");
+        var missing = used.Where(key => !table.ContainsKey(key)).ToArray();
+        Assert.True(missing.Length == 0, "missing: " + string.Join(", ", missing));
+    }
+
+    [Test]
+    public void Keys_built_at_run_time_exist()
+    {
+        var table = Localizer.Table("tr");
+        var keys = new List<string>();
+        foreach (var tweak in TweakCatalog.All)
+        {
+            keys.Add($"Tweak.{tweak.Id}.Title");
+            keys.Add($"Tweak.{tweak.Id}.Body");
+        }
+
+        foreach (var kind in Enum.GetNames<CleanupCategoryKind>())
+        {
+            keys.Add($"Cleaner.{kind}.Title");
+            keys.Add($"Cleaner.{kind}.Body");
+        }
+
+        keys.AddRange(Enum.GetNames<TweakCategory>().Select(name => "Category." + name));
+        keys.AddRange(Enum.GetNames<StartupSource>().Select(name => "Startup.Source." + name));
+        keys.AddRange(new[] { "Temperature", "Load", "Fan", "Clock", "Power" }.Select(name => "Sensor." + name));
+        keys.AddRange(new[] { "Game", "Night", "Standard", "Custom" }.Select(name => "Monitors.Profile." + name));
+        foreach (var page in new[] { "Dashboard", "Monitors", "Hardware", "Processes", "Startup", "Cleaner", "Network", "Tweaks", "Settings" })
+        {
+            keys.Add("Nav." + page);
+            keys.Add("Subtitle." + page);
+        }
+
+        var missing = keys.Where(key => !table.ContainsKey(key)).ToArray();
+        Assert.True(missing.Length == 0, "missing: " + string.Join(", ", missing));
+    }
+
+    private static IEnumerable<int> Placeholders(string text) =>
+        Regex.Matches(text, @"\{(\d+)").Select(match => int.Parse(match.Groups[1].Value)).Distinct().Order();
+
+    private static IEnumerable<string> SourceFiles()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "ControlCenter.sln")))
+        {
+            folder = folder.Parent;
+        }
+
+        Assert.True(folder is not null, "repository root not found");
+        var separator = Path.DirectorySeparatorChar;
+        return Directory.EnumerateFiles(Path.Combine(folder!.FullName, "src"), "*.*", SearchOption.AllDirectories)
+            .Where(path => path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".xaml", StringComparison.Ordinal))
+            .Where(path => !path.Contains($"{separator}obj{separator}") && !path.Contains($"{separator}bin{separator}"));
+    }
+}

@@ -1,0 +1,83 @@
+using System.Text.Json;
+
+namespace ControlCenter.Core.Settings;
+
+public static class UpdateModes
+{
+    public const string Automatic = "auto";
+    public const string Notify = "notify";
+    public const string Off = "off";
+}
+
+public sealed class AppSettings
+{
+    public string Theme { get; set; } = "system";
+    public string Language { get; set; } = "tr";
+    public string Accent { get; set; } = "aurora";
+    public bool MinimizeToTray { get; set; }
+    public bool CloseToTray { get; set; }
+    public bool ConfirmChanges { get; set; } = true;
+    public string UpdateMode { get; set; } = UpdateModes.Automatic;
+
+    /// <summary>The last version Lumenox tried to install, which stops a failing update from looping.</summary>
+    public string? LastAttemptedUpdate { get; set; }
+
+    public string? LastSeenVersion { get; set; }
+
+    public List<DisplayPreset> CustomDisplayPreset { get; set; } = new();
+}
+
+public sealed record DisplayPreset(string DeviceId, int Brightness, int? Contrast);
+
+public sealed class SettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private readonly string _path;
+
+    public SettingsStore(string directory)
+    {
+        _path = Path.Combine(directory, "settings.json");
+        Current = Load(_path);
+    }
+
+    public AppSettings Current { get; }
+
+    /// <summary>Saves settings. Returns false when the profile folder is not writable.</summary>
+    public bool Save()
+    {
+        try
+        {
+            AtomicFile.WriteAllText(_path, JsonSerializer.Serialize(Current, Options));
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static AppSettings Load(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return new AppSettings();
+            }
+
+            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings();
+            settings.Theme = settings.Theme is "dark" or "light" ? settings.Theme : "system";
+            settings.Language = string.Equals(settings.Language, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "tr";
+            settings.Accent ??= "aurora";
+            settings.UpdateMode = settings.UpdateMode is UpdateModes.Notify or UpdateModes.Off
+                ? settings.UpdateMode
+                : UpdateModes.Automatic;
+            settings.CustomDisplayPreset ??= new List<DisplayPreset>();
+            return settings;
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return new AppSettings();
+        }
+    }
+}
