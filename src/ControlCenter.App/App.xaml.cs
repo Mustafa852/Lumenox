@@ -352,6 +352,12 @@ public partial class App : Application
         {
             throw new InvalidOperationException($"The control library's {theme} theme is missing.");
         }
+
+        var switchColor = (TryFindResource("ToggleSwitchFillOn") as SolidColorBrush)?.Color;
+        if (!Equals(switchColor, TryFindResource("SystemAccentColorPrimary")))
+        {
+            throw new InvalidOperationException($"Switches kept an old accent in the {theme} theme ({switchColor}).");
+        }
     }
 
     private void Capture(string path)

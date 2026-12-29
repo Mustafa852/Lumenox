@@ -24,6 +24,16 @@ public sealed class AppearanceHost(IRegistryStore registry) : IAppearanceHost
     {
         var dark = theme == "dark" || (theme != "light" && SystemPrefersDark());
         var applicationTheme = dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
+        var match = SettingsViewModel.Accents.FirstOrDefault(item => item.Id == accent);
+        var color = (Color)ColorConverter.ConvertFromString(match.Color ?? SettingsViewModel.Accents[0].Color);
+        if (!dark)
+        {
+            // Bright accents need to be deeper to stay readable on white.
+            color = Color.FromRgb((byte)(color.R * 0.66), (byte)(color.G * 0.66), (byte)(color.B * 0.66));
+        }
+
+        // The library's brushes read the accent once, when its theme loads, so the accent goes first.
+        ApplicationAccentColorManager.Apply(color, applicationTheme);
         ApplicationThemeManager.Apply(applicationTheme, WindowBackdropType.None, updateAccent: false);
 
         var resources = Application.Current.Resources;
@@ -42,15 +52,6 @@ public sealed class AppearanceHost(IRegistryStore registry) : IAppearanceHost
             }
         }
 
-        var match = SettingsViewModel.Accents.FirstOrDefault(item => item.Id == accent);
-        var color = (Color)ColorConverter.ConvertFromString(match.Color ?? SettingsViewModel.Accents[0].Color);
-        if (!dark)
-        {
-            // Bright accents need to be deeper to stay readable on white.
-            color = Color.FromRgb((byte)(color.R * 0.66), (byte)(color.G * 0.66), (byte)(color.B * 0.66));
-        }
-
-        ApplicationAccentColorManager.Apply(color, applicationTheme);
         resources["App.Accent"] = Brush(color);
         resources["App.AccentSoft"] = Brush(Color.FromArgb(dark ? (byte)0x26 : (byte)0x1C, color.R, color.G, color.B));
         resources["App.OnAccent"] = Brush(dark ? Color.FromRgb(0x06, 0x10, 0x18) : Colors.White);

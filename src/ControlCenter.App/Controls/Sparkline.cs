@@ -6,7 +6,7 @@ using Pen = System.Windows.Media.Pen;
 
 namespace ControlCenter.App.Controls;
 
-/// <summary>A small history chart. The newest value sits at the right edge.</summary>
+/// <summary>A small history chart. The samples so far fill the width; the newest is at the right edge.</summary>
 public sealed class Sparkline : FrameworkElement
 {
     public static readonly DependencyProperty ValuesProperty = DependencyProperty.Register(
@@ -21,8 +21,6 @@ public sealed class Sparkline : FrameworkElement
     public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(
         nameof(Stroke), typeof(Brush), typeof(Sparkline),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-
-    private const int Capacity = 60;
 
     public IReadOnlyList<double>? Values
     {
@@ -51,10 +49,9 @@ public sealed class Sparkline : FrameworkElement
         }
 
         var maximum = Maximum > 0 ? Maximum : Math.Max(1, values.Max() * 1.15);
-        var step = ActualWidth / (Capacity - 1);
-        var start = ActualWidth - step * (values.Count - 1);
+        var step = ActualWidth / (values.Count - 1);
         Point At(int index) => new(
-            start + step * index,
+            step * index,
             ActualHeight - 2 - Math.Clamp(values[index] / maximum, 0, 1) * (ActualHeight - 4));
 
         var line = new StreamGeometry();
@@ -63,7 +60,7 @@ public sealed class Sparkline : FrameworkElement
         using (var fill = area.Open())
         {
             stroke.BeginFigure(At(0), isFilled: false, isClosed: false);
-            fill.BeginFigure(new Point(start, ActualHeight), isFilled: true, isClosed: true);
+            fill.BeginFigure(new Point(0, ActualHeight), isFilled: true, isClosed: true);
             fill.LineTo(At(0), isStroked: false, isSmoothJoin: false);
             for (var i = 1; i < values.Count; i++)
             {
