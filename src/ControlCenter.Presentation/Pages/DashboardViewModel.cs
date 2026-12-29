@@ -58,6 +58,8 @@ public sealed class DashboardViewModel : PageViewModel
 
     public double GpuPercent { get; private set; }
 
+    public string GpuText => HasGpuLoad ? $"{GpuPercent:0}%" : "—";
+
     public double DiskPercent { get; private set; }
 
     public string CpuDetail { get; private set; } = "—";

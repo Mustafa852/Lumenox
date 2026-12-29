@@ -30,13 +30,13 @@ public sealed class AppearanceHost(IRegistryStore registry) : IAppearanceHost
         var dictionaries = resources.MergedDictionaries;
         for (var i = 0; i < dictionaries.Count; i++)
         {
+            // Our files are called Palette.*: the UI library has its own Theme/Dark.xaml, which must stay.
             var source = dictionaries[i].Source?.OriginalString ?? string.Empty;
-            if (source.EndsWith("Theme/Dark.xaml", StringComparison.OrdinalIgnoreCase) ||
-                source.EndsWith("Theme/Light.xaml", StringComparison.OrdinalIgnoreCase))
+            if (source.Contains("Theme/Palette.", StringComparison.OrdinalIgnoreCase))
             {
                 dictionaries[i] = new ResourceDictionary
                 {
-                    Source = new Uri($"pack://application:,,,/Lumenox;component/Theme/{(dark ? "Dark" : "Light")}.xaml")
+                    Source = new Uri($"pack://application:,,,/Lumenox;component/Theme/Palette.{(dark ? "Dark" : "Light")}.xaml")
                 };
                 break;
             }

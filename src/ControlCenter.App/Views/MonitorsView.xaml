@@ -84,7 +84,7 @@
                                         <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Heading}" />
                                         <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Muted}" />
                                     </StackPanel>
-                                    <Border Grid.Column="2" Style="{StaticResource Chip}">
+                                    <Border Grid.Column="2" Style="{StaticResource Chip}" Visibility="{Binding HasConnection, Converter={StaticResource Visible}}">
                                         <TextBlock Text="{Binding Connection}" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource App.Accent}" />
                                     </Border>
                                 </Grid>

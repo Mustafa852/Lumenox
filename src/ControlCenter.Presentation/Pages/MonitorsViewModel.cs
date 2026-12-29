@@ -89,6 +89,7 @@ public sealed class DisplayItem : ObservableObject
     public required string Name { get; init; }
     public required string Summary { get; init; }
     public required string Connection { get; init; }
+    public bool HasConnection => Connection != "Unknown";
     public List<SliderSetting> Sliders { get; } = new();
     public SliderSetting? Brightness { get; set; }
     public List<Choice> RefreshRates { get; } = new();

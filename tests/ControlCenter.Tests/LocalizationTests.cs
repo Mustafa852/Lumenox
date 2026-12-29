@@ -14,7 +14,7 @@ internal sealed class LocalizationTests
     private static readonly Regex Markup = new(@"\{app:T ([A-Za-z0-9.]+)\}", RegexOptions.Compiled);
 
     /// <summary>These are WPF resource names, not text keys.</summary>
-    private static readonly string[] NotText = ["App.Accent", "App.AccentSoft", "App.OnAccent"];
+    private static readonly string[] NotText = ["App.Accent", "App.AccentSoft", "App.OnAccent", "App.Window"];
 
     [Test]
     public void Both_languages_have_the_same_keys_and_placeholders()

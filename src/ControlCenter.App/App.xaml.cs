@@ -317,6 +317,7 @@ public partial class App : Application
             }
 
             _appearance!.Apply(theme, "aurora");
+            CheckTheme(theme);
             foreach (var page in pages)
             {
                 await shell.NavigateAsync(page);
@@ -335,6 +336,22 @@ public partial class App : Application
         // Shutdown keeps an earlier failure code if a handler already set one.
         _window!.AllowClose();
         Shutdown(0);
+    }
+
+    /// <summary>A palette that did not switch, or lost library brushes, still renders without any error.</summary>
+    private void CheckTheme(string theme)
+    {
+        var window = ((SolidColorBrush)FindResource("App.Window")).Color;
+        if ((theme == "dark") != (window.R < 128))
+        {
+            throw new InvalidOperationException($"The {theme} palette was not applied (window colour {window}).");
+        }
+
+        // Switches and check boxes are drawn with these; without them they are invisible.
+        if (TryFindResource("TextFillColorPrimaryBrush") is not SolidColorBrush text || (theme == "dark") != (text.Color.R > 128))
+        {
+            throw new InvalidOperationException($"The control library's {theme} theme is missing.");
+        }
     }
 
     private void Capture(string path)
