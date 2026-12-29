@@ -1,0 +1,313 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Models;
+using ControlCenter.Core.Tweaks;
+using ControlCenter.Core.Updates;
+
+namespace ControlCenter.Tests;
+
+internal sealed class FakeRegistry : IRegistryStore
+{
+    private readonly Dictionary<string, Dictionary<string, RegistryData>> _keys = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string Path(RegistryRoot root, string key) => root + "\\" + key;
+
+    public bool KeyExists(RegistryRoot root, string keyPath) => _keys.ContainsKey(Path(root, keyPath));
+
+    public RegistryData? Read(RegistryRoot root, string keyPath, string valueName) =>
+        _keys.TryGetValue(Path(root, keyPath), out var values) && values.TryGetValue(valueName, out var data) ? data : null;
+
+    public IReadOnlyList<string> ValueNames(RegistryRoot root, string keyPath) =>
+        _keys.TryGetValue(Path(root, keyPath), out var values) ? values.Keys.ToArray() : [];
+
+    public void Write(RegistryRoot root, string keyPath, string valueName, RegistryData data)
+    {
+        if (!_keys.TryGetValue(Path(root, keyPath), out var values))
+        {
+            _keys[Path(root, keyPath)] = values = new Dictionary<string, RegistryData>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        values[valueName] = data;
+    }
+
+    public void DeleteValue(RegistryRoot root, string keyPath, string valueName)
+    {
+        if (_keys.TryGetValue(Path(root, keyPath), out var values))
+        {
+            values.Remove(valueName);
+        }
+    }
+
+    public void DeleteKeyTree(RegistryRoot root, string keyPath) => _keys.Remove(Path(root, keyPath));
+
+    public int? Number(string keyPath, string valueName) =>
+        Read(RegistryRoot.CurrentUser, keyPath, valueName)?.Data as int?;
+}
+
+internal sealed class FakeTaskbar : ITaskbarEffectService
+{
+    public bool IsSupported { get; set; } = true;
+    public bool IsActive { get; private set; }
+    public int Restores { get; private set; }
+
+    public TaskbarSnapshot Capture() => new(
+        new Dictionary<string, AccentPolicyBackup> { ["Shell_TrayWnd"] = new(0, 0, 0, 0) },
+        new Dictionary<string, int>());
+
+    public void Apply() => IsActive = true;
+
+    public void Restore(TaskbarSnapshot snapshot)
+    {
+        IsActive = false;
+        Restores++;
+    }
+
+    public void Resume() => IsActive = true;
+}
+
+internal sealed class FakePower : IPowerPlanService
+{
+    public string Active { get; private set; } = "balanced";
+    public List<string> Deleted { get; } = new();
+
+    public Task<IReadOnlyList<PowerPlan>> ListAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PowerPlan>>(
+        [
+            new PowerPlan("balanced", "Balanced", Active == "balanced"),
+            new PowerPlan("fast", "High performance", Active == "fast")
+        ]);
+
+    public Task ActivateAsync(string planId, CancellationToken cancellationToken = default)
+    {
+        Active = planId;
+        return Task.CompletedTask;
+    }
+
+    public Task<PowerPlanActivation> ActivateWellKnownAsync(WellKnownPowerPlan plan, CancellationToken cancellationToken = default)
+    {
+        var previous = Active;
+        Active = "created";
+        return Task.FromResult(new PowerPlanActivation(previous, "created", "created"));
+    }
+
+    public Task DeleteAsync(string planId, CancellationToken cancellationToken = default)
+    {
+        Deleted.Add(planId);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeNotifier : IShellNotifier
+{
+    public int Settings { get; private set; }
+    public (int, int, int)? Mouse { get; private set; }
+
+    public void SettingsChanged() => Settings++;
+
+    public void ApplyMouseSettings(int speed, int threshold1, int threshold2) => Mouse = (speed, threshold1, threshold2);
+}
+
+internal sealed class FakeRecycleBin : IRecycleBin
+{
+    public bool Emptied { get; private set; }
+
+    public (long ItemCount, long SizeBytes) Query() => Emptied ? (0, 0) : (2, 500);
+
+    public bool Empty() => Emptied = true;
+}
+
+/// <summary>Answers the GitHub API and asset downloads from memory.</summary>
+internal sealed class FakeGitHub : HttpMessageHandler
+{
+    private const string Download = "https://github.com/Mustafa852/Lumenox/releases/download/";
+
+    public string Tag { get; set; } = "v2.1.0";
+    public byte[] Package { get; set; } = Encoding.UTF8.GetBytes("package-bytes");
+    public string? Checksum { get; set; }
+    public bool Offline { get; set; }
+    public HttpStatusCode ApiStatus { get; set; } = HttpStatusCode.OK;
+    public string? ExtraAssetUrl { get; set; }
+    public bool HasNoAssets { get; set; }
+    public int PackageDownloads { get; private set; }
+
+    public GitHubReleaseClient Client() => new(new HttpClient(this), "Mustafa852", "Lumenox");
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (Offline)
+        {
+            throw new HttpRequestException("offline");
+        }
+
+        var url = request.RequestUri!.ToString();
+        if (url.StartsWith("https://api.github.com/", StringComparison.Ordinal))
+        {
+            var assets = new[] { ReleaseAssets.Installer, ReleaseAssets.Portable, ReleaseAssets.Checksums }
+                .Select(name => new Dictionary<string, string> { ["name"] = name, ["browser_download_url"] = Download + Tag + "/" + name })
+                .ToList();
+            if (HasNoAssets)
+            {
+                assets.Clear();
+            }
+
+            if (ExtraAssetUrl is not null)
+            {
+                assets.Add(new Dictionary<string, string> { ["name"] = "evil.exe", ["browser_download_url"] = ExtraAssetUrl });
+            }
+
+            var json = JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                ["tag_name"] = Tag,
+                ["body"] = "## Notes\n- **Faster**",
+                ["html_url"] = "https://github.com/Mustafa852/Lumenox/releases/tag/" + Tag,
+                ["assets"] = assets
+            });
+            return Reply(ApiStatus, new StringContent(json));
+        }
+
+        if (url.EndsWith(ReleaseAssets.Checksums, StringComparison.Ordinal))
+        {
+            var hash = Checksum ?? Convert.ToHexString(SHA256.HashData(Package)).ToLowerInvariant();
+            return Reply(HttpStatusCode.OK,
+                new StringContent($"{hash}  {ReleaseAssets.Installer}\n{hash}  {ReleaseAssets.Portable}\n"));
+        }
+
+        PackageDownloads++;
+        return Reply(HttpStatusCode.OK, new ByteArrayContent(Package));
+    }
+
+    private static Task<HttpResponseMessage> Reply(HttpStatusCode status, HttpContent content) =>
+        Task.FromResult(new HttpResponseMessage(status) { Content = content });
+}
+
+internal sealed class FakeHardware : IHardwareMonitorService
+{
+    public double CpuTemperature { get; set; } = 55;
+
+    public Task<HardwareSnapshot> CaptureAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new HardwareSnapshot(DateTimeOffset.UtcNow,
+        [
+            new SensorReading("Test CPU", "CPU Package", "Temperature", CpuTemperature, "°C") { HardwareType = "Cpu" },
+            new SensorReading("Test CPU", "CPU Total", "Load", 20, "%") { HardwareType = "Cpu" },
+            new SensorReading("Test GPU", "GPU Core", "Load", 35, "%") { HardwareType = "GpuNvidia" }
+        ])
+        {
+            ProcessorName = "Test CPU",
+            GpuName = "Test GPU",
+            CpuUsagePercent = 20,
+            MemoryUsedBytes = 8L << 30,
+            MemoryTotalBytes = 16L << 30,
+            Drives = [new DriveUsage("C:\\", 400L << 30, 500L << 30)]
+        });
+}
+
+internal sealed class FakeFans : ISensorControlService
+{
+    public List<(string Id, int Percent)> Commands { get; } = new();
+    public int Resets { get; private set; }
+
+    public IReadOnlyList<FanChannel> GetFanChannels() => [new FanChannel("fan1", "Fan #1", "Board", 20, 0, 100, false)];
+
+    public void SetFanSpeed(string channelId, int percent) => Commands.Add((channelId, percent));
+
+    public void ResetFan(string channelId) => Resets++;
+
+    public void ResetAllFans() => Resets++;
+
+    public bool IsSensorDriverInstalled => false;
+}
+
+internal sealed class FakeDisplays : IDisplayControlService
+{
+    public List<(string Id, int Value)> Brightness { get; } = new();
+
+    public Task<IReadOnlyList<DisplayDescriptor>> DiscoverAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DisplayDescriptor>>(
+        [
+            Display("one", "Left"),
+            Display("two", "Right")
+        ]);
+
+    private static DisplayDescriptor Display(string id, string name) =>
+        new(id, name, true, true, 50, 40, 2560, 1440, 60, true, false)
+        {
+            ConnectionType = "DisplayPort",
+            SupportsBrightness = true,
+            MinimumBrightness = 0,
+            MaximumBrightness = 100,
+            SupportsContrast = true,
+            MinimumContrast = 0,
+            MaximumContrast = 100,
+            MaximumRefreshRateHz = 144,
+            SupportedRefreshRatesHz = [60, 144],
+            Features =
+            [
+                new MonitorFeature(0x60, 0x0F, 0, [0x0F, 0x11]),
+                new MonitorFeature(0x14, 0x05, 0, [0x01, 0x05]),
+                new MonitorFeature(0x62, 30, 100, [])
+            ]
+        };
+
+    public Task SetBrightnessAsync(string deviceId, int value, CancellationToken cancellationToken = default)
+    {
+        Brightness.Add((deviceId, value));
+        return Task.CompletedTask;
+    }
+
+    public Task SetFeatureAsync(string deviceId, byte featureCode, int value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task SetRefreshRateAsync(string deviceId, int value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public Task SetHdrEnabledAsync(string deviceId, bool enabled, CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+internal sealed class FakeProcesses : IProcessService
+{
+    public Task<IReadOnlyList<ProcessGroup>> SampleAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ProcessGroup>>(
+        [
+            new ProcessGroup("browser", [10, 11], 900L << 20, 3),
+            new ProcessGroup("editor", [12], 300L << 20, 12),
+            new ProcessGroup("explorer", [13], 100L << 20, 0)
+        ]);
+
+    public Task<int> EndAsync(IReadOnlyList<int> processIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult(processIds.Count);
+}
+
+internal sealed class FakeMemory : IMemoryService
+{
+    public int Calls { get; private set; }
+
+    public Task<MemoryReliefResult> RelieveAsync(CancellationToken cancellationToken = default)
+    {
+        Calls++;
+        return Task.FromResult(new MemoryReliefResult(256L << 20, 7, false));
+    }
+}
+
+internal sealed class FakeShell : IShellService
+{
+    public bool IsAdministrator { get; set; } = true;
+    public bool ExitRequested { get; private set; }
+    public string? SavedText { get; private set; }
+
+    public void Open(string target)
+    {
+    }
+
+    public bool RestartAsAdministrator() => false;
+
+    public void RequestExit() => ExitRequested = true;
+
+    public bool SaveTextFile(string suggestedName, string content)
+    {
+        SavedText = content;
+        return true;
+    }
+
+    public Task FlushDnsAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}

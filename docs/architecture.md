@@ -3,37 +3,24 @@
 ## Dependency direction
 
 ```text
-App ───────► Core ◄─────── Infrastructure
-  └──────────────────────►┘
+App ──► Presentation ──► Core ◄── Infrastructure
+ └──────────────────────────────►┘
 ```
 
-- **App** owns WPF views, resource dictionaries, navigation, and presentation services.
-- **Core** owns immutable data models and interfaces. Keep it portable and unaware of the UI and Windows APIs.
-- **Infrastructure** owns Windows interop, DDC/CI, DisplayConfig, registry access, backup storage, and LibreHardwareMonitor adapters.
+- **App** (`net8.0-windows`, WPF) owns the window, pages, themes, custom gauges, tray icon and the composition root in `App.xaml.cs`.
+- **Presentation** (`net8.0`) owns the view models. It has no WPF reference, so every page can be exercised in tests against fake hardware.
+- **Core** (`net8.0`) owns models, interfaces and the logic worth testing: updates, tweak backups, startup entries, cleanup, health score, settings and the two language files.
+- **Infrastructure** (`net8.0-windows`) implements the interfaces with Windows APIs, DDC/CI, DisplayConfig, WMI and LibreHardwareMonitor.
 
-## Module boundaries
+## Changing the system
 
-- System discovery and recommendations consume read-only inventory providers.
-- Monitor discovery and monitor controls are separate operations; capability discovery precedes writes.
-- Hardware sampling reports nullable readings because a sensor can be absent, blocked, or unsupported.
-- Windows customizations are individual reversible operations. There is no generic “optimize everything” implementation.
+1. Capture the current value and save it to `windows-tweak-backup.json` before the first write. The first backup wins.
+2. Ask for confirmation in the window.
+3. Apply one narrowly scoped change.
+4. Offer restoration from the saved value and report failures without claiming success.
 
-## Change transaction
+A damaged backup file is renamed, never overwritten. The app runs unelevated; elevation is an explicit button.
 
-An implementation of `ISystemChangeService` must follow this order:
+## Updating
 
-1. Validate the target and capture the current value.
-2. Persist a JSON backup before any write; attempt a restore point when available and permitted.
-3. Return a clear preview and wait for explicit confirmation in the UI.
-4. Apply one narrowly scoped change and record the resulting backup identifier.
-5. Offer restoration from the saved value and report failures without claiming success.
-
-The application should run unelevated by default. Operations requiring elevation should request it only for that specific operation and explain why.
-
-## First implementation order
-
-1. Read-only system and display inventory.
-2. Sensor adapter and telemetry view.
-3. DDC/CI brightness plus supported display-mode discovery.
-4. JSON backup/restore service and a small, reversible settings catalog.
-5. Profiles, tray behavior, and scheduling.
+`UpdateManager` compares the latest GitHub release tag with the assembly version, downloads the matching asset, verifies it against `SHA256SUMS.txt` and either starts the installer silently (`/VERYSILENT /RELAUNCH`) or swaps the files of a portable folder. The attempted version is remembered so a failing update cannot loop.

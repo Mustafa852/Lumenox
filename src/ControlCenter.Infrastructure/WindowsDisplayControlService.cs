@@ -1,7 +1,10 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
-using System.Management;
+using System.Text;
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Models;
+using ControlCenter.Core.SystemTools;
+using ControlCenter.Core.Localization;
 
 namespace ControlCenter.Infrastructure;
 
@@ -12,9 +15,8 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
     private const uint DisplayDeviceAttachedToDesktop = 0x00000001;
     private const uint EnumCurrentSettings = unchecked((uint)-1);
     private const uint DmDisplayFrequency = 0x00400000;
-    private const uint CdS_Test = 0x00000002;
-    private const byte VcpBrightness = 0x10;
-    private const byte VcpContrast = 0x12;
+    private const uint CdsTest = 0x00000002;
+    private const uint CdsUpdateRegistry = 0x00000001;
     private const uint QueryOnlyActivePaths = 0x00000002;
     private const int GetAdvancedColorInfo = 9;
     private const int SetAdvancedColorState = 10;
@@ -22,75 +24,247 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
     private const int SetHdrState = 16;
     private const int Windows11Version24H2Build = 26100;
 
+    // DDC/CI shares one slow I2C bus per monitor, so requests must not overlap.
+    private readonly object _ddc = new();
+    private readonly ConcurrentDictionary<string, string?> _capabilities = new(StringComparer.OrdinalIgnoreCase);
+
     public Task<IReadOnlyList<DisplayDescriptor>> DiscoverAsync(CancellationToken cancellationToken = default) =>
         Task.Run<IReadOnlyList<DisplayDescriptor>>(() => Discover(cancellationToken), cancellationToken);
 
     public Task SetBrightnessAsync(string deviceId, int value, CancellationToken cancellationToken = default) =>
-        Task.Run(() => SetBrightness(deviceId, value, cancellationToken), cancellationToken);
+        Task.Run(() => SetBrightness(deviceId, value), cancellationToken);
 
-    public Task SetContrastAsync(string deviceId, int value, CancellationToken cancellationToken = default) =>
-        Task.Run(() => SetVcpValue(deviceId, VcpContrast, value, cancellationToken), cancellationToken);
+    public Task SetFeatureAsync(string deviceId, byte featureCode, int value, CancellationToken cancellationToken = default) =>
+        Task.Run(() => SetFeature(deviceId, featureCode, value), cancellationToken);
 
     public Task SetRefreshRateAsync(string deviceId, int value, CancellationToken cancellationToken = default) =>
-        Task.Run(() => SetRefreshRate(deviceId, value, cancellationToken), cancellationToken);
+        Task.Run(() => SetRefreshRate(deviceId, value), cancellationToken);
 
     public Task SetHdrEnabledAsync(string deviceId, bool enabled, CancellationToken cancellationToken = default) =>
         Task.Run(() => SetHdrEnabled(deviceId, enabled), cancellationToken);
 
-    private static IReadOnlyList<DisplayDescriptor> Discover(CancellationToken cancellationToken)
+    private IReadOnlyList<DisplayDescriptor> Discover(CancellationToken cancellationToken)
     {
         var paths = QueryActivePaths();
         var devices = EnumerateAttachedDisplays();
+        var laptopBrightness = LaptopBrightness.Read();
         var displays = new List<DisplayDescriptor>(devices.Count);
-        var wmiBrightnessAvailable = HasWmiBrightness();
 
-        for (var index = 0; index < devices.Count; index++)
+        foreach (var device in devices)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var device = devices[index];
             var current = GetCurrentMode(device.DeviceName);
             var rates = GetSupportedRefreshRates(device.DeviceName, current?.PelsWidth, current?.PelsHeight);
-            var pathsForDevice = paths.Where(path => string.Equals(path.DeviceName, device.DeviceName, StringComparison.OrdinalIgnoreCase)).ToArray();
-            var output = pathsForDevice.FirstOrDefault();
+            var output = paths.FirstOrDefault(path => string.Equals(path.DeviceName, device.DeviceName, StringComparison.OrdinalIgnoreCase));
             var hdr = output is null ? (Supported: (bool?)null, Enabled: (bool?)null) : GetHdrState(output.TargetAdapterId, output.TargetId);
-            var connectionType = output is null ? "Unknown" : GetConnectionName(output.OutputTechnology);
-            var ddc = ReadVcp(device.DeviceName, VcpBrightness);
-            var contrast = ReadVcp(device.DeviceName, VcpContrast);
-            var useWmiBrightness = wmiBrightnessAvailable && devices.Count == 1 && ddc is null;
-            var brightness = ddc;
-            if (useWmiBrightness)
+            var connection = output is null ? "Unknown" : GetConnectionName(output.OutputTechnology);
+            var ddc = ReadMonitor(device.DeviceName);
+
+            var brightness = ddc.Brightness;
+            if (brightness is null && laptopBrightness is { } level && (devices.Count == 1 || IsInternal(output)))
             {
-                var wmiBrightness = ReadWmiBrightness();
-                brightness = wmiBrightness is { } level ? (0, level, 100) : null;
-                connectionType = connectionType == "Unknown" ? "Internal display" : connectionType;
+                brightness = (level, 100);
             }
 
             displays.Add(new DisplayDescriptor(
                 device.DeviceName,
                 GetBestDisplayName(output?.FriendlyName, device.FriendlyName, device.DeviceName),
                 IsConnected: true,
-                SupportsDdcCi: ddc is not null || contrast is not null,
+                SupportsDdcCi: ddc.Brightness is not null || ddc.Contrast is not null,
                 Brightness: brightness?.Current,
-                Contrast: contrast?.Current,
+                Contrast: ddc.Contrast?.Current,
                 Width: current?.PelsWidth > 0 ? (int?)current.Value.PelsWidth : null,
                 Height: current?.PelsHeight > 0 ? (int?)current.Value.PelsHeight : null,
                 RefreshRateHz: output?.RefreshRateHz ?? (current?.DisplayFrequency > 1 ? (double?)current.Value.DisplayFrequency : null),
                 SupportsHdr: hdr.Supported,
                 HdrEnabled: hdr.Enabled)
             {
-                ConnectionType = connectionType,
-                MinimumBrightness = brightness?.Minimum,
+                ConnectionType = connection,
+                MinimumBrightness = brightness is null ? null : 0,
                 MaximumBrightness = brightness?.Maximum,
-                MinimumContrast = contrast?.Minimum,
-                MaximumContrast = contrast?.Maximum,
+                MinimumContrast = ddc.Contrast is null ? null : 0,
+                MaximumContrast = ddc.Contrast?.Maximum,
                 MaximumRefreshRateHz = rates.Count == 0 ? null : rates.Max(),
                 SupportedRefreshRatesHz = rates,
                 SupportsBrightness = brightness is not null,
-                SupportsContrast = contrast is not null
+                SupportsContrast = ddc.Contrast is not null,
+                Features = ddc.Features
             });
         }
 
         return displays;
+    }
+
+    private MonitorReading ReadMonitor(string deviceName)
+    {
+        var reading = new MonitorReading();
+        lock (_ddc)
+        {
+            UsePhysicalMonitors(deviceName, monitors =>
+            {
+                var monitor = monitors[0].MonitorHandle;
+                reading.Brightness = ReadVcp(monitor, Mccs.Brightness);
+                reading.Contrast = ReadVcp(monitor, Mccs.Contrast);
+
+                // A monitor that answers neither has no working DDC/CI; asking for more only wastes seconds.
+                if (reading.Brightness is null && reading.Contrast is null)
+                {
+                    return;
+                }
+
+                foreach (var code in new[] { Mccs.Sharpness, Mccs.Volume })
+                {
+                    if (ReadVcp(monitor, code) is { } value)
+                    {
+                        reading.Features.Add(new MonitorFeature(code, value.Current, value.Maximum, Array.Empty<int>()));
+                    }
+                }
+
+                var capabilities = _capabilities.GetOrAdd(deviceName + "|" + monitors[0].Description, _ => ReadCapabilities(monitor));
+                foreach (var code in new[] { Mccs.ColorPreset, Mccs.InputSource })
+                {
+                    var options = Mccs.ParseAllowedValues(capabilities, code);
+                    if (options.Count > 1 && ReadVcp(monitor, code) is { } value)
+                    {
+                        // Some monitors put unrelated data in the high byte of these selector values.
+                        reading.Features.Add(new MonitorFeature(code, value.Current & 0xFF, value.Maximum, options));
+                    }
+                }
+            });
+        }
+
+        return reading;
+    }
+
+    private void SetBrightness(string deviceId, int value)
+    {
+        lock (_ddc)
+        {
+            var handled = false;
+            UsePhysicalMonitors(deviceId, monitors =>
+            {
+                foreach (var monitor in monitors)
+                {
+                    if (ReadVcp(monitor.MonitorHandle, Mccs.Brightness) is { } range)
+                    {
+                        Write(monitor.MonitorHandle, Mccs.Brightness, Math.Clamp(value, 0, range.Maximum));
+                        handled = true;
+                    }
+                }
+            });
+            if (handled)
+            {
+                return;
+            }
+        }
+
+        var devices = EnumerateAttachedDisplays();
+        var path = QueryActivePaths().FirstOrDefault(item => string.Equals(item.DeviceName, deviceId, StringComparison.OrdinalIgnoreCase));
+        if (LaptopBrightness.Read() is not null && (devices.Count == 1 || IsInternal(path)))
+        {
+            LaptopBrightness.Set(value);
+            return;
+        }
+
+        throw new NotSupportedException(Localizer.Instance["Error.MonitorRejected"]);
+    }
+
+    private void SetFeature(string deviceId, byte featureCode, int value)
+    {
+        lock (_ddc)
+        {
+            var written = false;
+            UsePhysicalMonitors(deviceId, monitors =>
+            {
+                foreach (var monitor in monitors)
+                {
+                    if (ReadVcp(monitor.MonitorHandle, featureCode) is not null)
+                    {
+                        Write(monitor.MonitorHandle, featureCode, Math.Max(0, value));
+                        written = true;
+                    }
+                }
+            });
+
+            if (!written)
+            {
+                throw new NotSupportedException(Localizer.Instance["Error.MonitorRejected"]);
+            }
+        }
+    }
+
+    private static void Write(IntPtr monitor, byte featureCode, int value)
+    {
+        if (!SetVCPFeature(monitor, featureCode, (uint)value))
+        {
+            throw new InvalidOperationException(Localizer.Instance["Error.MonitorRejected"]);
+        }
+    }
+
+    private static (int Current, int Maximum)? ReadVcp(IntPtr monitor, byte featureCode) =>
+        GetVCPFeatureAndVCPFeatureReply(monitor, featureCode, out _, out var current, out var maximum) && maximum > 0
+            ? ((int)current, (int)maximum)
+            : null;
+
+    private static string? ReadCapabilities(IntPtr monitor)
+    {
+        if (!GetCapabilitiesStringLength(monitor, out var length) || length is 0 or > 16384)
+        {
+            return null;
+        }
+
+        var buffer = new byte[length];
+        return CapabilitiesRequestAndCapabilitiesReply(monitor, buffer, length)
+            ? Encoding.ASCII.GetString(buffer).TrimEnd('\0')
+            : null;
+    }
+
+    private static bool IsInternal(DisplayPath? path) => path?.OutputTechnology is 11 or 13 or 0x80000000;
+
+    private static void UsePhysicalMonitors(string deviceId, Action<PhysicalMonitor[]> action)
+    {
+        var monitors = GetPhysicalMonitors(deviceId);
+        if (monitors.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            action(monitors);
+        }
+        finally
+        {
+            DestroyPhysicalMonitors((uint)monitors.Length, monitors);
+        }
+    }
+
+    private static PhysicalMonitor[] GetPhysicalMonitors(string deviceId)
+    {
+        var found = new List<PhysicalMonitor>();
+        MonitorEnumProc callback = (IntPtr monitor, IntPtr hdc, ref Rect rect, IntPtr data) =>
+        {
+            var info = new MonitorInfoEx { Size = (uint)Marshal.SizeOf<MonitorInfoEx>() };
+            if (!GetMonitorInfo(monitor, ref info) || !string.Equals(info.DeviceName, deviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, out var count) && count > 0)
+            {
+                var monitors = new PhysicalMonitor[count];
+                if (GetPhysicalMonitorsFromHMONITOR(monitor, count, monitors))
+                {
+                    found.AddRange(monitors);
+                }
+            }
+
+            return true;
+        };
+
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero);
+        GC.KeepAlive(callback);
+        return found.ToArray();
     }
 
     private static List<DisplayDeviceEntry> EnumerateAttachedDisplays()
@@ -131,7 +305,7 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
     private static IReadOnlyList<double> GetSupportedRefreshRates(string deviceName, uint? width, uint? height)
     {
         var rates = new SortedSet<double>();
-        for (uint index = 0; index < 512; index++)
+        for (uint index = 0; index < 1024; index++)
         {
             var mode = NewDevMode();
             if (!EnumDisplaySettings(deviceName, index, ref mode))
@@ -148,230 +322,35 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
         return rates.ToArray();
     }
 
-    private static void SetRefreshRate(string deviceId, int value, CancellationToken cancellationToken)
+    private static void SetRefreshRate(string deviceId, int value)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var current = GetCurrentMode(deviceId) ?? throw new InvalidOperationException("Windows could not read the current display mode.");
+        var current = GetCurrentMode(deviceId) ?? throw new InvalidOperationException(Localizer.Instance["Error.DisplayRead"]);
         var rates = GetSupportedRefreshRates(deviceId, current.PelsWidth, current.PelsHeight);
         if (!rates.Any(rate => Math.Abs(rate - value) < 0.01))
         {
-            throw new InvalidOperationException("The selected refresh rate is not listed for the current resolution.");
+            throw new InvalidOperationException(Localizer.Instance["Error.RefreshRate"]);
         }
 
         current.DisplayFrequency = (uint)value;
         current.Fields = DmDisplayFrequency;
-        var testMode = current;
-        var testResult = ChangeDisplaySettingsEx(deviceId, ref testMode, IntPtr.Zero, CdS_Test, IntPtr.Zero);
-        if (testResult != 0)
+        var test = current;
+        var result = ChangeDisplaySettingsEx(deviceId, ref test, IntPtr.Zero, CdsTest, IntPtr.Zero);
+        if (result == 0)
         {
-            throw new InvalidOperationException($"Windows rejected this display mode (result {testResult}).");
+            result = ChangeDisplaySettingsEx(deviceId, ref current, IntPtr.Zero, CdsUpdateRegistry, IntPtr.Zero);
         }
 
-        var applyResult = ChangeDisplaySettingsEx(deviceId, ref current, IntPtr.Zero, 0, IntPtr.Zero);
-        if (applyResult != 0)
+        if (result != 0)
         {
-            throw new InvalidOperationException($"The display driver could not apply this refresh rate (result {applyResult}).");
-        }
-    }
-
-    private static void SetBrightness(string deviceId, int value, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var vcpValue = ReadVcp(deviceId, VcpBrightness);
-        if (vcpValue is not null)
-        {
-            SetVcpValue(deviceId, VcpBrightness, value, cancellationToken);
-            return;
-        }
-
-        var displays = EnumerateAttachedDisplays();
-        if (displays.Count == 1 && string.Equals(displays[0].DeviceName, deviceId, StringComparison.OrdinalIgnoreCase) && HasWmiBrightness())
-        {
-            SetWmiBrightness(value, cancellationToken);
-            return;
-        }
-
-        throw new NotSupportedException("This display does not report a writable DDC/CI or unambiguous laptop brightness control.");
-    }
-
-    private static void SetVcpValue(string deviceId, byte featureCode, int value, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var range = ReadVcp(deviceId, featureCode);
-        if (range is null)
-        {
-            throw new NotSupportedException(featureCode == VcpBrightness
-                ? "The display does not report DDC/CI brightness support."
-                : "The display does not report DDC/CI contrast support.");
-        }
-
-        if (value < range.Value.Minimum || value > range.Value.Maximum)
-        {
-            throw new ArgumentOutOfRangeException(nameof(value), $"Choose a value between {range.Value.Minimum} and {range.Value.Maximum}.");
-        }
-
-        var written = false;
-        UsePhysicalMonitors(deviceId, monitor =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (GetVCPFeatureAndVCPFeatureReply(monitor, featureCode, out _, out _, out _) && SetVCPFeature(monitor, featureCode, (uint)value))
-            {
-                written = true;
-            }
-        });
-
-        if (!written)
-        {
-            throw new InvalidOperationException("The monitor did not accept the DDC/CI setting. Check that DDC/CI is enabled in its on-screen menu.");
+            throw new InvalidOperationException(Localizer.Instance.Format("Error.DisplayMode", result));
         }
     }
 
-    private static (int Minimum, int Current, int Maximum)? ReadVcp(string deviceId, byte featureCode)
+    private sealed class MonitorReading
     {
-        var values = new List<(int Minimum, int Current, int Maximum)>();
-        UsePhysicalMonitors(deviceId, monitor =>
-        {
-            if (GetVCPFeatureAndVCPFeatureReply(monitor, featureCode, out _, out var current, out var maximum) && maximum > 0)
-            {
-                values.Add((0, (int)current, (int)maximum));
-            }
-        });
-
-        if (values.Count == 0)
-        {
-            return null;
-        }
-
-        return ((int)Math.Round(values.Average(item => item.Minimum)),
-            (int)Math.Round(values.Average(item => item.Current)),
-            (int)Math.Round(values.Average(item => item.Maximum)));
-    }
-
-    private static void UsePhysicalMonitors(string deviceId, Action<IntPtr> action)
-    {
-        var physicalMonitors = GetPhysicalMonitors(deviceId);
-        try
-        {
-            foreach (var monitor in physicalMonitors)
-            {
-                action(monitor.MonitorHandle);
-            }
-        }
-        finally
-        {
-            if (physicalMonitors.Length > 0)
-            {
-                DestroyPhysicalMonitors((uint)physicalMonitors.Length, physicalMonitors);
-            }
-        }
-    }
-
-    private static PhysicalMonitor[] GetPhysicalMonitors(string deviceId)
-    {
-        var found = new List<PhysicalMonitor>();
-        MonitorEnumProc callback = (IntPtr monitor, IntPtr hdc, ref Rect rect, IntPtr data) =>
-        {
-            var info = new MonitorInfoEx { Size = (uint)Marshal.SizeOf<MonitorInfoEx>() };
-            if (!GetMonitorInfo(monitor, ref info) || !string.Equals(info.DeviceName, deviceId, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (!GetNumberOfPhysicalMonitorsFromHMONITOR(monitor, out var count) || count == 0)
-            {
-                return true;
-            }
-
-            var monitors = new PhysicalMonitor[count];
-            if (GetPhysicalMonitorsFromHMONITOR(monitor, count, monitors))
-            {
-                found.AddRange(monitors);
-            }
-
-            return true;
-        };
-
-        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, callback, IntPtr.Zero);
-        GC.KeepAlive(callback);
-        return found.ToArray();
-    }
-
-    private static bool HasWmiBrightness()
-    {
-        try
-        {
-            using var searcher = new ManagementObjectSearcher("root\\wmi", "SELECT Active FROM WmiMonitorBrightness");
-            using var results = searcher.Get();
-            return results.Cast<ManagementObject>().Any(item => item["Active"] is bool active && active);
-        }
-        catch (ManagementException) { return false; }
-        catch (UnauthorizedAccessException) { return false; }
-        catch (COMException) { return false; }
-    }
-
-    private static int? ReadWmiBrightness()
-    {
-        try
-        {
-            using var searcher = new ManagementObjectSearcher("root\\wmi", "SELECT CurrentBrightness, Active FROM WmiMonitorBrightness");
-            using var results = searcher.Get();
-            foreach (ManagementObject item in results)
-            {
-                using (item)
-                {
-                    if (item["Active"] is bool active && active && item["CurrentBrightness"] is byte brightness)
-                    {
-                        return brightness;
-                    }
-                }
-            }
-        }
-        catch (ManagementException) { }
-        catch (UnauthorizedAccessException) { }
-        catch (COMException) { }
-
-        return null;
-    }
-
-    private static void SetWmiBrightness(int value, CancellationToken cancellationToken)
-    {
-        if (value is < 0 or > 100)
-        {
-            throw new ArgumentOutOfRangeException(nameof(value), "Laptop brightness must be between 0 and 100.");
-        }
-
-        try
-        {
-            using var searcher = new ManagementObjectSearcher("root\\wmi", "SELECT * FROM WmiMonitorBrightnessMethods");
-            using var results = searcher.Get();
-            var invoked = false;
-            foreach (ManagementObject item in results)
-            {
-                using (item)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (item["Active"] is not bool active || !active)
-                    {
-                        continue;
-                    }
-
-                    using var parameters = item.GetMethodParameters("WmiSetBrightness");
-                    parameters["Timeout"] = (uint)0;
-                    parameters["Brightness"] = (byte)value;
-                    using var output = item.InvokeMethod("WmiSetBrightness", parameters, null);
-                    invoked |= output?["ReturnValue"] is uint returnValue && returnValue == 0;
-                }
-            }
-
-            if (!invoked)
-            {
-                throw new InvalidOperationException("Windows did not accept the laptop brightness change.");
-            }
-        }
-        catch (ManagementException exception)
-        {
-            throw new InvalidOperationException("Windows could not set the laptop panel brightness.", exception);
-        }
+        public (int Current, int Maximum)? Brightness;
+        public (int Current, int Maximum)? Contrast;
+        public List<MonitorFeature> Features { get; } = new();
     }
 
     private static List<DisplayPath> QueryActivePaths()
@@ -494,7 +473,7 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
         var path = QueryActivePaths().FirstOrDefault(item => string.Equals(item.DeviceName, deviceId, StringComparison.OrdinalIgnoreCase));
         if (path is null)
         {
-            throw new InvalidOperationException("Windows could not associate this monitor with an active display path.");
+            throw new InvalidOperationException(Localizer.Instance["Error.HdrPath"]);
         }
 
         var useHdrSpecificApi = OperatingSystem.IsWindowsVersionAtLeast(10, 0, Windows11Version24H2Build);
@@ -508,7 +487,7 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
         var result = DisplayConfigSetDeviceInfo(ref request);
         if (result != 0)
         {
-            throw new InvalidOperationException($"Windows could not change HDR for this display (result {result}). The GPU driver may not support changing it while the display is active.");
+            throw new InvalidOperationException(Localizer.Instance.Format("Error.Hdr", result));
         }
     }
 
@@ -778,6 +757,14 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
     [DllImport("dxva2.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetVCPFeature(IntPtr monitor, byte code, uint newValue);
+
+    [DllImport("dxva2.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCapabilitiesStringLength(IntPtr monitor, out uint length);
+
+    [DllImport("dxva2.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CapabilitiesRequestAndCapabilitiesReply(IntPtr monitor, [Out] byte[] text, uint length);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern int GetDisplayConfigBufferSizes(uint flags, out uint numberOfPathArrayElements, out uint numberOfModeInfoArrayElements);

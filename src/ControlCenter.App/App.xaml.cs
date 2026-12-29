@@ -1,59 +1,430 @@
-using ControlCenter.App.Services;
-using ControlCenter.App.Views;
-using ControlCenter.App.Views.Pages;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using ControlCenter.Core.Abstractions;
-using ControlCenter.Infrastructure;
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Text.Json;
 using System.Windows;
-using Wpf.Ui.Appearance;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using ControlCenter.App.Platform;
+using ControlCenter.Core.Localization;
+using ControlCenter.Core.Settings;
+using ControlCenter.Core.SystemTools;
+using ControlCenter.Core.Tweaks;
+using ControlCenter.Core.Updates;
+using ControlCenter.Infrastructure;
+using ControlCenter.Presentation;
+using Microsoft.Win32;
 using Application = System.Windows.Application;
 
 namespace ControlCenter.App;
 
 public partial class App : Application
 {
-    private readonly IHost _host;
-    private readonly bool _advancedSensorsRequested;
-
-    public App()
-    {
-        InitializeComponent();
-        _advancedSensorsRequested = Environment.GetCommandLineArgs().Any(argument =>
-            string.Equals(argument, "--advanced-sensors", StringComparison.OrdinalIgnoreCase));
-
-        _host = Host.CreateDefaultBuilder()
-            .ConfigureServices((_, services) =>
-            {
-                services.AddSingleton<IHardwareMonitorService>(_ => new WindowsHardwareMonitorService(_advancedSensorsRequested));
-                services.AddSingleton<IDisplayControlService, WindowsDisplayControlService>();
-                services.AddSingleton<IWindowsTweakService, WindowsTweakService>();
-                services.AddSingleton<ILocalizationService, LocalizationService>();
-                services.AddSingleton<IAppearanceService, AppearanceService>();
-                services.AddSingleton<IUserPreferencesService, UserPreferencesService>();
-                services.AddSingleton<IUpdateService, GitHubReleaseUpdateService>();
-                services.AddSingleton<MainWindow>();
-                services.AddTransient<OverviewPage>();
-                services.AddTransient<MonitorsPage>();
-                services.AddTransient<HardwarePage>();
-                services.AddTransient<CustomizationPage>();
-                services.AddTransient<SettingsPage>();
-            })
-            .Build();
-    }
+    private readonly SingleInstance _instance = new();
+    private string _dataDirectory = string.Empty;
+    private Shell? _shell;
+    private MainWindow? _window;
+    private AppearanceHost? _appearance;
+    private WindowsHardwareMonitorService? _hardware;
+    private TaskbarEffectService? _taskbar;
+    private TrayIcon? _tray;
+    private DispatcherTimer? _ticker;
+    private DispatcherTimer? _updateTimer;
+    private bool _sessionEnding;
+    private bool _smokeTest;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
-        await _host.StartAsync();
-        _host.Services.GetRequiredService<IAppearanceService>().ApplySystemTheme();
-        _host.Services.GetRequiredService<MainWindow>().Show();
         base.OnStartup(e);
+        DispatcherUnhandledException += OnUnhandledException;
+        var smokeFolder = Argument(e.Args, "--smoke-test");
+        _smokeTest = smokeFolder is not null;
+        _dataDirectory = smokeFolder is not null
+            ? Path.GetFullPath(smokeFolder)
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumenox");
+
+        try
+        {
+            Directory.CreateDirectory(_dataDirectory);
+            WaitForPreviousProcess(Argument(e.Args, "--wait-pid"));
+            if (!_smokeTest && !_instance.TryAcquire(() => Dispatcher.BeginInvoke(() => _window?.Reveal())))
+            {
+                Shutdown();
+                return;
+            }
+
+            Compose(e.Args);
+            var minimized = e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
+            if (!minimized)
+            {
+                _window!.Show();
+            }
+
+            if (smokeFolder is not null)
+            {
+                await RunSmokeTestAsync(_dataDirectory);
+                return;
+            }
+
+            await StartServicesAsync();
+        }
+        catch (Exception exception)
+        {
+            Log(exception);
+            if (!_smokeTest)
+            {
+                System.Windows.MessageBox.Show(exception.Message, "Lumenox", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+
+            Shutdown(1);
+        }
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
-        await _host.StopAsync();
-        _host.Dispose();
+        _sessionEnding = true;
+        _window?.AllowClose();
+        base.OnSessionEnding(e);
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _ticker?.Stop();
+        _updateTimer?.Stop();
+        SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
+        _tray?.Dispose();
+        // Fans go back to automatic control before anything else can go wrong.
+        _hardware?.Dispose();
+        _taskbar?.Dispose();
+        if (!_sessionEnding && !_smokeTest)
+        {
+            _shell?.Updates.InstallOnExit();
+        }
+
+        _instance.Dispose();
         base.OnExit(e);
+    }
+
+    private void Compose(string[] arguments)
+    {
+        var settings = new SettingsStore(_dataDirectory);
+        var text = Localizer.Instance;
+        text.SetLanguage(settings.Current.Language);
+
+        var executable = Environment.ProcessPath!;
+        var applicationDirectory = Path.GetDirectoryName(executable)!;
+        var version = VersionNumbers.Normalize(Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0));
+        var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var downloads = Path.Combine(localData, "Lumenox", "Updates");
+        var kind = File.Exists(Path.Combine(applicationDirectory, "unins000.exe"))
+            ? UpdatePackageKind.Installer
+            : UpdatePackageKind.Portable;
+        PortableInstaller.RemoveOldFiles(applicationDirectory);
+        RemoveOldDownloads(downloads, version);
+
+        var (owner, repository) = ReadUpdateRepository();
+        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd($"Lumenox/{VersionNumbers.Display(version)}");
+        var updates = new UpdateManager(
+            new GitHubReleaseClient(http, owner, repository),
+            settings,
+            new InstallEnvironment(version, kind, applicationDirectory, executable, downloads),
+            start => Process.Start(start) is not null);
+
+        var build = Environment.OSVersion.Version.Build;
+        var registry = new WindowsRegistryStore();
+        var advanced = arguments.Contains("--advanced-sensors", StringComparer.OrdinalIgnoreCase);
+        _hardware = new WindowsHardwareMonitorService(advanced);
+        _taskbar = new TaskbarEffectService();
+        var power = new PowerPlanService();
+        var recycleBin = new RecycleBin();
+        _appearance = new AppearanceHost(registry);
+
+        var services = new AppServices
+        {
+            Text = text,
+            Settings = settings,
+            Hardware = _hardware,
+            Fans = _hardware,
+            Displays = new WindowsDisplayControlService(),
+            Processes = new ProcessService(),
+            Memory = new MemoryService(),
+            Power = power,
+            Shell = new ShellService(RequestExit),
+            Appearance = _appearance,
+            Tweaks = new TweakEngine(registry, _taskbar, power, new ShellNotifier(), _dataDirectory, build),
+            Startup = new StartupManager(
+                registry,
+                Environment.GetFolderPath(Environment.SpecialFolder.Startup),
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup)),
+            Autostart = new AutostartSetting(registry, executable),
+            Cleanup = new CleanupService(
+                new CleanupFolders(
+                    Path.GetTempPath(),
+                    Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                    localData,
+                    Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)),
+                recycleBin),
+            Network = new NetworkMonitor(),
+            System = SystemInformation.Read(registry, build),
+            Updates = updates,
+            DataDirectory = _dataDirectory
+        };
+
+        _shell = new Shell(services);
+        _window = new MainWindow(_shell, settings.Current);
+        _window.Closed += (_, _) => Shutdown();
+        MainWindow = _window;
+        _appearance.Window = _window;
+        _appearance.Apply(settings.Current.Theme, settings.Current.Accent);
+    }
+
+    private async Task StartServicesAsync()
+    {
+        var shell = _shell!;
+        var settings = shell.Services.Settings;
+        _tray = new TrayIcon(shell, () => _window!.Reveal());
+        SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
+
+        _ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _ticker.Tick += async (_, _) => await GuardAsync(TickAsync);
+        _ticker.Start();
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(4) };
+        _updateTimer.Tick += async (_, _) => await GuardAsync(shell.Updates.RunPeriodicCheckAsync);
+        _updateTimer.Start();
+
+        var version = VersionNumbers.Display(shell.Services.Updates.CurrentVersion);
+        if (settings.Current.LastSeenVersion is { } previous && previous != version)
+        {
+            shell.Toasts.Success(shell.Services.Text.Format("Update.Installed", "v" + version));
+        }
+
+        settings.Current.LastSeenVersion = version;
+        settings.Save();
+
+        await GuardAsync(() =>
+        {
+            shell.Services.Tweaks.Resume();
+            return Task.CompletedTask;
+        });
+        await shell.ActivateCurrentAsync();
+        await GuardAsync(shell.Updates.RunStartupCheckAsync);
+    }
+
+    private async Task TickAsync()
+    {
+        var shell = _shell!;
+        if (!_appearance!.IsWindowHidden)
+        {
+            await shell.TickAsync();
+        }
+        else if (shell.Hardware.HasManualFan)
+        {
+            await shell.Telemetry.PollAsync();
+        }
+
+        shell.Hardware.EnforceFanSafety();
+    }
+
+    private void RequestExit() => Dispatcher.BeginInvoke(() =>
+    {
+        _window?.AllowClose();
+        Shutdown();
+    });
+
+    private void OnSystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != UserPreferenceCategory.General)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_shell?.Services.Settings.Current is { Theme: "system" } settings)
+            {
+                _appearance!.Apply(settings.Theme, settings.Accent);
+            }
+        });
+    }
+
+    private async Task GuardAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception exception)
+        {
+            Log(exception);
+            _shell?.Toasts.Error(exception);
+        }
+    }
+
+    private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log(e.Exception);
+        e.Handled = true;
+        if (_smokeTest)
+        {
+            Shutdown(1);
+            return;
+        }
+
+        _shell?.Toasts.Error(e.Exception);
+    }
+
+    private void Log(Exception exception)
+    {
+        try
+        {
+            var path = Path.Combine(_dataDirectory, "lumenox.log");
+            if (File.Exists(path) && new FileInfo(path).Length > 512 * 1024)
+            {
+                File.Delete(path);
+            }
+
+            File.AppendAllText(path, $"{DateTime.Now:s} {exception}{Environment.NewLine}");
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // Logging must never cause a second failure.
+        }
+    }
+
+    /// <summary>
+    /// Opens every page and saves a picture of it. XAML mistakes only surface when a view is built,
+    /// so CI runs this on Windows. No update check is made and no setting is changed.
+    /// </summary>
+    private async Task RunSmokeTestAsync(string folder)
+    {
+        PresentationTraceSources.Refresh();
+        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
+        using var bindingLog = new TextWriterTraceListener(Path.Combine(folder, "binding-errors.log"));
+        PresentationTraceSources.DataBindingSource.Listeners.Add(bindingLog);
+
+        var shell = _shell!;
+        var pages = shell.Pages.Append(shell.Settings).ToArray();
+        foreach (var (theme, language) in new[] { ("dark", "tr"), ("light", "en") })
+        {
+            shell.Services.Text.SetLanguage(language);
+            foreach (var page in pages)
+            {
+                page.OnLanguageChanged();
+            }
+
+            _appearance!.Apply(theme, "aurora");
+            CheckTheme(theme);
+            foreach (var page in pages)
+            {
+                await shell.NavigateAsync(page);
+                for (var i = 0; i < 2; i++)
+                {
+                    await Task.Delay(900);
+                    await shell.TickAsync();
+                }
+
+                Capture(Path.Combine(folder, $"{theme}-{page.Key}.png"));
+            }
+        }
+
+        bindingLog.Flush();
+        PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingLog);
+        // Shutdown keeps an earlier failure code if a handler already set one.
+        _window!.AllowClose();
+        Shutdown(0);
+    }
+
+    /// <summary>A palette that did not switch, or lost library brushes, still renders without any error.</summary>
+    private void CheckTheme(string theme)
+    {
+        var window = ((SolidColorBrush)FindResource("App.Window")).Color;
+        if ((theme == "dark") != (window.R < 128))
+        {
+            throw new InvalidOperationException($"The {theme} palette was not applied (window colour {window}).");
+        }
+
+        // Switches and check boxes are drawn with these; without them they are invisible.
+        if (TryFindResource("TextFillColorPrimaryBrush") is not SolidColorBrush text || (theme == "dark") != (text.Color.R > 128))
+        {
+            throw new InvalidOperationException($"The control library's {theme} theme is missing.");
+        }
+
+        var switchColor = (TryFindResource("ToggleSwitchFillOn") as SolidColorBrush)?.Color;
+        if (!Equals(switchColor, TryFindResource("SystemAccentColorPrimary")))
+        {
+            throw new InvalidOperationException($"Switches kept an old accent in the {theme} theme ({switchColor}).");
+        }
+    }
+
+    private void Capture(string path)
+    {
+        var root = (FrameworkElement)_window!.Content;
+        root.UpdateLayout();
+        var bitmap = new RenderTargetBitmap(
+            Math.Max(1, (int)root.ActualWidth), Math.Max(1, (int)root.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+    }
+
+    private static string? Argument(string[] arguments, string name)
+    {
+        var index = Array.FindIndex(arguments, argument => argument.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1] : null;
+    }
+
+    private static void WaitForPreviousProcess(string? processId)
+    {
+        if (!int.TryParse(processId, out var id))
+        {
+            return;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            process.WaitForExit(20000);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // It has already exited.
+        }
+    }
+
+    private static void RemoveOldDownloads(string directory, Version current)
+    {
+        try
+        {
+            if (!Directory.Exists(directory))
+            {
+                return;
+            }
+
+            foreach (var folder in Directory.GetDirectories(directory))
+            {
+                if (VersionNumbers.TryParse(Path.GetFileName(folder), out var version) && version <= current)
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The installer that just ran may still hold its file; it is removed next time.
+        }
+    }
+
+    private static (string Owner, string Repository) ReadUpdateRepository()
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ControlCenter.App.UpdateRepository.json")
+            ?? throw new InvalidOperationException("The update repository setting is missing.");
+        using var document = JsonDocument.Parse(stream);
+        return (document.RootElement.GetProperty("owner").GetString()!, document.RootElement.GetProperty("repository").GetString()!);
     }
 }

@@ -1,0 +1,158 @@
+using System.Collections.ObjectModel;
+using ControlCenter.Core;
+using ControlCenter.Core.Localization;
+using ControlCenter.Presentation.Pages;
+
+namespace ControlCenter.Presentation;
+
+/// <summary>The window's view model: navigation, dialogs, toasts and the update banner.</summary>
+public sealed class Shell : ObservableObject
+{
+    private PageViewModel _current;
+    private bool _ticking;
+
+    public Shell(AppServices services)
+    {
+        Services = services;
+        Dialog = new DialogViewModel(services.Text);
+        Dialog.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
+        Toasts = new ToastViewModel();
+        Telemetry = new TelemetryService(services.Hardware);
+        Updates = new UpdateViewModel(this);
+
+        Monitors = new MonitorsViewModel(this);
+        Cleaner = new CleanerViewModel(this);
+        Startup = new StartupViewModel(this);
+        Tweaks = new TweaksViewModel(this);
+        Hardware = new HardwareViewModel(this);
+        Settings = new SettingsViewModel(this);
+        Dashboard = new DashboardViewModel(this);
+
+        Pages = new ObservableCollection<PageViewModel>
+        {
+            Dashboard,
+            Monitors,
+            Hardware,
+            new ProcessesViewModel(this),
+            Startup,
+            Cleaner,
+            new NetworkViewModel(this),
+            Tweaks
+        };
+
+        _current = Dashboard;
+        _current.IsSelected = true;
+        NavigateCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is PageViewModel page)
+            {
+                _ = NavigateAsync(page);
+            }
+        });
+        ToggleLanguageCommand = new RelayCommand(() => SetLanguage(T.Language == "tr" ? "en" : "tr"));
+    }
+
+    public AppServices Services { get; }
+
+    private Localizer T => Services.Text;
+
+    public DialogViewModel Dialog { get; }
+
+    /// <summary>Keyboard focus stays out of the page while a question is open.</summary>
+    public bool IsContentEnabled => !Dialog.IsOpen;
+
+    public ToastViewModel Toasts { get; }
+
+    public TelemetryService Telemetry { get; }
+
+    public UpdateViewModel Updates { get; }
+
+    public DashboardViewModel Dashboard { get; }
+
+    public MonitorsViewModel Monitors { get; }
+
+    public HardwareViewModel Hardware { get; }
+
+    public CleanerViewModel Cleaner { get; }
+
+    public StartupViewModel Startup { get; }
+
+    public TweaksViewModel Tweaks { get; }
+
+    public SettingsViewModel Settings { get; }
+
+    public ObservableCollection<PageViewModel> Pages { get; }
+
+    public RelayCommand NavigateCommand { get; }
+
+    public RelayCommand ToggleLanguageCommand { get; }
+
+    public string LanguageButtonText => T.Language == "tr" ? "EN" : "TR";
+
+    public PageViewModel Current
+    {
+        get => _current;
+        private set => Set(ref _current, value);
+    }
+
+    public async Task NavigateAsync(PageViewModel page)
+    {
+        if (!ReferenceEquals(page, Current))
+        {
+            Current.IsSelected = false;
+            page.IsSelected = true;
+            Current = page;
+        }
+
+        await ActivateCurrentAsync();
+    }
+
+    public async Task ActivateCurrentAsync()
+    {
+        try
+        {
+            await Current.ActivateAsync();
+        }
+        catch (Exception exception)
+        {
+            Toasts.Error(exception);
+        }
+    }
+
+    public async Task TickAsync()
+    {
+        if (_ticking)
+        {
+            return;
+        }
+
+        _ticking = true;
+        try
+        {
+            await Current.TickAsync();
+        }
+        catch (Exception exception)
+        {
+            Toasts.Error(exception);
+        }
+        finally
+        {
+            _ticking = false;
+        }
+    }
+
+    public void SetLanguage(string language)
+    {
+        T.SetLanguage(language);
+        Services.Settings.Current.Language = T.Language;
+        Services.Settings.Save();
+        foreach (var page in Pages)
+        {
+            page.OnLanguageChanged();
+        }
+
+        Settings.OnLanguageChanged();
+        Updates.Refresh();
+        Raise(nameof(LanguageButtonText));
+    }
+}

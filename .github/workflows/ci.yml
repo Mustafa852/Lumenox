@@ -1,0 +1,77 @@
+# Builds and checks every branch on Windows without publishing anything.
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run tests
+        run: dotnet run --project .\tests\ControlCenter.Tests --configuration Release
+
+      # A very high version keeps this test copy from updating itself away mid-run.
+      - name: Build the app
+        run: |
+          dotnet restore .\ControlCenter.sln --runtime win-x64
+          dotnet publish .\src\ControlCenter.App\ControlCenter.App.csproj --configuration Release --no-restore --output .\artifacts\publish\win-x64 -p:PublishProfile=WinX64SelfContained -p:Version=99.0.0
+
+      # XAML mistakes only appear when a screen is built, so every page is opened and photographed.
+      - name: Open every page
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE 'artifacts\smoke'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $app = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--smoke-test `"$out`"" -PassThru
+          if (-not $app.WaitForExit(180000)) { $app.Kill(); throw 'The smoke test did not finish.' }
+          Get-ChildItem -LiteralPath $out -Filter *.log | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
+          if ($app.ExitCode -ne 0) { throw "The smoke test failed with exit code $($app.ExitCode)." }
+          $pictures = @(Get-ChildItem -LiteralPath $out -Filter *.png).Count
+          if ($pictures -ne 18) { throw "Expected 18 page pictures, got $pictures." }
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          & (Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe') .\installer\Lumenox.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The self-update path: a silent install over a running copy must start Lumenox again.
+      - name: Check silent update and restart
+        shell: pwsh
+        run: |
+          $setup = '.\artifacts\release\Lumenox-Setup-win-x64.exe'
+          $arguments = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/RELAUNCHMIN'
+          foreach ($round in 'install', 'update while running') {
+            $install = Start-Process -FilePath $setup -ArgumentList $arguments -PassThru
+            # WaitForExit, not -Wait: -Wait would also wait for the restarted app.
+            if (-not $install.WaitForExit(180000)) { $install.Kill(); throw "Setup hung during $round." }
+            if ($install.ExitCode -ne 0) { throw "Setup failed during $round with $($install.ExitCode)." }
+            Start-Sleep -Seconds 10
+            if (-not (Get-Process -Name Lumenox -ErrorAction SilentlyContinue)) { throw "Lumenox was not restarted after $round." }
+          }
+          Stop-Process -Name Lumenox -Force
+
+      - name: Keep the page pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-pictures
+          path: artifacts/smoke

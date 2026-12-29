@@ -3,15 +3,16 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Windows Forms is used only for the notification-area icon. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <PublishSingleFile>false</PublishSingleFile>
-    <UseWindowsForms>true</UseWindowsForms>
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\brand\Lumenox.ico</ApplicationIcon>
     <RootNamespace>ControlCenter.App</RootNamespace>
     <AssemblyName>Lumenox</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <Title>Lumenox</Title>
@@ -22,10 +23,15 @@
     <Copyright>Copyright © 2026 Mustafa852</Copyright>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Both UI stacks declare these names; WPF is the one meant everywhere except the tray icon. -->
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\ControlCenter.Core\ControlCenter.Core.csproj" />
+    <ProjectReference Include="..\ControlCenter.Presentation\ControlCenter.Presentation.csproj" />
     <ProjectReference Include="..\ControlCenter.Infrastructure\ControlCenter.Infrastructure.csproj" />
     <PackageReference Include="WPF-UI" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="UpdateRepository.json" LogicalName="ControlCenter.App.UpdateRepository.json" />

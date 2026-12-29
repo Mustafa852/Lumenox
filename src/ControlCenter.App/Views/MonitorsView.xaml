@@ -1,0 +1,143 @@
+<UserControl x:Class="ControlCenter.App.Views.MonitorsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:app="clr-namespace:ControlCenter.App.Platform"
+             xmlns:c="clr-namespace:ControlCenter.App.Controls">
+    <ScrollViewer Style="{StaticResource PageScroller}">
+        <StackPanel>
+            <WrapPanel Margin="0,0,0,8">
+                <Button Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Game" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Games24" FontSize="17" Margin="0,0,8,0" />
+                        <TextBlock Text="{app:T Monitors.Profile.Game}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Night" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="17" Margin="0,0,8,0" />
+                        <TextBlock Text="{app:T Monitors.Profile.Night}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Standard" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="BrightnessHigh24" FontSize="17" Margin="0,0,8,0" />
+                        <TextBlock Text="{app:T Monitors.Profile.Standard}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Custom" Margin="0,0,8,8" Visibility="{Binding HasCustomProfile, Converter={StaticResource Visible}}">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Person24" FontSize="17" Margin="0,0,8,0" />
+                        <TextBlock Text="{app:T Monitors.Profile.Custom}" />
+                    </StackPanel>
+                </Button>
+                <Border Width="1" Margin="4,4,12,12" Background="{DynamicResource App.Border}" />
+                <Button Style="{StaticResource Button.Base}" Command="{Binding SaveProfileCommand}" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Save24" FontSize="17" Margin="0,0,8,0" />
+                        <TextBlock Text="{app:T Monitors.Save}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Button.Base}" Command="{Binding SyncCommand}" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="ArrowSync24" FontSize="17" Margin="0,0,8,0" />
+                        <TextBlock Text="{app:T Monitors.Sync}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Button.Ghost}" Command="{Binding NightLightCommand}" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="17" Margin="0,0,8,0" />
+                        <TextBlock Text="{app:T Monitors.NightLight}" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource Button.Ghost}" Command="{Binding RefreshCommand}" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="17" Margin="0,0,8,0" />
+                        <TextBlock Text="{app:T Common.Refresh}" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+
+            <StackPanel Visibility="{Binding IsLoading, Converter={StaticResource Visible}}" Margin="0,40">
+                <ui:ProgressRing IsIndeterminate="True" Width="42" Height="42" />
+                <TextBlock Text="{app:T Monitors.Loading}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,12,0,0" />
+            </StackPanel>
+            <Border Style="{StaticResource Card}" Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}">
+                <TextBlock Text="{app:T Monitors.Empty}" Style="{StaticResource Text.Body}" />
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Displays}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource IconBadge}">
+                                        <ui:SymbolIcon Symbol="Desktop24" FontSize="20" Foreground="{DynamicResource App.Accent}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Heading}" />
+                                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Muted}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Style="{StaticResource Chip}" Visibility="{Binding HasConnection, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="{Binding Connection}" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource App.Accent}" />
+                                    </Border>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding Sliders}" Margin="0,14,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="28" />
+                                                    <ColumnDefinition Width="110" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="46" />
+                                                </Grid.ColumnDefinitions>
+                                                <ui:SymbolIcon Symbol="{Binding Icon, Converter={StaticResource Icon}}" FontSize="18"
+                                                               Foreground="{DynamicResource App.Muted}" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Label}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                                                <Slider Grid.Column="2" Minimum="{Binding Minimum, Mode=OneWay}" Maximum="{Binding Maximum, Mode=OneWay}"
+                                                        Value="{Binding Value, Mode=TwoWay}" SmallChange="1" LargeChange="10"
+                                                        IsMoveToPointEnabled="True" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Value, StringFormat={}{0:0}}" Style="{StaticResource Text.Body}"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{app:T Monitors.NoControls}" Style="{StaticResource Text.Muted}" Margin="0,0,0,10"
+                                           Visibility="{Binding HasNoControls, Converter={StaticResource Visible}}" />
+
+                                <WrapPanel Margin="0,10,0,0">
+                                    <StackPanel Width="190" Margin="0,0,14,8" Visibility="{Binding HasRefreshRates, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="{app:T Monitors.RefreshRate}" Style="{StaticResource Text.Muted}" Margin="0,0,0,5" />
+                                        <ComboBox ItemsSource="{Binding RefreshRates}" SelectedItem="{Binding RefreshRate}" />
+                                    </StackPanel>
+                                    <StackPanel Width="190" Margin="0,0,14,8" Visibility="{Binding HasColorPresets, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="{app:T Monitors.ColorPreset}" Style="{StaticResource Text.Muted}" Margin="0,0,0,5" />
+                                        <ComboBox ItemsSource="{Binding ColorPresets}" SelectedItem="{Binding ColorPreset}" />
+                                    </StackPanel>
+                                    <StackPanel Width="190" Margin="0,0,14,8" Visibility="{Binding HasInputSources, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="{app:T Monitors.InputSource}" Style="{StaticResource Text.Muted}" Margin="0,0,0,5" />
+                                        <ComboBox ItemsSource="{Binding InputSources}" SelectedItem="{Binding InputSource}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,0,8" Visibility="{Binding SupportsHdr, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="HDR" Style="{StaticResource Text.Muted}" Margin="0,0,0,5" />
+                                        <ui:ToggleSwitch IsChecked="{Binding Hdr, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{app:T Monitors.Hint}" Style="{StaticResource Text.Muted}" Margin="2,0,0,12" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

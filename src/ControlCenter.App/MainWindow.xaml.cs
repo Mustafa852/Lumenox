@@ -1,0 +1,74 @@
+using System.ComponentModel;
+using System.Windows;
+using ControlCenter.Core.Settings;
+using ControlCenter.Presentation;
+using Wpf.Ui.Controls;
+
+namespace ControlCenter.App;
+
+public partial class MainWindow : FluentWindow
+{
+    private readonly Shell _shell;
+    private readonly AppSettings _settings;
+    private bool _exiting;
+
+    public MainWindow(Shell shell, AppSettings settings)
+    {
+        _shell = shell;
+        _settings = settings;
+        InitializeComponent();
+        DataContext = shell;
+        StateChanged += OnWindowStateChanged;
+        shell.Dialog.PropertyChanged += OnDialogChanged;
+    }
+
+    public void AllowClose() => _exiting = true;
+
+    public void Reveal()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+        _ = _shell.ActivateCurrentAsync();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (!_exiting && _settings.CloseToTray)
+        {
+            e.Cancel = true;
+            Hide();
+        }
+
+        base.OnClosing(e);
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized && _settings.MinimizeToTray)
+        {
+            Hide();
+        }
+    }
+
+    private void OnDialogChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DialogViewModel.IsOpen) || !_shell.Dialog.IsOpen)
+        {
+            return;
+        }
+
+        // A question can come from the tray; bring the window up so it can be answered.
+        if (!IsVisible)
+        {
+            Reveal();
+        }
+
+        // Keyboard users start on the safe answer.
+        Dispatcher.BeginInvoke(() => DialogCancel.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+    }
+}

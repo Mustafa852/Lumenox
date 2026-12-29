@@ -1,12 +1,17 @@
+# A release is published when a "v1.2.3" tag is pushed, or from Actions > Run workflow.
+# Installed copies of Lumenox find it on their own and update themselves.
 name: Build and publish Windows release
 
 on:
   push:
-    branches:
-      - main
-      - master
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "New version number, for example 2.0.0"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -24,31 +29,36 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Restore
-        run: dotnet restore .\ControlCenter.sln --runtime win-x64
-
       - name: Choose release version
         shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $tag = $env:GITHUB_REF_NAME
-            $version = $tag.TrimStart('v')
           } else {
-            $version = "0.1.$env:GITHUB_RUN_NUMBER"
-            $tag = "v$version"
+            $tag = 'v' + $env:REQUESTED_VERSION.Trim().TrimStart('v')
+          }
+          $version = $tag.Substring(1)
+          # The app compares plain numbers, so the tag must look like v1.2.3 (a "-beta" suffix makes a pre-release).
+          if ($version -notmatch '^\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?$') {
+            throw "Use a version such as 2.0.0 (got '$version')."
           }
           $numericVersion = ($version -split '-', 2)[0]
-          $versionParts = $numericVersion.Split('.')
-          if ($versionParts.Length -eq 3) {
+          if ($numericVersion.Split('.').Length -eq 3) {
             $assemblyVersion = "$numericVersion.0"
-          } elseif ($versionParts.Length -eq 4) {
-            $assemblyVersion = $numericVersion
           } else {
-            throw "Release version must contain three or four numeric components: $version"
+            $assemblyVersion = $numericVersion
           }
           "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
           "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
           "ASSEMBLY_VERSION=$assemblyVersion" >> $env:GITHUB_ENV
+
+      - name: Run tests
+        run: dotnet run --project .\tests\ControlCenter.Tests --configuration Release
+
+      - name: Restore for publishing
+        run: dotnet restore .\ControlCenter.sln --runtime win-x64
 
       - name: Clean Release outputs
         shell: pwsh
@@ -264,7 +274,6 @@ jobs:
 
       - name: Create release notes with SHA-256 values
         id: release-notes
-        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           RELEASE_NOTICE: ${{ steps.signing.outputs.release_notice }}
@@ -282,16 +291,17 @@ jobs:
 
           This is the $kind. $env:RELEASE_NOTICE
 
-          ### Included features
+          ### What is in Lumenox
 
-          - Live overview of CPU load, memory use, detected GPU information, and connected displays, with confirmation-based suggestions for supported refresh rates, HDR, Game Mode, and power plans.
-          - Hardware monitoring for CPU, memory, drives, and temperatures/load/clocks/fan values reported by the available hardware and drivers.
-          - Display discovery with Windows-reported model name, resolution, current and maximum refresh rate, and connection type. Supported controls include DDC/CI brightness/contrast, laptop brightness through WMI, DisplayConfig HDR, and driver-reported refresh rates.
-          - Multi-display brightness synchronization and Game, Night, and Standard brightness profiles where the displays expose writable brightness controls.
-          - Five individual, confirmation-based Windows personalization options: taskbar acrylic, taskbar search visibility, Windows 11 classic context menu, File Explorer hidden-file/extension visibility, and Game Mode/performance plan selection. Changes are backed up and can be restored from the app.
-          - Current-user installation, portable x64 package, GitHub update checking, and SHA-256 verification before an update installer is launched.
+          - **Overview**: a health score that explains every lost point, live CPU, memory, GPU and disk gauges, and one-click actions.
+          - **Displays**: brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR, with Game, Night, Standard and your own profile.
+          - **Hardware**: temperatures, loads, clocks and fan speeds, drive usage, a saveable report, and optional fan control that returns to automatic when it gets hot.
+          - **Processes and startup**: see what uses the PC and switch off start-up programs the same way Task Manager does.
+          - **Cleaner and network**: preview and clean temporary files and caches, relieve memory, watch speeds and test latency.
+          - **Tweaks**: more than twenty reversible Windows settings and power plans. Every old value is backed up first.
+          - **Turkish and English**, dark and light theme, and automatic updates verified with SHA-256.
 
-          Hardware sensor, DDC/CI, WMI, HDR, resolution, refresh-rate, and power-plan availability varies by computer, monitor, driver, and Windows version. Advanced motherboard/fan sensors may require an optional administrator restart. The normal application does not request elevation.
+          Sensor, DDC/CI, HDR and refresh-rate support depends on the computer, monitor, driver and Windows version.
 
           ### Downloads
 
@@ -310,7 +320,6 @@ jobs:
           $delimiter >> $env:GITHUB_OUTPUT
 
       - name: Publish GitHub Release assets
-        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
