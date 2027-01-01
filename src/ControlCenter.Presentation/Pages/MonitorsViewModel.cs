@@ -320,19 +320,13 @@ public sealed class MonitorsViewModel : PageViewModel
         try
         {
             var before = (await Services.Displays.DiscoverAsync())
-                .FirstOrDefault(display => display.DeviceId == item.Id)?.RefreshRateHz;
-            await Services.Displays.SetRefreshRateAsync(item.Id, choice.Value);
+                .FirstOrDefault(display => display.DeviceId == item.Id)?.RefreshRateHz
+                ?? throw new InvalidOperationException(T["Error.DisplayRead"]);
 
-            // Like Windows, keep the new mode only if the user can still see and confirm it.
-            var keep = await Shell.Dialog.ConfirmAsync(
-                T["Monitors.KeepTitle"],
-                T.Format("Monitors.KeepMessage", item.Name, choice.Label),
-                T["Monitors.Keep"],
-                timeoutSeconds: RevertSeconds);
-            if (!keep && before is { } previous)
-            {
-                await Services.Displays.SetRefreshRateAsync(item.Id, (int)Math.Round(previous));
-            }
+            // Not saved yet: if the picture is gone and the PC is switched off, the old rate returns.
+            await Services.Displays.SetRefreshRateAsync(item.Id, choice.Value, permanent: false);
+            var keep = await KeepAsync(T.Format("Monitors.KeepMessage", item.Name, choice.Label));
+            await Services.Displays.SetRefreshRateAsync(item.Id, keep ? choice.Value : (int)Math.Round(before), permanent: true);
         }
         catch (Exception exception)
         {
@@ -361,6 +355,10 @@ public sealed class MonitorsViewModel : PageViewModel
             if (await ConfirmChangeAsync(T.Format(enabled ? "Monitors.ConfirmHdrOn" : "Monitors.ConfirmHdrOff", item.Name)))
             {
                 await Services.Displays.SetHdrEnabledAsync(item.Id, enabled);
+                if (!await KeepAsync(T.Format(enabled ? "Monitors.KeepHdrOn" : "Monitors.KeepHdrOff", item.Name)))
+                {
+                    await Services.Displays.SetHdrEnabledAsync(item.Id, !enabled);
+                }
             }
         }
         catch (Exception exception)
@@ -370,6 +368,10 @@ public sealed class MonitorsViewModel : PageViewModel
 
         await ReloadAsync();
     }
+
+    /// <summary>Like Windows, keeps a new picture only if the user can still see it and says so.</summary>
+    private Task<bool> KeepAsync(string message) => Shell.Dialog.ConfirmAsync(
+        T["Monitors.KeepTitle"], message, T["Monitors.Keep"], timeoutSeconds: RevertSeconds, cancelText: T["Common.Undo"]);
 
     private Task ReloadAsync()
     {

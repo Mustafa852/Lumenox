@@ -7,19 +7,58 @@ App ──► Presentation ──► Core ◄── Infrastructure
  └──────────────────────────────►┘
 ```
 
-- **App** (`net8.0-windows`, WPF) owns the window, pages, themes, custom gauges, tray icon and the composition root in `App.xaml.cs`.
-- **Presentation** (`net8.0`) owns the view models. It has no WPF reference, so every page can be exercised in tests against fake hardware.
-- **Core** (`net8.0`) owns models, interfaces and the logic worth testing: updates, tweak backups, startup entries, cleanup, health score, settings and the two language files.
-- **Infrastructure** (`net8.0-windows`) implements the interfaces with Windows APIs, DDC/CI, DisplayConfig, WMI and LibreHardwareMonitor.
+- **App** (`net10.0-windows`, WPF) owns the window, pages, themes, custom gauges, tray icon and the composition root in `App.xaml.cs`.
+- **Presentation** (`net10.0`) owns the view models. It has no WPF reference, so every page can be exercised in tests against fake hardware.
+- **Core** (`net10.0`) owns models, interfaces and the logic worth testing: updates, tweak backups, startup entries, cleanup, health score, settings and the two language files.
+- **Infrastructure** (`net10.0-windows`) implements the interfaces with Windows APIs, DDC/CI, DisplayConfig, WMI and LibreHardwareMonitor.
 
 ## Changing the system
 
-1. Capture the current value and save it to `windows-tweak-backup.json` before the first write. The first backup wins.
-2. Ask for confirmation in the window.
-3. Apply one narrowly scoped change.
-4. Offer restoration from the saved value and report failures without claiming success.
+1. Ask for confirmation in the window. If something else changed the value since Lumenox did, say so and ask even when confirmations are off.
+2. `ChangeJournal` appends an entry with the current and the new value to `windows-tweak-backup.json` before the first write.
+3. Apply one narrowly scoped change, then mark the entry complete. A refused write is rolled back. An entry that never became complete can still be undone.
+4. Every entry has an undo on the History page. Undone entries stay visible; the newest 200 are kept.
 
-A damaged backup file is renamed, never overwritten. The app runs unelevated; elevation is an explicit button.
+Changes of one setting are undone newest first. Two settings may share a value: undoing the older one hands its original to the newer one instead of overwriting a value that is in use.
+
+A damaged backup file is renamed, never overwritten. A file written by version 2 is imported and kept as `windows-tweak-backup.json.v2`. Start-up switches and display settings are not part of the history.
+
+A refresh rate or HDR change goes back after 15 seconds unless it is confirmed. A new refresh rate is saved in Windows only after that.
+
+## Settings of the whole computer
+
+The window never runs elevated for these. For one request it starts `Lumenox.exe --machine-helper …` through the Windows permission prompt; that process leaves in `Program.Main` before any interface loads.
+
+- A `MachineRequest` holds ids from `TweakCatalog`, history entry ids, or one of the two fixed words `repair` and `reset-network`; never a registry path, value or command. Anything else is refused. Several ids may share one request, so a package asks for permission once.
+- The history is `%ProgramData%\Lumenox\machine-tweaks.json`. `ProtectedFolder` makes the folder writable for administrators only. A folder that already exists without that protection is renamed and not read.
+- A history entry with a value that is not in the catalog stops the helper.
+- A restore point is optional. If it was asked for and cannot be made, nothing is changed.
+
+Known limit: Lumenox installs per user, so a program already running as that user could replace `Lumenox.exe` itself before the permission prompt appears. The prompt shows the publisher only once releases are signed.
+
+## My PC
+
+`WindowsComputerInspector` reads facts through WMI and the registry without elevation. `OnlineChecker` asks the sources at the same time, each with its own time limit, and keeps the answers in `online-check.json` for 24 hours. `ComputerReport` is pure: facts and answers in, one card per part out.
+
+- Anything that could not be read or asked is null. A null never becomes "up to date"; the card says it could not be checked.
+- "Nothing offered by Windows Update" is not shown as "up to date" either, because a maker may have a newer version.
+- NVIDIA's lookup is not documented and AMD's version is read from a web page. Either may change; the card then says so and links to the maker's page.
+- Motherboard makers block automatic BIOS queries. Lumenox does not work around that and links to the support page of the board. It never writes a BIOS.
+- No driver or program is downloaded or installed. Links open the maker's page, and one taken from an answer must be on `www.nvidia.com`.
+
+## Gaming and repair
+
+`BottleneckScan` is pure, like `ComputerReport`: facts and displays in, findings out. What Windows did not say is "not readable", never "fine".
+
+`TweakPackages` are only lists of catalog ids. `TweakEngine.ApplyAsync` sends the settings of the whole computer first: if the permission or the restore point is refused, nothing has changed yet. The ids of the entries made together are kept in the user's history file, so the package can be undone in one step.
+
+`ProgramService` lists programs outside the Windows folder. One with a window gets the same message its X button sends and is never ended by force; one without a window can only be ended, and the question says so. The path of the program is compared again before that, because Windows reuses process numbers.
+
+`MouseMeter` must listen in front. Windows 11 throttles raw mouse input of background windows to 125 reports a second, which would be reported as a slow mouse. Each device is counted separately.
+
+Start-up time is the gap between the first process of the kernel and `services.exe`. The exact boot log of Windows needs an administrator. Two measurements of the same start are not compared.
+
+`RepairRunner` is the elevated side of a repair. Programs and arguments are constants from System32. It writes its progress to `%ProgramData%\Lumenox\repair.json`, so the window can be closed and opened again meanwhile. SFC's result comes from the `[SR]` lines of `CBS.log`, because its screen output is translated and its exit code is not documented.
 
 ## Updating
 

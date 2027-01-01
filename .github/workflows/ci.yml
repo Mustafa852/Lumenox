@@ -22,7 +22,7 @@ jobs:
       - name: Install .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Run tests
         run: dotnet run --project .\tests\ControlCenter.Tests --configuration Release
@@ -44,7 +44,51 @@ jobs:
           Get-ChildItem -LiteralPath $out -Filter *.log | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
           if ($app.ExitCode -ne 0) { throw "The smoke test failed with exit code $($app.ExitCode)." }
           $pictures = @(Get-ChildItem -LiteralPath $out -Filter *.png).Count
-          if ($pictures -ne 18) { throw "Expected 18 page pictures, got $pictures." }
+          if ($pictures -ne 34) { throw "Expected 34 page pictures, got $pictures." }
+
+      # The runner is an administrator, so the elevated helper can be tried for real here.
+      - name: Change and undo a setting of the whole computer
+        shell: pwsh
+        run: |
+          function Helper([string]$arguments) {
+            $run = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--machine-helper $arguments" -PassThru
+            if (-not $run.WaitForExit(60000)) { $run.Kill(); throw "The helper did not finish: $arguments" }
+            $run.ExitCode
+          }
+          $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
+          function Value { (Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).HiberbootEnabled }
+          # The setting has to start switched on, whatever the runner image says.
+          New-ItemProperty -LiteralPath $key -Name HiberbootEnabled -Value 1 -PropertyType DWord -Force | Out-Null
+
+          # A folder any program could have made must not be trusted.
+          $folder = Join-Path $env:ProgramData 'Lumenox'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Set-Content -LiteralPath (Join-Path $folder 'machine-tweaks.json') -Value '{"History":[{"Id":"planted","TweakId":"fast-startup-off"}]}'
+
+          if ((Helper 'set dark-mode on') -ne 20) { throw 'The helper accepted a setting that is not its own.' }
+          if ((Helper 'set fast-startup-off on') -ne 0) { throw 'The helper could not change the setting.' }
+          if ((Value) -ne 0) { throw "The setting was not written: $(Value)" }
+
+          $acl = Get-Acl -LiteralPath $folder
+          if (-not $acl.AreAccessRulesProtected -or $acl.Owner -ne 'BUILTIN\Administrators') { throw "The folder is not protected: $($acl.Owner) $($acl.Sddl)" }
+          $history = @((Get-Content -Raw -LiteralPath (Join-Path $folder 'machine-tweaks.json') | ConvertFrom-Json).History)
+          if ($history.Count -ne 1 -or $history[0].Id -eq 'planted') { throw 'The planted history was used.' }
+
+          if ((Helper "undo $($history[0].Id)") -ne 0) { throw 'The helper could not undo the change.' }
+          if ((Value) -ne 1) { throw "The old value did not come back: $(Value)" }
+
+          # A package: two settings, one request, one undo.
+          function Widgets { (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -ErrorAction SilentlyContinue).AllowNewsAndInterests }
+          $widgets = Widgets
+          if ((Helper 'set fast-startup-off,dark-mode on') -ne 20) { throw 'The helper accepted a list with a foreign setting.' }
+          if ((Helper 'set fast-startup-off,telemetry-minimum,widgets-off on') -ne 0) { throw 'The helper could not change several settings.' }
+          if ((Value) -ne 0 -or (Widgets) -ne 0) { throw 'The package was not written.' }
+          $made = @((Get-Content -Raw -LiteralPath (Join-Path $folder 'machine-tweaks.json') | ConvertFrom-Json).History | Where-Object { -not $_.UndoneAt })
+          if ((Helper "undo $(($made.Id) -join ',')") -ne 0) { throw 'The helper could not undo the package.' }
+          if ((Value) -ne 1 -or (Widgets) -ne $widgets) { throw 'The package did not come back.' }
+
+          # Repairs take no arguments. They are not run here: they would last half an hour or cut the network.
+          foreach ($bad in 'repair now', 'reset-network all') { if ((Helper $bad) -ne 20) { throw "The helper accepted: $bad" } }
 
       - name: Build the installer
         shell: pwsh

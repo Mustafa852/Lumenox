@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using ControlCenter.Core;
 using ControlCenter.Core.Localization;
 
@@ -73,7 +74,8 @@ public sealed class DialogViewModel : ObservableObject
         string message,
         string? acceptText = null,
         bool isDanger = false,
-        int timeoutSeconds = 0)
+        int timeoutSeconds = 0,
+        string? cancelText = null)
     {
         await _gate.WaitAsync();
         try
@@ -82,13 +84,13 @@ public sealed class DialogViewModel : ObservableObject
             Title = title;
             Message = message;
             AcceptText = acceptText ?? _text["Common.Continue"];
-            CancelText = _text["Common.Cancel"];
+            var cancel = CancelText = cancelText ?? _text["Common.Cancel"];
             IsDanger = isDanger;
             IsOpen = true;
 
             for (var remaining = timeoutSeconds; remaining > 0 && !_answer.Task.IsCompleted; remaining--)
             {
-                CancelText = $"{_text["Common.Cancel"]} ({remaining})";
+                CancelText = $"{cancel} ({remaining})";
                 await Task.WhenAny(_answer.Task, Task.Delay(1000));
             }
 
@@ -114,8 +116,10 @@ public enum ToastKind
     Error
 }
 
-public sealed record Toast(string Message, ToastKind Kind)
+public sealed record Toast(string Message, ToastKind Kind, string? ActionText = null, ICommand? ActionCommand = null)
 {
+    public bool HasAction => ActionCommand is not null;
+
     public string Icon => Kind switch
     {
         ToastKind.Success => "CheckmarkCircle24",
@@ -132,6 +136,18 @@ public sealed class ToastViewModel
 
     public void Success(string message) => Show(new Toast(message, ToastKind.Success));
 
+    /// <summary>Stays longer, because there is something to press.</summary>
+    public void Success(string message, string actionText, AsyncCommand action)
+    {
+        Toast? toast = null;
+        toast = new Toast(message, ToastKind.Success, actionText, new RelayCommand(() =>
+        {
+            Items.Remove(toast!);
+            action.Execute(null);
+        }));
+        Show(toast);
+    }
+
     public void Error(string message) => Show(new Toast(message, ToastKind.Error));
 
     public void Error(Exception exception) => Error(exception.Message);
@@ -145,7 +161,7 @@ public sealed class ToastViewModel
         }
 
         // Resumes on the UI thread because it is started there.
-        await Task.Delay(toast.Kind == ToastKind.Error ? 7000 : 4000);
+        await Task.Delay(toast.HasAction ? 10000 : toast.Kind == ToastKind.Error ? 7000 : 4000);
         Items.Remove(toast);
     }
 }

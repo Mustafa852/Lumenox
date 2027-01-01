@@ -268,7 +268,7 @@ public sealed class DashboardViewModel : PageViewModel
             return;
         }
 
-        await Services.Tweaks.ActivatePowerPlanAsync(Core.Abstractions.WellKnownPowerPlan.HighPerformance);
-        Shell.Toasts.Success(T["Power.Activated"]);
+        Shell.History.Announce(T["Power.Activated"],
+            await Services.Tweaks.ActivatePowerPlanAsync(Core.Abstractions.WellKnownPowerPlan.HighPerformance));
     }
 }

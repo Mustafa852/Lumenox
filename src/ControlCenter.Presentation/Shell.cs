@@ -23,21 +23,29 @@ public sealed class Shell : ObservableObject
         Monitors = new MonitorsViewModel(this);
         Cleaner = new CleanerViewModel(this);
         Startup = new StartupViewModel(this);
+        History = new HistoryViewModel(this);
+        Computer = new ComputerViewModel(this);
         Tweaks = new TweaksViewModel(this);
         Hardware = new HardwareViewModel(this);
         Settings = new SettingsViewModel(this);
         Dashboard = new DashboardViewModel(this);
+        Game = new GameViewModel(this);
+        Repair = new RepairViewModel(this);
 
         Pages = new ObservableCollection<PageViewModel>
         {
             Dashboard,
+            Computer,
+            Game,
             Monitors,
             Hardware,
             new ProcessesViewModel(this),
             Startup,
             Cleaner,
             new NetworkViewModel(this),
-            Tweaks
+            Repair,
+            Tweaks,
+            History
         };
 
         _current = Dashboard;
@@ -78,6 +86,14 @@ public sealed class Shell : ObservableObject
     public StartupViewModel Startup { get; }
 
     public TweaksViewModel Tweaks { get; }
+
+    public ComputerViewModel Computer { get; }
+
+    public GameViewModel Game { get; }
+
+    public RepairViewModel Repair { get; }
+
+    public HistoryViewModel History { get; }
 
     public SettingsViewModel Settings { get; }
 

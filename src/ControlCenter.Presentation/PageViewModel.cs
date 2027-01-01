@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using ControlCenter.Core;
+using ControlCenter.Core.Computer;
 using ControlCenter.Core.Localization;
 
 namespace ControlCenter.Presentation;
@@ -52,6 +54,35 @@ public abstract class PageViewModel : ObservableObject
     protected async Task<bool> ConfirmChangeAsync(string message) =>
         !Services.Settings.Current.ConfirmChanges ||
         await Shell.Dialog.ConfirmAsync(T["Confirm.Title"], message);
+
+    protected CultureInfo Culture => CultureInfo.GetCultureInfo(T.Language);
+
+    /// <summary>Opens a web address, a Windows tool or another Lumenox page.</summary>
+    protected async Task OpenAsync(PartLink? link)
+    {
+        const string page = "page:";
+        if (link is null)
+        {
+            return;
+        }
+
+        if (link.Address.StartsWith(page, StringComparison.Ordinal))
+        {
+            await Shell.NavigateAsync(Shell.Pages.Single(item => item.Key == link.Address[page.Length..]));
+        }
+        else
+        {
+            Services.Shell.Open(link.Address);
+        }
+    }
+
+    /// <summary>Puts a text and its values into words of the current language.</summary>
+    protected string Write(Phrase phrase) => T.Format(phrase.Key, phrase.Arguments.Select(argument => argument switch
+    {
+        Phrase inner => Write(inner),
+        DateOnly date => date.ToString("d MMMM yyyy", Culture),
+        _ => argument
+    }).ToArray()).TrimEnd(' ', '·');
 
     protected static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)
     {

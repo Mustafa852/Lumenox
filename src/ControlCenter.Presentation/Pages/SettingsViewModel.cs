@@ -133,6 +133,26 @@ public sealed class SettingsViewModel : PageViewModel
         }
     }
 
+    public bool AllowOnlineChecks
+    {
+        get => Settings.AllowOnlineChecks;
+        set
+        {
+            Settings.AllowOnlineChecks = value;
+            Persist();
+        }
+    }
+
+    public bool CreateRestorePoint
+    {
+        get => Settings.CreateRestorePoint;
+        set
+        {
+            Settings.CreateRestorePoint = value;
+            Persist();
+        }
+    }
+
     public override void OnLanguageChanged()
     {
         Build();

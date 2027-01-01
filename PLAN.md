@@ -1,0 +1,126 @@
+# Lumenox 3.0 planı
+
+Hedef: bilgisayarının durumunu dürüstçe söyleyen, ne yaptığını anlatan ve yaptığı ayarı geri alabilen, göze hoş gözüken bir Windows kontrol merkezi.
+
+## Değişmeyecek kurallar
+
+1. **Önce yedek, sonra değişiklik.** Eski değer diske yazılmadan hiçbir ayara dokunulmaz.
+2. **Uydurma yok.** Kontrol edilemeyen şeye "güncel" denmez, "kontrol edilemedi" denir. Ölçülmemiş "+%30 FPS" gibi vaatler yazılmaz.
+3. **Her ayarın bir kartı var.** Ne yapar, kime yarar, yan etkisi ne, risk seviyesi ne, yeniden başlatma ister mi.
+4. **Güvenlik kapatılmaz.** Defender, Windows Update, SmartScreen ve çekirdek yalıtımına dokunan bir düğme olmaz.
+5. **Gizli ayar yok.** Uygulanan her değer uygulamada görünür.
+
+## Bugünkü durum (v2.1.0)
+
+- C# / WPF, dört katmanlı temiz yapı. Derleme hatasız, 52 testin 52'si geçiyor.
+- Ayar başına yedek, "Tümünü geri al", sağlık puanı, TR/EN dil, açık/koyu tema ve otomatik güncelleme var.
+- Eksikler:
+  - 22 ayarın hepsi yalnızca geçerli kullanıcıya ait. Yönetici isteyen ayarlar için altyapı yok.
+  - BIOS ve anakart sadece yazı olarak görünüyor, güncellik kontrolü yok.
+  - Geri alma var ama geçmiş listesi yok: neyi, ne zaman değiştirdiğin görünmüyor.
+  - Donanım sayfasında diskler "Sürücüler" diye yazıyor. Gerçek sürücü kontrolü gelince karışır, "Diskler" olmalı.
+  - .NET 8'in desteği 10 Kasım 2026'da bitti.
+
+## Faz 0: Temel
+
+- [x] Git deposu ve ayrı çalışma dalı
+- [x] .NET 8 → .NET 10 (destek bitişi 14 Kasım 2028), CI dosyaları dahil
+- [x] "Sürücüler" → "Diskler"
+- [ ] Uygulama ayrı bir depodan yayınlanacaksa `UpdateRepository.json` değişmeli. Şu an `Mustafa852/Lumenox` yazıyor; böyle kalırsa senin sürümünün üstüne oradaki sürüm kurulur.
+
+Bitti sayılması için: bütün testler ve sayfa görüntüsü testi .NET 10'da geçer.
+
+## Faz 1: Geri alma merkezi
+
+Diğer her şey buna yaslandığı için ilk sırada.
+
+- [x] **Geçmiş sayfası:** tarih, ayar adı, eski değer → yeni değer, satır başına "Geri al"
+- [x] Ayar değişince altta "Uygulandı · Geri al" bildirimi
+- [x] Ekran Hz/çözünürlük gibi görüntüyü bozabilecek ayarlarda 15 saniyelik sayaç; onaylanmazsa kendiliğinden döner
+- [x] Ayarı başka bir program değiştirmişse üstüne yazmadan önce sor
+- [x] Yönetici isteyen ayarlar için **ayrı, kısa ömürlü yardımcı program**:
+  - Ana uygulama yönetici olmadan çalışmaya devam eder.
+  - Yardımcı yalnızca bilinen ayar kimliklerini kabul eder, serbest registry yolu kabul etmez.
+  - Yönetici ayarlarının yedeği, normal programların değiştiremeyeceği bir klasörde durur.
+- [x] Yönetici ayarlarından önce isteğe bağlı Windows geri yükleme noktası
+
+Bitti sayılması için: her ayar için "uygula → geri al → ilk değerle aynı" testi vardır. İşlem yarıda kesilse bile geri alma çalışır.
+
+## Faz 2: "Bilgisayarım" sayfası
+
+Parça başına bir kart. Her kartta tek bir durum:
+**Güncel · Güncelleme var · Kontrol edilemedi · Sorun var**
+
+Uygulanırken üç durum daha eklendi: sürümü olmayan parçalar için **Sorun görülmedi**, arıza olmayan ama bakılması iyi olacak şeyler için **Göz at**, internet izni verilmeden önce **Kontrol edilmedi**.
+
+| Parça | Gösterilecek | Güncellik nasıl anlaşılır |
+| --- | --- | --- |
+| Ekran kartı (NVIDIA) | Model, sürücü sürümü, tarih | NVIDIA'nın sürüm sorgusu. Denendi, çalışıyor; belgelenmemiş olduğu için bozulabilir |
+| Ekran kartı (AMD/Intel) | Aynı | Windows Update + üreticinin sayfası. Kesin sürüm kaynağı henüz doğrulanmadı |
+| Anakart yonga seti | Yonga seti, kurulu sürücü | AMD'nin sayfasında sürüm okunabiliyor (B550 ile denendi). Intel'de kendi aracına yönlendirme |
+| BIOS | Sürüm, tarih, yaş | **Otomatik kesin cevap çoğu kartta yok** (aşağıya bak) |
+| İşlemci | Model, çekirdek, yapay çekirdek sınırı | Sürücüsü yonga setiyle gelir |
+| Bellek | Hız, modül sayısı, XMP/EXPO açık mı | Modülün hızı ile çalışan hız karşılaştırılır |
+| Disk | Tür, sağlık, doluluk | Windows'un disk sağlık bilgisi; ayrıntı yönetici ister |
+| Ağ, ses, Bluetooth | Sürücü sürümü ve tarihi | Windows Update'in sürücü listesi. Yönetici gerekmeden çalıştı, yaklaşık 16 sn sürdü |
+| Güvenlik | Secure Boot, TPM, çekirdek yalıtımı | Sadece gösterilir, kapatma düğmesi yok |
+| Sorunlu aygıtlar | Ad, hata kodunun Türkçe açıklaması | Windows aygıt durumu |
+| Programlar | Güncellemesi olanlar | winget |
+
+**BIOS:** MSI, Gigabyte ve ASRock siteleri otomatik sorguyu engelledi; ASUS'ta denenen sorgu sonuç vermedi. Bu engeller aşılmaya çalışılmayacak. Kart sürümü, tarihi ve yaşı gösterir, tek tıkla modelin resmî destek sayfasını açar. Lumenox hiçbir zaman BIOS yazmaz: yarıda kalan bir BIOS güncellemesi anakartı bozabilir.
+
+- [x] Sonuçlar 24 saat saklanır, "Şimdi kontrol et" düğmesi olur
+- [x] Sürücü indirme yalnızca üreticinin resmî adresinden ve senin onayınla (Lumenox indirmez, üreticinin sayfasını açar)
+- [x] `PRIVACY.md` yeni bağlantılarla güncellenir; ilk kontrolden önce izin istenir
+
+Bitti sayılması için: internet yokken veya bir site bozulduğunda sayfa çökmez, "kontrol edilemedi" der.
+
+## Faz 3: Oyun ve performans
+
+- [x] **Darboğaz taraması:** XMP/EXPO kapalı, tek RAM modülü, ekran düşük Hz'de, Windows HDD'de, çekirdek sınırı açık, disk dolu. Gerçek kazanç çoğunlukla burada.
+- [x] **Oyun öncesi hazırlık:** kapatılabilecek programları listele, sadece seçilenleri kapat
+- [x] **Üç paket:** Dengeli, Oyun, Gizlilik. Uygulamadan önce değişecek her şey listelenir, tek tek çıkarılabilir.
+- [x] **Yeni ayarlar:** donanım hızlandırmalı GPU zamanlaması, arka plan uygulamaları, güç kısıtlama, hızlı başlatma, Copilot, Recall, telemetri, etkinlik geçmişi, Widgets
+- [x] **Önce/sonra ölçümü:** ping, paket kaybı, fare Hz'i, açılış süresi
+- [x] **Onarım:** DISM + SFC, ağ sıfırlama (geri alınamadığı için onaylı)
+
+Yaparken alınan kararlar:
+
+- **Copilot:** Microsoft eski kapatma ilkesini kaldırmaya ayırdı ve yeni Copilot uygulamasında çalışmıyor. Bu yüzden ayar yalnızca görev çubuğu düğmesini, yalnızca o düğmenin olduğu sürümlerde (22H2, 23H2) gizler. Daha yenilerde “Yüklü uygulamalar”a yönlendirilir.
+- **Recall:** kapatılınca Windows kayıtlı görüntüleri siler ve bu geri gelmez. Hiçbir pakette hazır işaretli değildir, seçilirse ayrıca uyarılır.
+- **Telemetri:** Home ve Pro'da en az düzey “zorunlu” veridir; “kapalı” denmez.
+- **GPU zamanlaması:** sürücü kendiliğinden açtıysa ayar gösterilmez, tarama “açık” der.
+- **Onarım ve ağ sıfırlama** geçmişe yazılmaz çünkü geri alınamaz. Ağ sıfırlamadan önce eski adresler bir metin dosyasına kaydedilir.
+
+## Faz 4: Görünüm ve kullanım
+
+- [ ] İlk açılışta 3 adımlık karşılama: dil/tema → tarama → bulunan en önemli 3 şey
+- [ ] Menüyü grupla: Durum · Performans · Bakım · Kişiselleştirme. Sayfalar artınca düz liste kalabalıklaşır.
+- [ ] Ctrl+K ile her ayarı ve sayfayı arama
+- [ ] Göstergelerde anlamlı renk: normal, dikkat, kritik. Şu an %46 da %100 de aynı renkte.
+- [ ] Basit / Uzman görünümü
+- [ ] Klavye, ekran okuyucu ve yüksek kontrast kontrolü
+
+## Faz 5: Yayın
+
+- [ ] Kod imzası. İmzasız sürüm SmartScreen uyarısı gösterebilir.
+- [ ] winget paketi, ekran görüntülü README, sürüm notları
+- [ ] Windows 10 ve 11'de; AMD, Intel, NVIDIA ve dizüstünde deneme
+
+## licanyfps-optimizer'dan ne alınır
+
+Depoda **lisans dosyası yok**, bu yüzden kodu, metinleri ve görselleri kopyalanmaz. Aşağıdaki fikirler Lumenox için sıfırdan yazılır.
+
+**Alınacak fikirler:** darboğaz taraması, AMD yonga setini anakart adından bulma, sorunlu aygıt listesi, oyun öncesi hazırlık, ping grafiği, fare Hz testi, oyun ve gizlilik ayarları.
+
+**Alınmayacaklar:**
+
+| Özellik | Neden |
+| --- | --- |
+| Şifreli ayar paketi | İçeriği görünmüyor, 5. kurala aykırı |
+| `irm ... \| iex` ile çalıştırma | Her açılışta internetten gelen kod yönetici yetkisiyle çalışır |
+| Windows Update'i kapatma | Güvenlik yamaları gelmez |
+| Toplu servis kapatma | Yazıcı, arama, akıllı kart ve sorun giderme gibi şeyler bozulabilir |
+| Açılış (BCD) ayarları | Kazancı belirsiz, sisteme göre ters etki yapabilir |
+| Zorla MSI modu | Yanlış aygıtta açılış sorunu çıkarabilir |
+| OneDrive'ı kaldırma | Tam geri alınamaz |

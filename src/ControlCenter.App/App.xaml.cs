@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ControlCenter.App.Platform;
+using ControlCenter.Core.Computer;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.Settings;
 using ControlCenter.Core.SystemTools;
@@ -143,6 +144,8 @@ public partial class App : Application
         var power = new PowerPlanService();
         var recycleBin = new RecycleBin();
         _appearance = new AppearanceHost(registry);
+        var helper = new MachineTweakClient(executable);
+        var scheduling = GpuSchedulingReader.Read();
 
         var services = new AppServices
         {
@@ -156,7 +159,7 @@ public partial class App : Application
             Power = power,
             Shell = new ShellService(RequestExit),
             Appearance = _appearance,
-            Tweaks = new TweakEngine(registry, _taskbar, power, new ShellNotifier(), _dataDirectory, build),
+            Tweaks = new TweakEngine(registry, _taskbar, power, new ShellNotifier(), helper, _dataDirectory, build, scheduling),
             Startup = new StartupManager(
                 registry,
                 Environment.GetFolderPath(Environment.SpecialFolder.Startup),
@@ -172,6 +175,15 @@ public partial class App : Application
             Network = new NetworkMonitor(),
             System = SystemInformation.Read(registry, build),
             Updates = updates,
+            Computer = new WindowsComputerInspector(registry, build),
+            Online = new OnlineChecker(
+                new NvidiaDriverClient(http), new AmdChipsetClient(http), new WindowsUpdateDrivers(), new WingetPrograms(),
+                Path.Combine(_dataDirectory, "online-check.json")),
+            Programs = new ProgramService(),
+            Measurer = new Measurer(NetworkMonitor.PingAsync, new MouseMeter(), new StartupClock(registry),
+                TimeSpan.FromMilliseconds(250), Path.Combine(_dataDirectory, "measurements.json")),
+            Repair = new RepairService(helper, registry),
+            Scheduling = scheduling,
             DataDirectory = _dataDirectory
         };
 
@@ -309,6 +321,12 @@ public partial class App : Application
             foreach (var page in pages)
             {
                 await shell.NavigateAsync(page);
+                if (page == shell.History)
+                {
+                    // A message with a button is otherwise never drawn here.
+                    shell.History.Announce(shell.Services.Text["Power.Activated"], new ChangeEntry());
+                }
+
                 for (var i = 0; i < 2; i++)
                 {
                     await Task.Delay(900);
@@ -316,6 +334,26 @@ public partial class App : Application
                 }
 
                 Capture(Path.Combine(folder, $"{theme}-{page.Key}.png"));
+                if (page == shell.Game)
+                {
+                    foreach (var section in shell.Game.Sections.Skip(1))
+                    {
+                        await shell.Game.SelectAsync(section);
+                        await Task.Delay(600);
+                        Capture(Path.Combine(folder, $"{theme}-{section.Key}.png"));
+                    }
+
+                    await shell.Game.SelectAsync(shell.Game.Sections[0]);
+                }
+
+                if (page == shell.Tweaks)
+                {
+                    // Far down the page, so it is searched for.
+                    shell.Tweaks.Search = shell.Services.Text["Tweak.fast-startup-off.Title"];
+                    await Task.Delay(300);
+                    Capture(Path.Combine(folder, $"{theme}-{page.Key}-administrator.png"));
+                    shell.Tweaks.Search = string.Empty;
+                }
             }
         }
 
