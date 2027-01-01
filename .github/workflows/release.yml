@@ -294,9 +294,9 @@ jobs:
           ### What is in Lumenox
 
           - **The PC on screen**: a drawing of the computer shows what Lumenox is really doing: blocks leave the drive as files are deleted, and the check passes over the parts it looks at. It rests while you play, and Settings can turn it off.
-          - **Simple or expert view**, new in 2.9: the simple view shows what helps most people, names what it leaves out and opens it there. If you already use Lumenox, nothing disappears: you start in the expert view.
-          - **For everyone**, new in 2.9: works with the keyboard alone, names everything for a screen reader and follows the high contrast colours of Windows.
-          - **Fixed in 2.9**: a setting that Windows protects, such as widgets on recent versions, is named as protected and no longer leaves an empty line in the history.
+          - **Games that close with Alt+Tab**, new in 2.10: pick the game on the Gaming page and see what is likely behind it. Lumenox can switch an Unreal game to a borderless window and give a game back the full screen optimizations of Windows; both can be undone. From the tray it notices when a game crashes right after you left it.
+          - **Simple or expert view**: the simple view shows what helps most people, names what it leaves out and opens it there. If you already use Lumenox, nothing disappears: you start in the expert view.
+          - **For everyone**: works with the keyboard alone, names everything for a screen reader and follows the high contrast colours of Windows.
           - **Search**: Ctrl+K finds every page, setting and repair.
           - **Welcome**: the first start sets language and look, scans the PC without going online, and shows the three things to look at first.
           - **Grouped menu**: Status, Performance, Maintenance and Personalisation instead of one long list.

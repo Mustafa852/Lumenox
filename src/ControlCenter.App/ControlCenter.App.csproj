@@ -16,7 +16,7 @@
     <RootNamespace>ControlCenter.App</RootNamespace>
     <AssemblyName>Lumenox</AssemblyName>
     <StartupObject>ControlCenter.App.Program</StartupObject>
-    <Version>2.9.0</Version>
+    <Version>2.10.0</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <Title>Lumenox</Title>

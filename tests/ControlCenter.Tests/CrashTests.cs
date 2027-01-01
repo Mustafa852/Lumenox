@@ -153,4 +153,91 @@ internal sealed class CrashTests
         Assert.True(File.Exists(Path.Combine(folder.Path, "Ships/Saved/Config/a.ini")));
         Assert.Equal(0, local.Projects().Count);
     }
+
+    [Test]
+    public void Leaving_a_game_counts_only_shortly_before_a_real_crash()
+    {
+        using var folder = new TempFolder();
+        int? Seconds(double after, bool froze = false)
+        {
+            var log = new SwitchLog(Path.Combine(folder.Path, Guid.NewGuid() + ".json"));
+            log.Left("Ships.exe", Now.AddSeconds(-after));
+            return log.Mark(new CrashRecords([Crash("Ships.exe") with { Froze = froze }], [], [])).Crashes!.Single().SecondsAfterSwitch;
+        }
+
+        Assert.Equal<int?>(3, Seconds(3));
+        Assert.Equal<int?>(1, Seconds(0.6));
+        // The crash itself takes the window away; that is not the user leaving.
+        Assert.Equal<int?>(null, Seconds(0.1));
+        Assert.Equal<int?>(null, Seconds(-2));
+        Assert.Equal<int?>(null, Seconds(60));
+        Assert.Equal<int?>(null, Seconds(3, froze: true));
+    }
+
+    [Test]
+    public void Switching_does_not_hide_a_reason_that_was_written_down()
+    {
+        CrashSummary Build(CrashRecord crash) => CrashReport.Build(new CrashRecords([crash with { SecondsAfterSwitch = 2 }], [], []));
+        Assert.Equal(CrashCause.AltTab, Build(Crash("Ships.exe")).Games.Single().Cause);
+        Assert.Equal(CrashCause.Overlay, Build(Crash("DiscordHook64.dll")).Games.Single().Cause);
+        var graphics = Build(Crash("nvwgf2umx.dll")).Games.Single();
+        Assert.Equal(CrashCause.Graphics, graphics.Cause);
+        Assert.True(graphics.Evidence.Any(phrase => phrase.Key == "Crash.Evidence.Switch"));
+    }
+
+    [Test]
+    public async Task The_screen_mode_is_changed_without_touching_anything_else()
+    {
+        using var folder = new TempFolder();
+        var registry = new FakeRegistry();
+        GameScreen Screen() => new(registry, folder.Path, Path.Combine(folder.Path, "changes.json"));
+        var path = Path.Combine(folder.Path, "Ships", "Saved", "Config", "Windows", "GameUserSettings.ini");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        // Odd bytes, two sections and both kinds of line ends, as real games write them.
+        foreach (var encoding in new System.Text.Encoding[] { System.Text.Encoding.Latin1, System.Text.Encoding.Unicode })
+        {
+            var text = (encoding == System.Text.Encoding.Unicode ? "\uFEFF" : "") + "[A]\nFullscreenMode=0\r\nName=\u00e7\u00ff\n[B]\nFullscreenMode=1\npreferredfullscreenmode = 0\n;FullscreenMode=0";
+            File.WriteAllBytes(path, encoding.GetBytes(text));
+            Assert.Equal<ScreenMode?>(ScreenMode.Exclusive, Screen().ModeOf("Ships"));
+            Screen().Change(CrashFixKind.Borderless, "Ships", "Ships");
+            Assert.Equal(text.Replace("[A]\nFullscreenMode=0", "[A]\nFullscreenMode=1").Replace("preferredfullscreenmode = 0", "preferredfullscreenmode =1"),
+                encoding.GetString(File.ReadAllBytes(path)));
+            Assert.Equal<ScreenMode?>(ScreenMode.Borderless, Screen().ModeOf("Ships"));
+            Screen().Undo(Screen().Changes.Single());
+            Assert.Equal<ScreenMode?>(ScreenMode.Exclusive, Screen().ModeOf("Ships"));
+            Assert.Equal(0, Screen().Changes.Count);
+        }
+
+        foreach (var bad in new[] { "..", @"..\Ships", "Ships.", "", "Other" })
+        {
+            Assert.Equal<ScreenMode?>(null, Screen().ModeOf(bad));
+        }
+
+        // A file that cannot be written leaves no note behind.
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Task.Run(() => Screen().Change(CrashFixKind.Borderless, "Ships", "Ships")));
+        File.SetAttributes(path, FileAttributes.Normal);
+        Assert.Equal(0, Screen().Changes.Count);
+        Assert.Equal(1, Directory.GetFiles(Path.GetDirectoryName(path)!).Length);
+    }
+
+    [Test]
+    public void A_layer_that_something_else_changed_keeps_the_new_part()
+    {
+        using var folder = new TempFolder();
+        var registry = new FakeRegistry();
+        var screen = new GameScreen(registry, folder.Path, Path.Combine(folder.Path, "changes.json"));
+        const string layers = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
+        const string program = @"C:\G\g.exe";
+        string? Value() => registry.Read(ControlCenter.Core.Abstractions.RegistryRoot.CurrentUser, layers, program)?.Data as string;
+        void Set(string value) => registry.Write(ControlCenter.Core.Abstractions.RegistryRoot.CurrentUser, layers, program, ControlCenter.Core.Abstractions.RegistryData.Text(value));
+
+        Set("~ DISABLEDXMAXIMIZEDWINDOWEDMODE");
+        screen.Change(CrashFixKind.FullscreenLayer, "G", program);
+        Assert.Equal(null, Value());
+        Set("~ HIGHDPIAWARE");
+        screen.Undo(screen.Changes.Single());
+        Assert.Equal("~ HIGHDPIAWARE DISABLEDXMAXIMIZEDWINDOWEDMODE", Value());
+    }
 }

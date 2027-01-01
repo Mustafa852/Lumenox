@@ -107,6 +107,7 @@ Yaparken alınan kararlar:
 - [x] Güncellemeler birkaçı aynı anda iner, tek tek kurulur. Hız farkı CI'da ölçülür.
 - [x] Basit / Uzman görünümü (2.9.0): dışarıda kalan yerinde yazar ve oradan açılır, arama her şeyi bulur, eski kullanıcılar Uzman görünümde kalır
 - [x] Klavye, ekran okuyucu ve yüksek kontrast kontrolü (2.9.0): her derlemede otomatik denetlenir
+- [x] Alt+Tab yapınca kapanan oyunlar (2.10.0, kullanıcı istedi): oyun seçilir, ekran kipine, üstüne çizim yapan programlara ve kayıtlara bakılır. Unreal oyunları kenarlıksız pencereye geçirilir, geri alınır. MPO kapatma eklenmedi: yeni Windows sürümlerinde işe yaradığı doğrulanamadı.
 
 ## Faz 5: Yayın
 

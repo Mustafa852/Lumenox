@@ -70,6 +70,10 @@ If the Windows Error Reporting service is switched off, nothing new is written d
 
 `CrashWatcher` is called by Windows when a crash is logged and looks at the Unreal folders once a minute. `tests/CrashCheck` crashes a program for real; it refuses to run outside CI because that can open a window on the desktop.
 
+`FocusWatcher` is told by Windows when another window comes to the front and passes on the file name of the program that was left. `SwitchLog` keeps the last time per program in memory and marks a crash that follows within 30 seconds; only marked crashes are saved. A program that has already ended, one that hangs and a window of a crash reporter do not count, because then the crash took the window away and not the user.
+
+`GameScreen` changes two things that matter for Alt+Tab: the screen mode in `GameUserSettings.ini` of an Unreal game, and the switched-off full screen optimizations of a program. The old values are saved first, only those lines are changed, every other byte stays, and undoing puts back just those lines. A game that is open is left alone.
+
 In the tray `QuietMode` gives memory back and asks Windows for the efficient cores and a low memory priority. The two-second timer stops, unless a fan is controlled by hand. The smoke test writes what this costs to `background.txt`.
 
 ## Advice

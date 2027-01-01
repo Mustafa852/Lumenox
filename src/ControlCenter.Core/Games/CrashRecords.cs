@@ -26,6 +26,9 @@ public sealed record CrashRecord(
 
     /// <summary>The name an Unreal game gives its folder of settings and reports.</summary>
     public string? Project { get; init; }
+
+    /// <summary>The user had just gone to another window, for example with Alt+Tab. Null when that is not known.</summary>
+    public int? SecondsAfterSwitch { get; init; }
 }
 
 public enum SystemEventKind
@@ -51,6 +54,9 @@ public sealed record InstalledGame(string Name, string Folder, string? SteamId =
 {
     /// <summary>Only Windows takes it for a game, and the name is the one of its file.</summary>
     public bool IsGuess { get; init; }
+
+    /// <summary>The programs of the game that were seen, with their paths. May be empty.</summary>
+    public IReadOnlyList<string> Programs { get; init; } = [];
 }
 
 /// <summary>A list that could not be read is null, never empty.</summary>

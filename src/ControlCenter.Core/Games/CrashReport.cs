@@ -18,6 +18,9 @@ public enum CrashCause
     /// <summary>The error happened inside the game: a fault of its own, a damaged file or a mod.</summary>
     Game,
     Frozen,
+
+    /// <summary>It closes when the user goes to another window.</summary>
+    AltTab,
     Unknown
 }
 
@@ -33,11 +36,17 @@ public enum CrashFixKind
     Runtime,
 
     /// <summary>Puts the settings of an Unreal game aside, so that it starts with its own.</summary>
-    GameSettings
+    GameSettings,
+
+    /// <summary>Lets an Unreal game run in a window without an edge instead of taking the screen over.</summary>
+    Borderless,
+
+    /// <summary>Gives a game back the full screen optimizations of Windows that somebody switched off for it.</summary>
+    FullscreenLayer
 }
 
 /// <param name="Recommended">Ticked from the start. Nothing runs before the user has agreed.</param>
-/// <param name="Target">The Steam number or the settings folder.</param>
+/// <param name="Target">The Steam number, the settings folder or the program.</param>
 public sealed record CrashFix(CrashFixKind Kind, bool Recommended, string? Target = null);
 
 /// <param name="Evidence">What the cause is based on, so that the user can judge it.</param>
@@ -86,6 +95,13 @@ public static partial class CrashReport
 
     private static readonly string[] AntiCheats = ["EasyAntiCheat", "BEService", "BEClient", "BattlEye", "vgc", "vgk", "PnkBstr", "mhyprot"];
 
+    /// <summary>The same kind of program, by the name it runs under. Steam is left out, because its games need it.</summary>
+    private static readonly Dictionary<string, string> OverlayPrograms = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Discord"] = "Discord", ["RTSS"] = "RivaTuner", ["MSIAfterburner"] = "MSI Afterburner", ["Overwolf"] = "Overwolf", ["Medal"] = "Medal",
+        ["obs64"] = "OBS", ["bdcam"] = "Bandicam", ["fraps"] = "Fraps"
+    };
+
     private static readonly string[] Runtimes = ["vcruntime", "msvcp", "concrt", "vccorlib"];
 
     public static CrashSummary Build(CrashRecords records)
@@ -120,6 +136,88 @@ public static partial class CrashReport
         {
             IsRecordingOff = records.IsRecording == false
         };
+    }
+
+    /// <summary>The running programs that draw over games.</summary>
+    /// <param name="running">Names of processes.</param>
+    public static IReadOnlyList<string> OverlaysAmong(IEnumerable<string> running) =>
+        running.Select(name => OverlayPrograms.GetValueOrDefault(name)).OfType<string>().Distinct().Order().ToArray();
+
+    /// <summary>
+    /// For a game the user says closes with Alt+Tab. That often leaves no record, so this looks at what is known to cause it.
+    /// </summary>
+    /// <param name="mode">Null when the game does not say how it fills the screen.</param>
+    public static GameCrash ForSwitching(InstalledGame game, CrashRecords records, ScreenMode? mode, IReadOnlyList<string> overlays)
+    {
+        var known = Build(records).Games.FirstOrDefault(item => item.Name.Equals(game.Name, StringComparison.OrdinalIgnoreCase));
+        var evidence = new List<Phrase>();
+        if (mode is not null)
+        {
+            evidence.Add(new Phrase($"AltTab.Mode.{mode}"));
+        }
+
+        if (overlays.Count > 0)
+        {
+            evidence.Add(new Phrase("AltTab.Overlays", string.Join(", ", overlays)));
+        }
+
+        if (known is not null)
+        {
+            evidence.Add(new Phrase("AltTab.Recorded", known.Count, new Phrase($"Crash.Cause.{known.Cause}.Title")));
+            evidence.AddRange(known.Evidence);
+        }
+        else
+        {
+            evidence.Add(new Phrase(records.Crashes is null || records.IsRecording == false ? "AltTab.NotReadable" : "AltTab.NoRecord"));
+        }
+
+        var fixes = new List<CrashFix>();
+        AddScreenFixes(fixes, ProjectIn(game), game.Programs, true);
+        foreach (var fix in known?.Fixes ?? [])
+        {
+            if (fixes.All(item => item.Kind != fix.Kind))
+            {
+                fixes.Add(fix);
+            }
+        }
+
+        if (game.SteamId is { } id && fixes.All(fix => fix.Kind != CrashFixKind.VerifyFiles))
+        {
+            fixes.Add(new CrashFix(CrashFixKind.VerifyFiles, false, id));
+        }
+
+        var advice = new List<Phrase>
+        {
+            new(mode switch
+            {
+                ScreenMode.Exclusive => "AltTab.Advice.Exclusive",
+                null => "AltTab.Advice.Borderless",
+                _ => "AltTab.Advice.NotScreen"
+            }),
+            overlays.Count > 0 ? new Phrase("AltTab.Advice.Overlays", string.Join(", ", overlays)) : new Phrase("AltTab.Advice.OtherOverlays"),
+            new("AltTab.Advice.Driver")
+        };
+        // A reason that was written down says more than what is true of Alt+Tab in general.
+        if (known?.Cause is not (null or CrashCause.AltTab or CrashCause.Unknown or CrashCause.Game or CrashCause.Frozen))
+        {
+            advice.InsertRange(0, known.Advice);
+        }
+
+        return new GameCrash(game.Name, known?.Count ?? 0, known?.Last ?? default, CrashCause.AltTab, evidence, fixes, advice, known?.Link ?? new PartLink("Game.Link.Computer", "page:Computer"));
+    }
+
+    /// <summary>The project of an Unreal game, read from where its program lies.</summary>
+    public static string? ProjectIn(InstalledGame game) =>
+        game.Programs.Select(program => ProjectFolder().Match(program)).FirstOrDefault(match => match.Success)?.Groups[1].Value;
+
+    private static void AddScreenFixes(List<CrashFix> fixes, string? project, IEnumerable<string> programs, bool recommended)
+    {
+        if (project is not null)
+        {
+            fixes.Add(new CrashFix(CrashFixKind.Borderless, recommended, project));
+        }
+
+        fixes.AddRange(programs.Distinct(StringComparer.OrdinalIgnoreCase).Select(program => new CrashFix(CrashFixKind.FullscreenLayer, recommended, program)));
     }
 
     /// <summary>The cause of one crash and what points to it.</summary>
@@ -216,6 +314,17 @@ public static partial class CrashReport
         var cause = main.Key;
 
         var evidence = new List<Phrase>();
+        var switched = crashes.Where(crash => crash.SecondsAfterSwitch is not null).ToArray();
+        if (switched.Length > 0)
+        {
+            evidence.Add(new Phrase("Crash.Evidence.Switch", switched.MaxBy(crash => crash.At)!.SecondsAfterSwitch!, switched.Length));
+            // A name of a file inside the game says less than what the user did just before.
+            if (cause is CrashCause.Unknown or CrashCause.Game && switched.Length * 2 >= crashes.Count)
+            {
+                cause = CrashCause.AltTab;
+            }
+        }
+
         if (main.Select(item => item.Crash.Report).FirstOrDefault(report => report is not null) is { } report)
         {
             evidence.Add(new Phrase("Crash.Evidence.Report", report.Length > 180 ? report[..180] + "…" : report));
@@ -239,6 +348,12 @@ public static partial class CrashReport
 
         var fixes = new List<CrashFix>();
         var advice = new List<Phrase> { new($"Crash.Advice.{cause}") };
+        if (switched.Length > 0 || cause is CrashCause.Graphics or CrashCause.Frozen or CrashCause.Unknown)
+        {
+            AddScreenFixes(fixes, crashes.Select(ProjectOf).FirstOrDefault(project => project is not null),
+                crashes.Select(crash => crash.ProgramPath).OfType<string>(), switched.Length > 0);
+        }
+
         if (cause is CrashCause.Graphics or CrashCause.GraphicsMemory)
         {
             fixes.Add(new CrashFix(CrashFixKind.ShaderCache, true));
@@ -253,7 +368,7 @@ public static partial class CrashReport
         {
             if (installed?.SteamId is { } id)
             {
-                fixes.Add(new CrashFix(CrashFixKind.VerifyFiles, cause is not (CrashCause.Graphics or CrashCause.GraphicsMemory), id));
+                fixes.Add(new CrashFix(CrashFixKind.VerifyFiles, cause is not (CrashCause.Graphics or CrashCause.GraphicsMemory or CrashCause.AltTab), id));
             }
             else
             {
@@ -261,7 +376,7 @@ public static partial class CrashReport
             }
         }
 
-        if (cause is CrashCause.Game or CrashCause.GraphicsMemory or CrashCause.Graphics or CrashCause.Frozen or CrashCause.Unknown
+        if (cause is CrashCause.Game or CrashCause.GraphicsMemory or CrashCause.Graphics or CrashCause.Frozen or CrashCause.AltTab or CrashCause.Unknown
             && crashes.Select(ProjectOf).FirstOrDefault(project => project is not null) is { } settings)
         {
             fixes.Add(new CrashFix(CrashFixKind.GameSettings, false, settings));
@@ -269,7 +384,7 @@ public static partial class CrashReport
 
         var link = cause switch
         {
-            CrashCause.Graphics or CrashCause.Disk => new PartLink("Game.Link.Computer", "page:Computer"),
+            CrashCause.Graphics or CrashCause.Disk or CrashCause.AltTab => new PartLink("Game.Link.Computer", "page:Computer"),
             CrashCause.Hardware => new PartLink("Crash.Link.Hardware", "page:Hardware"),
             _ => null
         };
@@ -295,7 +410,8 @@ public static partial class CrashReport
                 ? report with
                 {
                     ProgramPath = twin.ProgramPath ?? report.ProgramPath, Code = twin.Code,
-                    Module = report.Module ?? twin.Module, ModulePath = twin.ModulePath
+                    Module = report.Module ?? twin.Module, ModulePath = twin.ModulePath,
+                    SecondsAfterSwitch = twin.SecondsAfterSwitch ?? report.SecondsAfterSwitch
                 }
                 : report;
         }

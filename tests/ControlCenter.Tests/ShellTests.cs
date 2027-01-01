@@ -77,6 +77,8 @@ internal sealed class ShellTests : IDisposable
             Installer = _installer,
             Crashes = _crashes,
             GameSettings = new GameSettingsFolder(Path.Combine(_folder.Path, "l")),
+            GameScreen = new GameScreen(_registry, Path.Combine(_folder.Path, "l"), Path.Combine(_folder.Path, "data", "game-changes.json")),
+            Switches = new SwitchLog(Path.Combine(_folder.Path, "data", "game-switches.json")),
             Scheduling = new GpuScheduling(true, false),
             Startup = new StartupManager(_registry, Path.Combine(_folder.Path, "startup"), string.Empty),
             Autostart = new AutostartSetting(_registry, "Lumenox.exe"),
@@ -1124,6 +1126,83 @@ internal sealed class ShellTests : IDisposable
         await page.ScanCommand.ExecuteAsync();
         Assert.True(page.Cards.Single().AfterFix.Contains("yine çöktü"), page.Cards.Single().AfterFix);
         NoErrors(shell);
+    }
+
+    private const string ShipsIni = "l/Ships/Saved/Config/WindowsNoEditor/GameUserSettings.ini";
+    private const string FullScreen = "[ScalabilityGroups]\r\nsg.TextureQuality=3\r\n\r\n[/Script/Engine.GameUserSettings]\r\nResolutionSizeX=1920\r\nFullscreenMode=0\r\nLastConfirmedFullscreenMode=1\r\nPreferredFullscreenMode=0\r\n";
+
+    [Test]
+    public async Task A_game_that_closes_with_alt_tab_gets_a_borderless_window_and_goes_back()
+    {
+        const string program = @"C:\Steam\steamapps\common\Ships\Ships\Binaries\Win64\Ships-Win64-Shipping.exe";
+        const string layers = @"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
+        var ini = _folder.File(ShipsIni, FullScreen);
+        _registry.Write(Core.Abstractions.RegistryRoot.CurrentUser, layers, program, Core.Abstractions.RegistryData.Text("~ DISABLEDXMAXIMIZEDWINDOWEDMODE RUNASADMIN"));
+        _crashes.Records = new CrashRecords([], [], [Ships with { Programs = [program] }]);
+        _programs.Programs.Add(new OpenProgram("Discord", "Discord", @"C:\Apps\Discord.exe", [30], 1, true));
+        var shell = Build();
+        await shell.NavigateAsync(shell.Game);
+        await shell.Game.SelectAsync(shell.Game.Crashes);
+        var page = shell.Game.Crashes;
+        Assert.Equal("Ships", page.SwitchGame!.Name);
+        Assert.Equal(0, page.SwitchCards.Count);
+
+        await page.SwitchCommand.ExecuteAsync();
+        var card = page.SwitchCards.Single();
+        Assert.True(card.Evidence.Contains("tam ekran") && card.Evidence.Contains("Discord") && card.Evidence.Contains("iz bırakmadan"), card.Evidence);
+        Assert.Sequence([CrashFixKind.Borderless, CrashFixKind.FullscreenLayer], card.Fixes.Where(line => line.IsSelected).Select(line => line.Fix.Kind));
+
+        _accept = false;
+        await card.FixCommand.ExecuteAsync();
+        Assert.Equal(FullScreen, File.ReadAllText(ini));
+
+        // While the game is open its file stays as it is; the game would write over it.
+        _accept = true;
+        var open = new OpenProgram("Ships-Win64-Shipping", "Ships", program, [31], 1, true);
+        _programs.Programs.Add(open);
+        await card.FixCommand.ExecuteAsync();
+        Assert.Equal(FullScreen, File.ReadAllText(ini));
+        _programs.Programs.Remove(open);
+
+        await page.SwitchCards.Single().FixCommand.ExecuteAsync();
+        Assert.Equal(FullScreen.Replace("FullscreenMode=0", "FullscreenMode=1"), File.ReadAllText(ini));
+        Assert.Equal("~ RUNASADMIN", (string)_registry.Read(Core.Abstractions.RegistryRoot.CurrentUser, layers, program)!.Data);
+        Assert.True(page.SwitchCards.Single().AfterFix.Length > 0 && page.SwitchCards.Single().Evidence.Contains("kenarlıksız"), page.SwitchCards.Single().Evidence);
+
+        // The player has changed something else since; only the screen goes back.
+        File.WriteAllText(ini, File.ReadAllText(ini).Replace("TextureQuality=3", "TextureQuality=1"));
+        Assert.Equal(2, page.Aside.Count);
+        foreach (var undo in page.Aside.ToArray())
+        {
+            await undo.RestoreCommand.ExecuteAsync();
+        }
+
+        Assert.Equal(FullScreen.Replace("TextureQuality=3", "TextureQuality=1"), File.ReadAllText(ini));
+        Assert.Equal("~ DISABLEDXMAXIMIZEDWINDOWEDMODE RUNASADMIN", (string)_registry.Read(Core.Abstractions.RegistryRoot.CurrentUser, layers, program)!.Data);
+        Assert.False(page.HasAside);
+    }
+
+    [Test]
+    public async Task A_crash_right_after_leaving_the_game_is_told_as_such()
+    {
+        var now = DateTimeOffset.Now;
+        _folder.File(ShipsIni, FullScreen);
+        var shell = Build();
+        var told = new List<string>();
+        shell.Game.Crashes.Found += told.Add;
+        shell.Services.Switches.Left("ships-win64-shipping.exe", now.AddSeconds(1));
+        _crashes.Records = new CrashRecords([ShipCrash(now.AddSeconds(4), "Fatal error!")], [], [Ships]);
+        await shell.Game.Crashes.CheckAsync();
+        Assert.True(told.Single().Contains("Alt+Tab"), told.Single());
+        var card = shell.Game.Crashes.Cards.Single();
+        Assert.Equal(CrashCause.AltTab, card.Source.Cause);
+        Assert.True(card.Evidence.Contains("3 saniye sonra"), card.Evidence);
+        Assert.True(card.Fixes.Single(line => line.Fix.Kind == CrashFixKind.Borderless).IsSelected);
+
+        // Still known after a restart of Lumenox.
+        var later = Build();
+        await later.Game.SelectAsync(later.Game.Crashes);
+        Assert.Equal(CrashCause.AltTab, later.Game.Crashes.Cards.Single().Source.Cause);
     }
 
     [Test]

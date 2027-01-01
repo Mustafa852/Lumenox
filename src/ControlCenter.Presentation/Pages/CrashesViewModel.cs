@@ -69,7 +69,12 @@ public sealed class CrashesViewModel : GameSection
     private readonly string _path;
     private readonly Dictionary<string, DateTimeOffset> _fixed;
     private DateTimeOffset _seen = DateTimeOffset.Now;
+    private CrashRecords? _records;
     private CrashSummary? _summary;
+    private InstalledGame? _switchGame;
+    private IReadOnlyList<InstalledGame> _switchGames = [];
+    private IReadOnlyList<string> _overlays = [];
+    private bool _isSwitchShown;
     private bool _isScanning;
     private bool _isFixing;
 
@@ -79,6 +84,7 @@ public sealed class CrashesViewModel : GameSection
         _fixed = Load(_path);
         ScanCommand = Command(ScanAsync);
         RecordCommand = Command(RecordAsync);
+        SwitchCommand = Command(ShowSwitchAsync);
     }
 
     /// <summary>A game crashed while Lumenox was open. Carries a sentence about the likely reason.</summary>
@@ -93,6 +99,34 @@ public sealed class CrashesViewModel : GameSection
     public bool IsRecordingOff => _summary?.IsRecordingOff == true;
 
     public ObservableCollection<CrashCard> Cards { get; } = new();
+
+    /// <summary>What is known about the game that closes with Alt+Tab. Empty until the user asked.</summary>
+    public ObservableCollection<CrashCard> SwitchCards { get; } = new();
+
+    /// <summary>The games on this computer, the ones that crashed first.</summary>
+    public IReadOnlyList<InstalledGame> SwitchGames
+    {
+        get => _switchGames;
+        private set => Set(ref _switchGames, value);
+    }
+
+    public InstalledGame? SwitchGame
+    {
+        get => _switchGame;
+        set
+        {
+            if (Set(ref _switchGame, value))
+            {
+                Raise(nameof(CanSwitch));
+                _isSwitchShown = false;
+                SwitchCards.Clear();
+            }
+        }
+    }
+
+    public bool CanSwitch => SwitchGame is not null;
+
+    public AsyncCommand SwitchCommand { get; }
 
     public ObservableCollection<PutAside> Aside { get; } = new();
 
@@ -138,7 +172,8 @@ public sealed class CrashesViewModel : GameSection
     public async Task CheckAsync()
     {
         var since = _seen;
-        var summary = CrashReport.Build(await Services.Crashes.ReadAsync(Period));
+        var records = await ReadAsync();
+        var summary = CrashReport.Build(records);
         var news = summary.Games.Where(game => game.Last > since).ToArray();
         if (news.Length == 0)
         {
@@ -146,14 +181,37 @@ public sealed class CrashesViewModel : GameSection
         }
 
         _seen = news.Max(game => game.Last);
-        Show(summary);
+        Show(records);
         var game = news[0];
         Found?.Invoke(T.Format("Crash.Found", game.Name, T[$"Crash.Cause.{game.Cause}.Title"]));
     }
 
-    public void Show(CrashSummary summary)
+    public void Show(CrashRecords records)
     {
-        _summary = summary;
+        _records = records;
+        _summary = CrashReport.Build(records);
+        var crashed = _summary.Games.Select(game => game.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var chosen = SwitchGame?.Name;
+        var games = records.Games.DistinctBy(game => game.Name.ToUpperInvariant())
+            .OrderByDescending(game => crashed.Contains(game.Name)).ThenBy(game => game.IsGuess).ThenBy(game => game.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        var shown = _isSwitchShown;
+        SwitchGames = games;
+        SwitchGame = games.FirstOrDefault(game => game.Name == chosen) ?? games.FirstOrDefault();
+        _isSwitchShown = shown && SwitchGame?.Name == chosen;
+        Build();
+    }
+
+    private async Task<CrashRecords> ReadAsync() => Services.Switches.Mark(await Services.Crashes.ReadAsync(Period));
+
+    private async Task ShowSwitchAsync()
+    {
+        if (SwitchGame is null)
+        {
+            return;
+        }
+
+        _overlays = CrashReport.OverlaysAmong((await Services.Programs.ListAsync()).Select(program => program.Name));
+        _isSwitchShown = true;
         Build();
     }
 
@@ -167,14 +225,12 @@ public sealed class CrashesViewModel : GameSection
         IsScanning = true;
         try
         {
-            _summary = CrashReport.Build(await Services.Crashes.ReadAsync(Period));
+            Show(await ReadAsync());
         }
         finally
         {
             IsScanning = false;
         }
-
-        Build();
     }
 
     private void Build()
@@ -184,8 +240,16 @@ public sealed class CrashesViewModel : GameSection
             Replace(Cards, _summary.Games.Select(Card));
         }
 
+        if (_isSwitchShown && _records is not null && SwitchGame is { } game)
+        {
+            var mode = CrashReport.ProjectIn(game) is { } project ? Services.GameScreen.ModeOf(project) : null;
+            Replace(SwitchCards, [Card(CrashReport.ForSwitching(game, _records, mode, _overlays))]);
+        }
+
         Replace(Aside, Services.GameSettings.Projects().Select(project => new PutAside(
-            T.Format("Crash.Aside.Restore", project), Command(() => RestoreAsync(project)))));
+                T.Format("Crash.Aside.Restore", project), Command(() => RestoreAsync(project))))
+            .Concat(Services.GameScreen.Changes.Select(change => new PutAside(
+                T.Format($"Crash.Undo.{change.Kind}", change.Title), Command(() => UndoScreenAsync(change))))));
         Raise(nameof(HasAside));
         Raise(nameof(Summary));
         Raise(nameof(Notes));
@@ -199,12 +263,13 @@ public sealed class CrashesViewModel : GameSection
         var fixedAt = _fixed.TryGetValue(game.Name, out var at) ? at : (DateTimeOffset?)null;
         card = new CrashCard(game)
         {
-            When = game.Count == 1 ? T.Format("Crash.Once", last) : T.Format("Crash.Times", game.Count, last),
+            When = game.Count == 0 ? T["AltTab.NoRecord.Short"] : game.Count == 1 ? T.Format("Crash.Once", last) : T.Format("Crash.Times", game.Count, last),
             Cause = T.Format("Crash.Likely", T[$"Crash.Cause.{game.Cause}.Title"]),
             Explanation = T[$"Crash.Cause.{game.Cause}.Body"],
             Evidence = string.Join('\n', game.Evidence.Select(phrase => "• " + Write(phrase))),
             Advice = string.Join('\n', game.Advice.Select(phrase => "• " + Write(phrase))),
             AfterFix = fixedAt is not { } time ? string.Empty
+                : game.Cause == CrashCause.AltTab && game.Last <= time ? T["AltTab.Fixed"]
                 : T.Format(game.Last > time ? "Crash.Fixed.Again" : "Crash.Fixed.Quiet", time.LocalDateTime.ToString("d MMMM HH:mm", Culture)),
             LinkText = game.Link is null ? string.Empty : T[game.Link.TextKey],
             LinkCommand = Command(() => OpenAsync(game.Link)),
@@ -216,8 +281,12 @@ public sealed class CrashesViewModel : GameSection
         return card;
     }
 
-    private bool CanOffer(CrashFix fix) =>
-        fix.Kind != CrashFixKind.GameSettings || (fix.Target is { } project && Services.GameSettings.CanReset(project));
+    private bool CanOffer(CrashFix fix) => fix.Kind switch
+    {
+        CrashFixKind.GameSettings => fix.Target is { } project && Services.GameSettings.CanReset(project),
+        CrashFixKind.Borderless or CrashFixKind.FullscreenLayer => fix.Target is { } target && Services.GameScreen.CanChange(fix.Kind, target),
+        _ => true
+    };
 
     private async Task FixAsync(CrashCard card)
     {
@@ -243,7 +312,7 @@ public sealed class CrashesViewModel : GameSection
             {
                 try
                 {
-                    done += await RunAsync(line.Fix) ? 1 : 0;
+                    done += await RunAsync(line.Fix, card.Title) ? 1 : 0;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
                 {
@@ -266,7 +335,7 @@ public sealed class CrashesViewModel : GameSection
     }
 
     /// <returns>False when nothing was changed; the user has been told why.</returns>
-    private async Task<bool> RunAsync(CrashFix fix)
+    private async Task<bool> RunAsync(CrashFix fix, string game)
     {
         switch (fix.Kind)
         {
@@ -278,6 +347,22 @@ public sealed class CrashesViewModel : GameSection
             case CrashFixKind.ShaderCache:
                 var result = await Services.Cleanup.CleanAsync([await Services.Cleanup.ScanAsync(CleanupCategoryKind.ShaderCache)]);
                 Shell.Toasts.Success(T.Format("Crash.Fix.ShaderCache.Done", Formatting.Bytes(result.ReclaimedBytes), result.SkippedFiles));
+                return true;
+
+            case CrashFixKind.Borderless when fix.Target is { } project:
+                if (await IsOpenAsync(project))
+                {
+                    Shell.Toasts.Error(T.Format("AltTab.GameOpen", game));
+                    return false;
+                }
+
+                Services.GameScreen.Change(fix.Kind, game, project);
+                Shell.Toasts.Success(T["Crash.Fix.Borderless.Done"]);
+                return true;
+
+            case CrashFixKind.FullscreenLayer when fix.Target is { } program:
+                Services.GameScreen.Change(fix.Kind, game, program);
+                Shell.Toasts.Success(T["Crash.Fix.FullscreenLayer.Done"]);
                 return true;
 
             case CrashFixKind.GameSettings when fix.Target is { } project:
@@ -355,6 +440,28 @@ public sealed class CrashesViewModel : GameSection
             Shell.Toasts.Success(T["Crash.Aside.Done"]);
             Build();
         }
+    }
+
+    /// <summary>A game that is open writes its settings again when it closes, and the change would be lost.</summary>
+    private async Task<bool> IsOpenAsync(string project) =>
+        (await Services.Programs.ListAsync()).Any(program => program.Path.Contains($@"\{project}\Binaries\", StringComparison.OrdinalIgnoreCase));
+
+    private async Task UndoScreenAsync(ScreenChange change)
+    {
+        if (!await Shell.Dialog.ConfirmAsync(T["Confirm.Title"], T.Format($"Crash.Undo.{change.Kind}.Confirm", change.Title)))
+        {
+            return;
+        }
+
+        if (change.Kind == CrashFixKind.Borderless && await IsOpenAsync(change.Target))
+        {
+            Shell.Toasts.Error(T.Format("AltTab.GameOpen", change.Title));
+            return;
+        }
+
+        Services.GameScreen.Undo(change);
+        Shell.Toasts.Success(T["Crash.Undo.Done"]);
+        Build();
     }
 
     private static Dictionary<string, DateTimeOffset> Load(string path)
