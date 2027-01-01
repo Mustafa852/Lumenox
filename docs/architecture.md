@@ -7,10 +7,10 @@ App ──► Presentation ──► Core ◄── Infrastructure
  └──────────────────────────────►┘
 ```
 
-- **App** (`net8.0-windows`, WPF) owns the window, pages, themes, custom gauges, tray icon and the composition root in `App.xaml.cs`.
-- **Presentation** (`net8.0`) owns the view models. It has no WPF reference, so every page can be exercised in tests against fake hardware.
-- **Core** (`net8.0`) owns models, interfaces and the logic worth testing: updates, tweak backups, startup entries, cleanup, health score, settings and the two language files.
-- **Infrastructure** (`net8.0-windows`) implements the interfaces with Windows APIs, DDC/CI, DisplayConfig, WMI and LibreHardwareMonitor.
+- **App** (`net10.0-windows`, WPF) owns the window, pages, themes, custom gauges, tray icon and the composition root in `App.xaml.cs`.
+- **Presentation** (`net10.0`) owns the view models. It has no WPF reference, so every page can be exercised in tests against fake hardware.
+- **Core** (`net10.0`) owns models, interfaces and the logic worth testing: updates, tweak backups, startup entries, cleanup, health score, settings and the two language files.
+- **Infrastructure** (`net10.0-windows`) implements the interfaces with Windows APIs, DDC/CI, DisplayConfig, WMI and LibreHardwareMonitor.
 
 ## Changing the system
 

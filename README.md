@@ -44,7 +44,7 @@ Open [Lumenox Releases](https://github.com/Mustafa852/Lumenox/releases/latest) a
 
 ## Build from source
 
-Requirements: Windows x64, .NET 8 SDK and, for the installer, Inno Setup 6.
+Requirements: Windows x64, .NET 10 SDK and, for the installer, Inno Setup 6.
 
 ```powershell
 dotnet run --project .\tests\ControlCenter.Tests
