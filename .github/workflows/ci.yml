@@ -104,10 +104,16 @@ jobs:
             if (-not $run.WaitForExit(60000)) { $run.Kill(); throw "The helper did not finish: $arguments" }
             $run.ExitCode
           }
-          # Some runners have a second card that carries no addresses of its own.
-          $card = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).NetAdapter
-          $id = ([guid]$card.InterfaceGuid).ToString('N')
-          function Servers { (Get-DnsClientServerAddress -InterfaceIndex $card.ifIndex -AddressFamily IPv4).ServerAddresses -join ',' }
+          # Some runners have a second card without addresses of its own, and Get-NetIPConfiguration fails on those.
+          $socket = [Net.Sockets.UdpClient]::new('1.1.1.1', 53)
+          $own = $socket.Client.LocalEndPoint.Address.ToString()
+          $socket.Dispose()
+          $card = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            Where-Object { $_.GetIPProperties().UnicastAddresses.Address.IPAddressToString -contains $own } | Select-Object -First 1
+          if (-not $card) { throw 'No connected network card was found.' }
+          $id = ([guid]$card.Id).ToString('N')
+          $index = $card.GetIPProperties().GetIPv4Properties().Index
+          function Servers { (Get-DnsClientServerAddress -InterfaceIndex $index -AddressFamily IPv4).ServerAddresses -join ',' }
           $before = Servers
           foreach ($bad in "dns $id 6.6.6.6 ipv4", 'dns card cloudflare ipv4', "dns $id cloudflare") { if ((Helper $bad) -ne 20) { throw "The helper accepted: $bad" } }
           if ((Servers) -ne $before) { throw 'A refused request changed something.' }

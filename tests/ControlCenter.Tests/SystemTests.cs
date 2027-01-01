@@ -115,6 +115,15 @@ internal sealed class SystemTests : IDisposable
     }
 
     [Test]
+    public void The_card_that_leads_to_the_internet_comes_first()
+    {
+        AdapterInfo Card(string name, string address) => new(name, name, name, 0, address, "10.0.0.1", [], false);
+        var cards = new[] { Card("Virtual", "25.1.2.3"), Card("Cable", "192.168.1.5"), Card("Other", "172.16.0.2") };
+        Assert.Sequence(["Cable", "Virtual", "Other"], NetworkMonitor.MainFirst(cards, "192.168.1.5").Select(card => card.Name));
+        Assert.Sequence(["Virtual", "Cable", "Other"], NetworkMonitor.MainFirst(cards, null).Select(card => card.Name));
+    }
+
+    [Test]
     public void Parts_get_the_name_their_owner_uses()
     {
         foreach (var (full, name) in new[]
