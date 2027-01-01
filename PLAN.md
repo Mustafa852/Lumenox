@@ -95,7 +95,7 @@ Yaparken alınan kararlar:
 ## Faz 4: Görünüm ve kullanım
 
 - [x] İlk açılışta 3 adımlık karşılama: dil/tema → tarama → bulunan en önemli 3 şey. Yalnızca yeni kullanıcıya çıkar, geçilebilir, Ayarlar'dan yeniden açılır.
-- [ ] Menüyü grupla: Durum · Performans · Bakım · Kişiselleştirme. Sayfalar artınca düz liste kalabalıklaşır.
+- [x] Menü gruplandı: Durum · Performans · Bakım · Kişiselleştirme. Küçük pencerede açık sayfa kendiliğinden görünür yere kayar.
 - [ ] Ctrl+K ile her ayarı ve sayfayı arama
 - [ ] Göstergelerde anlamlı renk: normal, dikkat, kritik. Şu an %46 da %100 de aynı renkte.
 - [ ] Basit / Uzman görünümü

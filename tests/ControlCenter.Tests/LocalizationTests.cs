@@ -83,6 +83,7 @@ internal sealed class LocalizationTests
             keys.Add("Subtitle." + page);
         }
 
+        keys.AddRange(new[] { "Status", "Performance", "Care", "Personal" }.Select(name => "NavGroup." + name));
         foreach (var section in new[] { "Bottlenecks", "Packages", "Prepare", "Measure" })
         {
             keys.Add("Nav.Game." + section);

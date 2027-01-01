@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Media;
 using ControlCenter.App.Platform;
 using ControlCenter.Core.Settings;
 using ControlCenter.Presentation;
@@ -73,7 +74,28 @@ public partial class MainWindow : FluentWindow
         if (e.PropertyName == nameof(Shell.Current))
         {
             Motion.Play(PageHost);
+            // A link may open a page whose entry is scrolled out of the sidebar.
+            FindEntry(Sidebar, _shell.Current)?.BringIntoView();
         }
+    }
+
+    private static FrameworkElement? FindEntry(DependencyObject parent, PageViewModel page)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is System.Windows.Controls.Button button && button.DataContext == page)
+            {
+                return button;
+            }
+
+            if (FindEntry(child, page) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private void OnDialogChanged(object? sender, PropertyChangedEventArgs e)
