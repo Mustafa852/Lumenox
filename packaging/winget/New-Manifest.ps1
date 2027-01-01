@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $id = 'Mustafa852.Lumenox'
 $repository = 'https://github.com/Mustafa852/Lumenox'
-$schema = '1.10.0'
+$schema = '1.28.0'
 
 $headers = if ($env:GITHUB_TOKEN) { @{ Authorization = "Bearer $env:GITHUB_TOKEN" } } else { @{} }
 $release = Invoke-RestMethod -Headers $headers -Uri "https://api.github.com/repos/Mustafa852/Lumenox/releases/tags/v$Version"

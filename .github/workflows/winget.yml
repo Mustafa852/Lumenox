@@ -31,7 +31,9 @@ jobs:
           $folder = .\packaging\winget\New-Manifest.ps1 -Version $version -Output .\artifacts\winget
           Get-ChildItem -LiteralPath $folder | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
           winget validate --manifest $folder --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { throw "winget does not accept the manifest ($LASTEXITCODE)." }
+          # 0x8A150028 is "valid, with warnings": an older winget does not know the newest schema address yet.
+          if ($LASTEXITCODE -notin 0, 0x8A150028) { throw "winget does not accept the manifest ($LASTEXITCODE)." }
+          $global:LASTEXITCODE = 0
           "VERSION=$version" >> $env:GITHUB_ENV
           "FOLDER=$folder" >> $env:GITHUB_ENV
 
