@@ -191,9 +191,10 @@ jobs:
       - name: Measure several updates at once
         shell: pwsh
         run: |
-          $old = [ordered]@{ 'VideoLAN.VLC' = '3.0.22'; 'KeePassXCTeam.KeePassXC' = '2.7.11'; 'Audacity.Audacity' = '3.7.8'; 'Inkscape.Inkscape' = '1.4.2' }
+          $old = [ordered]@{ 'PuTTY.PuTTY' = '0.84.0.0'; 'KeePassXCTeam.KeePassXC' = '2.7.11'; 'Audacity.Audacity' = '3.7.8'; 'Inkscape.Inkscape' = '1.4.2' }
           $accept = '--accept-source-agreements', '--disable-interactivity', '--silent', '--exact', '--source', 'winget'
           function Prepare {
+            $script:ready = @()
             foreach ($id in $old.Keys) {
               winget uninstall --id $id @accept | Out-Null
               # Some uninstallers go on after they have answered.
@@ -203,23 +204,28 @@ jobs:
                 Start-Sleep -Seconds 1
               }
               winget install --id $id --version $old[$id] --accept-package-agreements @accept | Out-Null
-              if ($LASTEXITCODE -ne 0) { throw "$id $($old[$id]) could not be installed: $LASTEXITCODE" }
+              # What an uninstaller leaves behind is not the fault of Lumenox; that program is then not measured.
+              "$id $($old[$id]): $LASTEXITCODE"
+              if ($LASTEXITCODE -eq 0) { $script:ready += $id }
             }
           }
           Prepare
+          $first = $ready
           $one = [Diagnostics.Stopwatch]::StartNew()
-          foreach ($id in $old.Keys) { winget upgrade --id $id --accept-package-agreements @accept | Out-Null; "$id one by one: $LASTEXITCODE" }
+          foreach ($id in $first) { winget upgrade --id $id --accept-package-agreements @accept | Out-Null; "$id one by one: $LASTEXITCODE" }
           $one.Stop()
           Prepare
           $together = [Diagnostics.Stopwatch]::StartNew()
-          $run = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--machine-helper update $($old.Keys -join ',')" -PassThru
+          $run = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--machine-helper update $($ready -join ',')" -PassThru
           if (-not $run.WaitForExit(600000)) { $run.Kill(); throw 'The helper did not finish.' }
           $together.Stop()
+          if ($ready.Count -lt 3) { throw 'Too few old versions could be installed.' }
           $status = Get-Content -Raw -LiteralPath (Join-Path $env:ProgramData 'Lumenox\updates.json')
           $status
+          if (Compare-Object $first $ready) { 'The two rounds differ, so their times cannot be compared.' }
           "One by one: $([int]$one.Elapsed.TotalSeconds) s, together: $([int]$together.Elapsed.TotalSeconds) s"
           $results = ($status | ConvertFrom-Json).Results
-          foreach ($id in $old.Keys) { if ($results.$id.Outcome -notin 2, 3) { throw "$id was not updated: $($results.$id.Outcome)" } }
+          foreach ($id in $ready) { if ($results.$id.Outcome -notin 2, 3) { throw "$id was not updated: $($results.$id.Outcome)" } }
 
       - name: Build the installer
         shell: pwsh
