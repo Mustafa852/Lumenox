@@ -25,6 +25,7 @@ public sealed class SettingsViewModel : PageViewModel
     {
         OpenDataFolderCommand = new RelayCommand(() => Services.Shell.Open(Services.DataDirectory));
         OpenRepositoryCommand = new RelayCommand(() => Services.Shell.Open("https://github.com/Mustafa852/Lumenox"));
+        OpenWelcomeCommand = new RelayCommand(() => Shell.Welcome.Open());
         // Language names never change, so this list is not rebuilt while its own selection is changing.
         Replace(Languages, [new Option("tr", "Türkçe"), new Option("en", "English")]);
         Build();
@@ -35,6 +36,8 @@ public sealed class SettingsViewModel : PageViewModel
     public RelayCommand OpenDataFolderCommand { get; }
 
     public RelayCommand OpenRepositoryCommand { get; }
+
+    public RelayCommand OpenWelcomeCommand { get; }
 
     public UpdateViewModel Updates => Shell.Updates;
 

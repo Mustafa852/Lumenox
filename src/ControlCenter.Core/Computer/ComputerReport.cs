@@ -329,17 +329,27 @@ public static class ComputerReport
         }
 
         bool?[] values = [security.SecureBoot, security.Tpm, security.MemoryIntegrity];
-        static Phrase State(bool? value) => new(value is null ? "Computer.StateUnknown" : value.Value ? "Computer.StateOn" : "Computer.StateOff");
         return new PartCard(ComputerPart.Security,
             values.Contains(false) ? PartState.Attention : values.Contains(null) ? PartState.Unchecked : PartState.Good,
             new Phrase("Computer.Part.Security"),
-            [
-                new Phrase("Computer.SecureBoot", State(security.SecureBoot)),
-                new Phrase("Computer.Tpm", State(security.Tpm)),
-                new Phrase("Computer.MemoryIntegrity", State(security.MemoryIntegrity))
-            ],
+            SecurityLines(security).Select(line => line.Text).ToArray(),
             values.Contains(false) ? new Phrase("Computer.SecurityNote") : null,
             new PartLink("Computer.Link.Security", "windowsdefender:"));
+    }
+
+    internal static IReadOnlyList<Phrase> SwitchedOff(SecurityFacts security) =>
+        SecurityLines(security).Where(line => line.Value == false).Select(line => line.Text).ToArray();
+
+    private static (bool? Value, Phrase Text)[] SecurityLines(SecurityFacts security)
+    {
+        static (bool?, Phrase) Line(string key, bool? value) => (value, new Phrase(key,
+            new Phrase(value is null ? "Computer.StateUnknown" : value.Value ? "Computer.StateOn" : "Computer.StateOff")));
+        return
+        [
+            Line("Computer.SecureBoot", security.SecureBoot),
+            Line("Computer.Tpm", security.Tpm),
+            Line("Computer.MemoryIntegrity", security.MemoryIntegrity)
+        ];
     }
 
     private static PartCard Devices(ComputerFacts facts)
@@ -349,14 +359,19 @@ public static class ComputerReport
             return Unreadable(ComputerPart.Devices);
         }
 
-        // A device somebody switched off on purpose is listed, but it is not a fault.
-        var broken = problems.Count(problem => problem.Code != DisabledByUser);
+        var broken = Broken(problems).Count;
         return new PartCard(ComputerPart.Devices, broken > 0 ? PartState.Problem : PartState.Good,
             broken > 0 ? new Phrase("Computer.DeviceCount", broken) : new Phrase("Computer.DevicesFine"),
-            problems.Select(problem => new Phrase("Computer.Device",
-                problem.Name is { } name ? name : new Phrase("Computer.DeviceUnnamed"), Explain(problem.Code))).ToArray(),
+            problems.Select(Describe).ToArray(),
             null, problems.Count > 0 ? new PartLink("Computer.Link.DeviceManager", "devmgmt.msc") : null);
     }
+
+    /// <summary>A device somebody switched off on purpose is listed, but it is not a fault.</summary>
+    internal static IReadOnlyList<DeviceProblem> Broken(IEnumerable<DeviceProblem> problems) =>
+        problems.Where(problem => problem.Code != DisabledByUser).ToArray();
+
+    internal static Phrase Describe(DeviceProblem problem) => new("Computer.Device",
+        problem.Name is { } name ? name : new Phrase("Computer.DeviceUnnamed"), Explain(problem.Code));
 
     private static Phrase Explain(int code) => ExplainedCodes.Contains(code)
         ? new Phrase("Computer.Code." + code)

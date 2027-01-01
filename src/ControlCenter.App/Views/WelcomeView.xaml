@@ -1,0 +1,236 @@
+<UserControl x:Class="ControlCenter.App.Views.WelcomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:app="clr-namespace:ControlCenter.App.Platform"
+             xmlns:views="clr-namespace:ControlCenter.App.Views"
+             Background="{DynamicResource App.Window}">
+    <UserControl.Resources>
+        <!-- A row of large tiles of which one is chosen. Arrow keys move the choice. -->
+        <Style x:Key="Tiles" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,-10,0" />
+            <Setter Property="DisplayMemberPath" Value="" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ItemsPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Margin" Value="0,0,10,0" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Tile" Background="{DynamicResource App.CardRaised}" BorderBrush="{DynamicResource App.Border}"
+                                            BorderThickness="2" CornerRadius="11" Padding="12,13">
+                                        <ContentPresenter HorizontalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource App.Muted}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Tile" Property="Background" Value="{DynamicResource App.AccentSoft}" />
+                                            <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource App.Accent}" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource App.Foreground}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Mark" TargetType="Border">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="5" />
+            <Setter Property="CornerRadius" Value="2.5" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="Background" Value="{DynamicResource App.Track}" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel MaxWidth="760" Margin="32,18,32,22">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,22">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{Binding StepText}" Style="{StaticResource Text.Muted}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <Border Style="{StaticResource Mark}" Background="{DynamicResource App.Accent}" />
+                <Border>
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Mark}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPastLook}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource App.Accent}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+                <Border>
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Mark}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsFindings}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource App.Accent}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Image Width="40" Height="40" Source="pack://application:,,,/Lumenox;component/Resources/Brand/Lumenox-icon.png" />
+                <TextBlock Text="Lumenox" Style="{StaticResource Text.Heading}" FontSize="18" Margin="12,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+        </DockPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button x:Name="NextButton" DockPanel.Dock="Right" Content="{Binding NextText}" Command="{Binding NextCommand}" IsDefault="True"
+                    Style="{StaticResource Button.Primary}" Padding="22,10" Margin="0" AutomationProperties.HelpText="{Binding StepTitle}" />
+            <Button DockPanel.Dock="Right" Content="{app:T Welcome.Back}" Command="{Binding BackCommand}" Style="{StaticResource Button.Base}"
+                    Padding="18,10" Visibility="{Binding IsPastLook, Converter={StaticResource Visible}}" IsEnabled="{Binding CanGoBack}" />
+            <Button Content="{app:T Welcome.Skip}" Command="{Binding SkipCommand}" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Left"
+                    Foreground="{DynamicResource App.Muted}" Visibility="{Binding CanSkip, Converter={StaticResource Visible}}" />
+        </DockPanel>
+
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+            <TextBlock Text="{Binding StepTitle}" Style="{StaticResource Text.Title}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding StepBody}" Style="{StaticResource Text.Muted}" FontSize="13" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <!-- The bar gets its own strip beside the cards. -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-18,0" Padding="0,0,18,0">
+            <Grid>
+                <!-- 1: language and look -->
+                <StackPanel app:Motion.Enter="True" Visibility="{Binding IsLook, Converter={StaticResource Visible}}">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{app:T Settings.Language}" Style="{StaticResource Text.Heading}" Margin="0,0,0,10" />
+                            <ListBox ItemsSource="{Binding Settings.Languages}" SelectedItem="{Binding Settings.Language, Mode=TwoWay}"
+                                     Style="{StaticResource Tiles}" AutomationProperties.Name="{app:T Settings.Language}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{app:T Settings.Theme}" Style="{StaticResource Text.Heading}" Margin="0,0,0,10" />
+                            <ListBox ItemsSource="{Binding Settings.Themes}" SelectedItem="{Binding Settings.Theme, Mode=TwoWay}"
+                                     Style="{StaticResource Tiles}" AutomationProperties.Name="{app:T Settings.Theme}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <ui:SymbolIcon x:Name="Glyph" Symbol="Desktop24" FontSize="26" Margin="0,2,0,8"
+                                                           Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Value}" Value="light">
+                                                <Setter TargetName="Glyph" Property="Symbol" Value="WeatherSunny24" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Value}" Value="dark">
+                                                <Setter TargetName="Glyph" Property="Symbol" Value="WeatherMoon24" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <DockPanel Margin="0,18,0,0">
+                                <views:AccentPicker DockPanel.Dock="Right" DataContext="{Binding Settings}" />
+                                <TextBlock Text="{app:T Settings.Accent}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 2: scan -->
+                <ItemsControl app:Motion.Enter="True" ItemsSource="{Binding Checks}" Focusable="False"
+                              Visibility="{Binding IsScan, Converter={StaticResource Visible}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Left" Width="38" Height="38" Margin="0,0,14,0">
+                                        <Border Style="{StaticResource IconBadge}" />
+                                        <ui:ProgressRing IsIndeterminate="True" Width="20" Height="20"
+                                                         Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" />
+                                        <ui:SymbolIcon x:Name="Glyph" Symbol="CheckmarkCircle24" FontSize="20" HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource App.Success}" />
+                                    </Grid>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource Text.State}"
+                                               Margin="12,0,0,0" VerticalAlignment="Center" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" />
+                                        <TextBlock Text="{Binding Body}" Style="{StaticResource Text.Muted}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding State}" Value="Running">
+                                    <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State}" Value="Failed">
+                                    <Setter TargetName="Glyph" Property="Symbol" Value="ErrorCircle24" />
+                                    <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource App.Warning}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- 3: what was found -->
+                <StackPanel app:Motion.Enter="True" Visibility="{Binding IsFindings, Converter={StaticResource Visible}}">
+                    <ItemsControl ItemsSource="{Binding Findings}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Style="{StaticResource IconBadge}" Margin="0,0,14,0" VerticalAlignment="Top">
+                                            <ui:SymbolIcon Symbol="{Binding Icon, Converter={StaticResource Icon}}" FontSize="20"
+                                                           Foreground="{DynamicResource App.Accent}" />
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" />
+                                            <TextBlock Text="{Binding Text}" Style="{StaticResource Text.Body}" Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding Advice}" Style="{StaticResource Text.Muted}" Margin="0,4,0,0"
+                                                       Visibility="{Binding Advice, Converter={StaticResource Visible}}" />
+                                            <Button Content="{Binding LinkText}" Command="{Binding LinkCommand}" Style="{StaticResource Button.Ghost}"
+                                                    Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Left" Margin="-10,4,0,-6" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding MoreText}" Style="{StaticResource Text.Muted}" Margin="4,4,0,0"
+                               Visibility="{Binding MoreText, Converter={StaticResource Visible}}" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

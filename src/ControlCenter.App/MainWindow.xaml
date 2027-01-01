@@ -3,6 +3,7 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:app="clr-namespace:ControlCenter.App.Platform"
+                 xmlns:views="clr-namespace:ControlCenter.App.Views"
                  Title="Lumenox" Width="1240" Height="820" MinWidth="1000" MinHeight="640"
                  WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="None" TextOptions.TextFormattingMode="Display"
@@ -98,9 +99,24 @@
             </DockPanel>
         </Grid>
 
+        <!-- First start. The title bar stays usable. -->
+        <views:WelcomeView Grid.Row="1" DataContext="{Binding Welcome}"
+                           Visibility="{Binding IsOpen, Converter={StaticResource Visible}}" />
+
         <!-- Toasts -->
         <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                      Margin="0,0,24,20" MaxWidth="420" Focusable="False">
+                      MaxWidth="420" Focusable="False">
+            <ItemsControl.Style>
+                <Style TargetType="ItemsControl">
+                    <Setter Property="Margin" Value="0,0,24,20" />
+                    <Style.Triggers>
+                        <!-- Above the buttons of the welcome, not on them. -->
+                        <DataTrigger Binding="{Binding Welcome.IsOpen}" Value="True">
+                            <Setter Property="Margin" Value="0,0,24,88" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ItemsControl.Style>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border x:Name="Toast" app:Motion.Enter="True" Background="{DynamicResource App.CardRaised}" BorderBrush="{DynamicResource App.Border}"

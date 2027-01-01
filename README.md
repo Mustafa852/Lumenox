@@ -22,6 +22,8 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 | **History** | Every tweak and power plan change with its date, old and new value, and an undo button for each. |
 | **Settings** | Theme, accent colour, language, start with Windows, tray behaviour and update mode. |
 
+The first start takes three steps: pick language and look, let Lumenox scan the PC (read-only and offline), and see the three most important things it found. It can be skipped, and opened again from Settings.
+
 ## Automatic updates
 
 Lumenox asks GitHub for the newest release when it starts and every four hours.
@@ -104,6 +106,7 @@ The application is licensed under MIT; third-party packages keep their own licen
 
 Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöneticisi ve geri alınabilir Windows ayarlarını tek pencerede toplayan ücretsiz, açık kaynaklı bir Windows kontrol merkezidir. Türkçe ve İngilizce, koyu ve açık tema.
 
+- **Karşılama:** ilk açılışta dil ve görünümü seçersin, Lumenox bilgisayarı tarar (yalnızca okur, internete çıkmaz) ve en önemli üç şeyi gösterir. Geçilebilir, Ayarlar'dan yeniden açılır.
 - **Genel bakış:** kaybedilen her puanı açıklayan sağlık puanı, işlemci/bellek/ekran kartı/disk göstergeleri, sistem bilgisi ve tek tıkla işlemler.
 - **Bilgisayarım:** her parça için bir kart; ekran kartı ve yonga seti sürücüsü, BIOS, bellek hızı, disk sağlığı, sorunlu aygıtlar ve güncellenecek programlar. İnternetten bakmak için önce izin ister.
 - **Oyun:** oyunları gerçekten yavaşlatan şeyleri bulur, değişecek her satırı önceden gösteren üç ayar paketi sunar, oyundan önce seçtiğin programları kapatıp sonra yeniden açar, ping, paket kaybı, fare hızı ve açılış süresini önce/sonra karşılaştırır.

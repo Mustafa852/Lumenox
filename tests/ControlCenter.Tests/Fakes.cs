@@ -282,16 +282,18 @@ internal sealed class FakeFans : ISensorControlService
 internal sealed class FakeDisplays : IDisplayControlService
 {
     public List<(string Id, int Value)> Brightness { get; } = new();
+    public Exception? Failure { get; set; }
+    public double RefreshRate { get; set; } = 60;
 
     public Task<IReadOnlyList<DisplayDescriptor>> DiscoverAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<DisplayDescriptor>>(
+        Failure is { } failure ? Task.FromException<IReadOnlyList<DisplayDescriptor>>(failure) : Task.FromResult<IReadOnlyList<DisplayDescriptor>>(
         [
             Display("one", "Left"),
             Display("two", "Right")
         ]);
 
-    private static DisplayDescriptor Display(string id, string name) =>
-        new(id, name, true, true, 50, 40, 2560, 1440, 60, true, false)
+    private DisplayDescriptor Display(string id, string name) =>
+        new(id, name, true, true, 50, 40, 2560, 1440, RefreshRate, true, false)
         {
             ConnectionType = "DisplayPort",
             SupportsBrightness = true,
@@ -476,7 +478,12 @@ internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChi
         ChipsetPackage = "8.03.25.247"
     };
 
-    public Task<ComputerFacts> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Desktop);
+    /// <summary>Null makes reading fail.</summary>
+    public ComputerFacts? Facts { get; set; } = Desktop;
+
+    public Task<ComputerFacts> ReadAsync(CancellationToken cancellationToken = default) => Facts is { } facts
+        ? Task.FromResult(facts)
+        : Task.FromException<ComputerFacts>(new InvalidOperationException("WMI is broken"));
 
     private Task<T> Answer<T>(T value)
     {

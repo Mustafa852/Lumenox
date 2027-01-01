@@ -31,6 +31,8 @@ public sealed class Shell : ObservableObject
         Dashboard = new DashboardViewModel(this);
         Game = new GameViewModel(this);
         Repair = new RepairViewModel(this);
+        Welcome = new WelcomeViewModel(this);
+        Welcome.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
 
         Pages = new ObservableCollection<PageViewModel>
         {
@@ -66,8 +68,10 @@ public sealed class Shell : ObservableObject
 
     public DialogViewModel Dialog { get; }
 
-    /// <summary>Keyboard focus stays out of the page while a question is open.</summary>
-    public bool IsContentEnabled => !Dialog.IsOpen;
+    public WelcomeViewModel Welcome { get; }
+
+    /// <summary>Keyboard focus stays out of the page while a question or the welcome is open.</summary>
+    public bool IsContentEnabled => !Dialog.IsOpen && !Welcome.IsOpen;
 
     public ToastViewModel Toasts { get; }
 
@@ -197,6 +201,7 @@ public sealed class Shell : ObservableObject
         }
 
         Settings.OnLanguageChanged();
+        Welcome.OnLanguageChanged();
         Updates.Refresh();
         Raise(nameof(LanguageButtonText));
     }
