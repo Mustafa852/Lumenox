@@ -1,0 +1,86 @@
+# Writes the winget manifest of a published version and tries it: download, install, find, uninstall. It sends nothing to winget.
+name: Check the winget package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A published version, for example 2.9.0
+        required: true
+  pull_request:
+    paths: ['packaging/winget/**', '.github/workflows/winget.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  manifest:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write and validate the manifest
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          $version = if ($env:REQUESTED) { $env:REQUESTED } else {
+            (Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:GITHUB_TOKEN" } 'https://api.github.com/repos/Mustafa852/Lumenox/releases/latest').tag_name.TrimStart('v') }
+          $folder = .\packaging\winget\New-Manifest.ps1 -Version $version -Output .\artifacts\winget
+          Get-ChildItem -LiteralPath $folder | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
+          winget validate --manifest $folder --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "winget does not accept the manifest ($LASTEXITCODE)." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "FOLDER=$folder" >> $env:GITHUB_ENV
+
+      # SmartScreen asks about an unsigned installer from a local manifest, and nobody is here to answer. For a package
+      # from its own catalogue winget marks the checked file as trusted (zone 2) and runs it with these switches.
+      # The same is done here; SmartScreen stays on.
+      - name: Download, install, find and remove it
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Lumenox\Lumenox.exe'
+          $downloads = Join-Path $env:RUNNER_TEMP 'winget-download'
+          function Invoke-Trial([string]$what, [string]$program, [string[]]$arguments) {
+            $out = Join-Path $env:RUNNER_TEMP "$what.txt"
+            $run = Start-Process $program -ArgumentList $arguments -PassThru -NoNewWindow -RedirectStandardOutput $out
+            $null = $run.Handle
+            $done = $run.WaitForExit(90000)
+            Get-Content -LiteralPath $out | Where-Object { $_ -match '\w' -and $_ -notmatch '[█▒]' }
+            if (-not $done) {
+              "--- $what is stuck. Running now:"
+              Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'winget|lumenox|smartscreen|unins|\.tmp$' } | ForEach-Object { "$($_.Name): $($_.CommandLine)" }
+              $run.Kill($true)
+              throw "$what did not finish."
+            }
+            if ($run.ExitCode -ne 0) { throw "$what ended with $($run.ExitCode)." }
+          }
+
+          winget settings --enable LocalManifestFiles
+          Invoke-Trial 'download' 'winget' 'download', '--manifest', $env:FOLDER, '--download-directory', $downloads, '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'
+          $setup = @(Get-ChildItem -LiteralPath $downloads -Filter *.exe)
+          if ($setup.Count -ne 1) { throw 'winget did not download one installer.' }
+          Set-Content -LiteralPath $setup[0].FullName -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=2'
+
+          Invoke-Trial 'install' $setup[0].FullName '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          $installed = (Get-Item -LiteralPath $app).VersionInfo.ProductVersion
+          "Installed: $installed"
+          if ($installed -notlike "$env:VERSION*") { throw "Expected $env:VERSION, found $installed." }
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{FCBBCE4C-BC92-4858-AE16-E6C0F7913425}_is1'
+          "Listed: $($entry.DisplayName), $($entry.DisplayVersion), $($entry.Publisher)"
+          if ($entry.DisplayVersion -ne $env:VERSION) { throw 'Windows lists another version.' }
+
+          Invoke-Trial 'uninstall' 'winget' 'uninstall', '--manifest', $env:FOLDER, '--silent', '--accept-source-agreements', '--disable-interactivity'
+          # The uninstaller goes on for a moment after it has answered.
+          for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $app); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path -LiteralPath $app) { throw 'The app is still there after the removal.' }
+          'Removed.'
+
+      - name: Keep the manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: winget-manifest
+          path: artifacts/winget

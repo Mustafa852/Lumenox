@@ -4,6 +4,18 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 
 [Türkçe açıklama aşağıda](#türkçe)
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/dashboard-light-en.webp">
+  <img src="docs/images/dashboard-dark-en.webp" alt="The overview: a drawing of the computer with the load of each part" width="100%">
+</picture>
+
+| | |
+| --- | --- |
+| <img src="docs/images/cleaner-dark-en.webp" alt="The cleaner with a size and a file count for every line"><br>**Cleaner:** see what would be deleted first | <img src="docs/images/network-dark-en.webp" alt="The network check with modem, provider and internet"><br>**Network:** find out where the trouble is |
+| <img src="docs/images/repair-dark-en.webp" alt="The repair tools, each with the trouble it helps with"><br>**Repair:** pick what is not working | <img src="docs/images/tweaks-dark-en.webp" alt="Windows settings with a switch each"><br>**Tweaks:** change Windows, undo any line |
+
+The part names and loads on the first picture are examples.
+
 ## What it does
 
 | Page | What you get |
@@ -20,7 +32,7 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 | **Cleaner** | Temporary files, browser and shader caches, thumbnails, crash dumps and the Recycle Bin. Every line opens to show which program left the files, how many and where, and each can be left out. Afterwards it says what was deleted and what stayed because it was in use. Memory relief. |
 | **Network** | A connection check that says where a problem sits: at the modem, at the provider or further out. Speed test with the delay under load, a comparison of DNS servers that can be changed and undone, and the programs that use the connection. |
 | **Repair** | A read-only check of twelve things, and sixteen repairs for Windows, devices, drives and games: system files, Windows Update, search, sound, printing, icons, the clock and more. Each one says when it helps, what it does and how long it takes. |
-| **Tweaks** | 32 Windows settings (appearance, taskbar, Explorer, privacy, gaming, input, system) and power plans. |
+| **Tweaks** | More than 30 Windows settings (appearance, taskbar, Explorer, privacy, gaming, input, system) and power plans. |
 | **History** | Every tweak and power plan change with its date, old and new value, and an undo button for each. |
 | **Settings** | Theme, accent colour, motion, language, start with Windows, tray behaviour and update mode. |
 | **Search** | Ctrl+K finds every page, setting and repair. |
@@ -76,6 +88,10 @@ dotnet publish .\src\ControlCenter.App\ControlCenter.App.csproj `
 
 The version must be higher than the previous one. Keep the three asset names unchanged; the updater looks for them.
 
+## winget
+
+`packaging/winget/New-Manifest.ps1` writes the package description of a published version, and **Actions → Check the winget package** installs and removes it on a clean Windows. Lumenox is not in the winget catalogue yet.
+
 ## Release and code signing
 
 `CI` builds and checks every branch on Windows. `Build and publish Windows release` runs only for a version tag or when started by hand. SignPath is disabled by default. After SignPath Foundation approves the project, set the repository variable `SIGNPATH_ENABLED` to `true` and configure the SignPath secret/variables below; only then will Actions submit both `Lumenox.exe` and the Inno Setup installer for signing. Until then, any SignPath values that happen to be present are ignored. A configured Authenticode PFX remains an independent alternative. If no signer is configured, the tagged release is still published as unsigned and clearly labeled; Windows SmartScreen may show an unknown-publisher warning. Do not treat an unsigned build as signed.
@@ -111,6 +127,18 @@ The application is licensed under MIT; third-party packages keep their own licen
 
 Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöneticisi ve geri alınabilir Windows ayarlarını tek pencerede toplayan ücretsiz, açık kaynaklı bir Windows kontrol merkezidir. Türkçe ve İngilizce, koyu ve açık tema.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/dashboard-light-tr.webp">
+  <img src="docs/images/dashboard-dark-tr.webp" alt="Genel bakış: bilgisayarın çizimi ve parçaların yükü" width="100%">
+</picture>
+
+| | |
+| --- | --- |
+| <img src="docs/images/cleaner-dark-tr.webp" alt="Temizlik: her satırın boyutu ve dosya sayısı"><br>**Temizlik:** önce neyin silineceğini gör | <img src="docs/images/network-dark-tr.webp" alt="Ağ kontrolü: modem, sağlayıcı ve internet"><br>**Ağ:** sorunun nerede olduğunu bul |
+| <img src="docs/images/repair-dark-tr.webp" alt="Onarım araçları ve hangi dertte işe yaradıkları"><br>**Onarım:** çalışmayanı seç | <img src="docs/images/tweaks-dark-tr.webp" alt="Windows ayarları ve anahtarları"><br>**Özelleştirme:** Windows’u değiştir, istediğini geri al |
+
+İlk resimdeki parça adları ve değerler örnektir.
+
 - **Karşılama:** ilk açılışta dil ve görünümü seçersin, Lumenox bilgisayarı tarar (yalnızca okur, internete çıkmaz) ve en önemli üç şeyi gösterir. Geçilebilir, Ayarlar'dan yeniden açılır.
 - **Genel bakış:** bilgisayarın çizimi üzerinde canlı işlemci, bellek, ekran kartı ve disk değerleri; durumu tek cümleyle söyler.
 - **Bilgisayarım:** her parça için bir kart; ekran kartı ve yonga seti sürücüsü, BIOS, bellek hızı, disk sağlığı, sorunlu aygıtlar ve güncellenecek programlar. İnternetten bakmak için önce izin ister.
@@ -125,7 +153,7 @@ Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöne
 - **Arama:** Ctrl+K her sayfayı, ayarı ve aracı bulur.
 - **Basit ya da Uzman:** Basit görünüm en çok işe yarayanları gösterir, dışarıda kalanı yerinde söyler ve oradan açar. Arama ikisinde de her şeyi bulur.
 - **Herkes için:** Yalnız klavyeyle kullanılır, her şeyin ekran okuyucu için bir adı vardır ve Windows’un yüksek kontrast renklerine uyar.
-- **Özelleştirme:** 31 Windows ayarı ve güç planları. Her değişiklikten önce eski değer yedeklenir.
+- **Özelleştirme:** 30’dan fazla Windows ayarı ve güç planları. Her değişiklikten önce eski değer yedeklenir.
 - **Geçmiş:** yapılan her ayar ve güç planı değişikliği tarihi, eski ve yeni değeriyle listelenir; satır satır ya da topluca geri alınır.
 - **Otomatik güncelleme:** yeni sürüm yayınlanınca uygulama indirir, SHA-256 ile doğrular ve kendini günceller. Ayarlardan "Haber ver" veya "Denetleme" seçilebilir.
 
@@ -139,4 +167,4 @@ Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöne
 
 SignPath Foundation projeyi onaylayana kadar SignPath devre dışı kalır; `SIGNPATH_ENABLED` variable'ını eklemeyin veya `false` bırakın. Onaydan sonra bunu `true` yapın ve `SIGNPATH_API_TOKEN` secret'ı ile `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_APP_ARTIFACT_CONFIGURATION` ve `SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION` variable'larını ekleyin. SignPath açıkken gerekli değerlerden biri eksikse iş akışı anlaşılır bir hatayla durur. Yapılandırılmış Authenticode PFX bağımsız bir alternatif olarak kullanılabilir; hiçbiri ayarlı değilse sürüm açıkça imzasız yayımlanır ve SmartScreen uyarısı gösterebilir. İmza varmış gibi gösterilmez. Kod imzası SmartScreen veya antivirüs uyarısı olmayacağını garanti etmez.
 
-Mevcut `v1.0.0` sürümü imzasızdır. SignPath Foundation ilk başvuruyu projenin yeni olması nedeniyle onaylamadı ve Authenticode PFX yapılandırılmadı. SmartScreen bilinmeyen yayıncı uyarısı gösterebilir. Topluluk görünürlüğü arttıktan sonra tekrar başvurulabilir.
+Yayınlanan sürümler imzasızdır. SignPath Foundation ilk başvuruyu projenin yeni olması nedeniyle onaylamadı ve Authenticode PFX yapılandırılmadı. SmartScreen bilinmeyen yayıncı uyarısı gösterebilir. Topluluk görünürlüğü arttıktan sonra tekrar başvurulabilir.
