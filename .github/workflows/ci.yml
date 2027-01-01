@@ -104,8 +104,8 @@ jobs:
             if (-not $run.WaitForExit(60000)) { $run.Kill(); throw "The helper did not finish: $arguments" }
             $run.ExitCode
           }
-          $card = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object Status -eq 'Up' | Select-Object -First 1
-          if (-not $card) { $card = Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1 }
+          # Some runners have a second card that carries no addresses of its own.
+          $card = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).NetAdapter
           $id = ([guid]$card.InterfaceGuid).ToString('N')
           function Servers { (Get-DnsClientServerAddress -InterfaceIndex $card.ifIndex -AddressFamily IPv4).ServerAddresses -join ',' }
           $before = Servers
@@ -196,8 +196,14 @@ jobs:
           function Prepare {
             foreach ($id in $old.Keys) {
               winget uninstall --id $id @accept | Out-Null
+              # Some uninstallers go on after they have answered.
+              for ($i = 0; $i -lt 30; $i++) {
+                winget list --id $id --exact --accept-source-agreements --disable-interactivity | Out-Null
+                if ($LASTEXITCODE -ne 0) { break }
+                Start-Sleep -Seconds 1
+              }
               winget install --id $id --version $old[$id] --accept-package-agreements @accept | Out-Null
-              "$id $($old[$id]): $LASTEXITCODE"
+              if ($LASTEXITCODE -ne 0) { throw "$id $($old[$id]) could not be installed: $LASTEXITCODE" }
             }
           }
           Prepare
