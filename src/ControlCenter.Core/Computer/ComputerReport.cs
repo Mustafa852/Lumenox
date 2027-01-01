@@ -1,0 +1,368 @@
+namespace ControlCenter.Core.Computer;
+
+public enum ComputerPart
+{
+    Graphics,
+    Chipset,
+    Bios,
+    Processor,
+    Memory,
+    Disks,
+    Drivers,
+    Security,
+    Devices,
+    Programs
+}
+
+/// <summary>Ordered from what needs the user most to what needs nothing.</summary>
+public enum PartState
+{
+    Problem,
+    UpdateAvailable,
+    Attention,
+
+    /// <summary>A source did not answer, or none exists. Never shown as "up to date".</summary>
+    Unchecked,
+
+    /// <summary>The user has not allowed online checks.</summary>
+    NotAsked,
+    UpToDate,
+    Good
+}
+
+/// <summary>A text key with its values. A value may be another phrase or a date.</summary>
+public sealed record Phrase(string Key, params object[] Arguments);
+
+/// <param name="Address">A web address, a Windows settings page, or a Lumenox page as "page:Cleaner".</param>
+public sealed record PartLink(string TextKey, string Address);
+
+public sealed record PartCard(
+    ComputerPart Part,
+    PartState State,
+    Phrase Title,
+    IReadOnlyList<Phrase> Lines,
+    Phrase? Note = null,
+    PartLink? Link = null);
+
+/// <summary>Turns facts and answers into one card per part. Only states what was actually read.</summary>
+public static class ComputerReport
+{
+    /// <summary>Codes with their own explanation; others get a general one.</summary>
+    public static readonly int[] ExplainedCodes = [1, 10, 12, 14, 18, 19, 22, 24, 28, 31, 32, 37, 39, 43, 45, 48, 52];
+
+    private const int DisabledByUser = 22;
+    private const double LowSpacePercent = 15;
+    private static readonly PartLink WindowsUpdateLink = new("Computer.Link.WindowsUpdate", "ms-settings:windowsupdate-optionalupdates");
+
+    /// <param name="answers">Null while the user has not allowed online checks.</param>
+    public static IReadOnlyList<PartCard> Build(ComputerFacts facts, OnlineAnswers? answers)
+    {
+        // Nothing was asked yet: allowed, but the first answers are still on their way.
+        if (answers is { CheckedAt: null })
+        {
+            answers = null;
+        }
+
+        var cards = new List<PartCard>();
+        cards.AddRange(Graphics(facts, answers));
+        cards.Add(Chipset(facts, answers));
+        cards.Add(Bios(facts, answers));
+        cards.Add(Processor(facts));
+        cards.Add(Memory(facts));
+        cards.Add(Disks(facts));
+        cards.Add(Drivers(facts, answers));
+        cards.Add(Security(facts));
+        cards.Add(Devices(facts));
+        cards.Add(Programs(answers));
+        return cards.OrderBy(card => card.State).ToArray();
+    }
+
+    private static Phrase Plain(string text) => new("Computer.Plain", text);
+
+    private static PartCard Unreadable(ComputerPart part) =>
+        new(part, PartState.Unchecked, new Phrase("Computer.Part." + part), [], new Phrase("Computer.Unreadable"));
+
+    private static Phrase Installed(string version, DateOnly? date) => date is { } day
+        ? new Phrase("Computer.InstalledOn", version, day)
+        : new Phrase("Computer.Installed", version);
+
+    private static Phrase Newest(LatestDriver driver) => driver.Date is { } day
+        ? new Phrase("Computer.NewestOn", driver.Version, day)
+        : new Phrase("Computer.Newest", driver.Version);
+
+    private static PartState Compare(string installed, string newest) =>
+        Version.TryParse(installed, out var have) && Version.TryParse(newest, out var latest)
+            ? have >= latest ? PartState.UpToDate : PartState.UpdateAvailable
+            : PartState.Unchecked;
+
+    private static IEnumerable<PartCard> Graphics(ComputerFacts facts, OnlineAnswers? answers)
+    {
+        if (facts.Graphics is not { Count: > 0 } cards)
+        {
+            return [Unreadable(ComputerPart.Graphics)];
+        }
+
+        return cards.Select(card =>
+        {
+            var title = Plain(card.Name);
+            if (card.ErrorCode != 0)
+            {
+                return new PartCard(ComputerPart.Graphics, PartState.Problem, title, [Installed(card.DriverVersion, card.DriverDate)],
+                    Explain(card.ErrorCode), new PartLink("Computer.Link.DeviceManager", "devmgmt.msc"));
+            }
+
+            if (HardwareNames.IsNvidia(card.Name) && HardwareNames.NvidiaVersion(card.DriverVersion) is { } version)
+            {
+                var page = new PartLink("Computer.Link.Nvidia", "https://www.nvidia.com/Download/index.aspx");
+                var installed = Installed(version, card.DriverDate);
+                if (answers is null)
+                {
+                    return new PartCard(ComputerPart.Graphics, PartState.NotAsked, title, [installed], null, page);
+                }
+
+                return answers.Nvidia.TryGetValue(card.Name, out var latest)
+                    ? new PartCard(ComputerPart.Graphics, Compare(version, latest.Version), title, [installed, Newest(latest)],
+                        null, page with { Address = latest.Page })
+                    : new PartCard(ComputerPart.Graphics, PartState.Unchecked, title, [installed], new Phrase("Computer.NoAnswer", "NVIDIA"), page);
+            }
+
+            // AMD and Intel offer no version that can be looked up, so only Windows Update can say there is a newer one.
+            var maker = HardwareNames.IsAmd(card.Name)
+                ? new PartLink("Computer.Link.Amd", "https://www.amd.com/en/support/download/drivers.html")
+                : HardwareNames.IsIntel(card.Name) ? IntelLink : null;
+            return FromWindowsUpdate(ComputerPart.Graphics, title, [Installed(card.DriverVersion, card.DriverDate)], answers,
+                offer => offer.IsFor("Display"), PartState.Unchecked, new Phrase("Computer.AskMaker"), maker);
+        });
+    }
+
+    private static PartLink IntelLink => new("Computer.Link.Intel", "https://www.intel.com/content/www/us/en/support/detect.html");
+
+    /// <summary>"Nothing offered" is not proof of the newest version, so the caller chooses what it means.</summary>
+    private static PartCard FromWindowsUpdate(ComputerPart part, Phrase title, IReadOnlyList<Phrase> lines, OnlineAnswers? answers,
+        Func<OfferedDriver, bool> isMine, PartState whenNothingOffered, Phrase nothingOffered, PartLink? link)
+    {
+        if (answers is null)
+        {
+            return new PartCard(part, PartState.NotAsked, title, lines, null, link);
+        }
+
+        if (answers.WindowsUpdate is not { } offers)
+        {
+            return new PartCard(part, PartState.Unchecked, title, lines, new Phrase("Computer.NoAnswer", "Windows Update"), link ?? WindowsUpdateLink);
+        }
+
+        var mine = offers.Where(isMine).ToArray();
+        return mine.Length == 0
+            ? new PartCard(part, whenNothingOffered, title, lines, nothingOffered, link)
+            : new PartCard(part, PartState.UpdateAvailable, title,
+                mine.Select(offer => new Phrase("Computer.Offered", offer.Title)).Concat(lines).ToArray(), null, WindowsUpdateLink);
+    }
+
+    private static PartCard Chipset(ComputerFacts facts, OnlineAnswers? answers)
+    {
+        if (facts.Processor is not { } processor)
+        {
+            return Unreadable(ComputerPart.Chipset);
+        }
+
+        if (HardwareNames.AmdChipset(facts) is not var (socket, chipset))
+        {
+            return HardwareNames.IsIntel(processor.Name)
+                ? new PartCard(ComputerPart.Chipset, PartState.Unchecked, new Phrase("Computer.Part.Chipset"), [],
+                    new Phrase("Computer.IntelTool"), IntelLink)
+                : new PartCard(ComputerPart.Chipset, PartState.Unchecked, new Phrase("Computer.Part.Chipset"),
+                    facts.ChipsetPackage is { } package ? [new Phrase("Computer.Installed", package)] : [],
+                    new Phrase("Computer.ChipsetUnknown"),
+                    HardwareNames.IsAmd(processor.Name)
+                        ? new PartLink("Computer.Link.Amd", "https://www.amd.com/en/support/download/drivers.html") : null);
+        }
+
+        var title = Plain("AMD " + chipset);
+        var link = new PartLink("Computer.Link.Amd", AmdChipsetClient.PageFor(socket, chipset));
+        var lines = new List<Phrase>
+        {
+            facts.ChipsetPackage is { } version ? new Phrase("Computer.Installed", version) : new Phrase("Computer.ChipsetMissing")
+        };
+        if (answers is null)
+        {
+            return new PartCard(ComputerPart.Chipset, PartState.NotAsked, title, lines, null, link);
+        }
+
+        if (!answers.AmdChipsets.TryGetValue(chipset, out var latest))
+        {
+            return new PartCard(ComputerPart.Chipset, PartState.Unchecked, title, lines, new Phrase("Computer.NoAnswer", "AMD"), link);
+        }
+
+        lines.Add(Newest(latest));
+        return facts.ChipsetPackage is { } installed
+            ? new PartCard(ComputerPart.Chipset, Compare(installed, latest.Version), title, lines, null, link)
+            : new PartCard(ComputerPart.Chipset, PartState.Unchecked, title, lines, new Phrase("Computer.ChipsetFromWindows"), link);
+    }
+
+    private static PartCard Bios(ComputerFacts facts, OnlineAnswers? answers)
+    {
+        if (facts.Bios is not { } bios)
+        {
+            return Unreadable(ComputerPart.Bios);
+        }
+
+        var lines = new List<Phrase> { Installed(bios.Version, bios.Date) };
+        if (bios.Date is { } date)
+        {
+            var months = (DateTime.Today.Year - date.Year) * 12 + DateTime.Today.Month - date.Month
+                - (DateTime.Today.Day < date.Day ? 1 : 0);
+            lines.Add(months switch
+            {
+                < 1 => new Phrase("Computer.BiosNew"),
+                < 24 => new Phrase("Computer.BiosMonths", months),
+                _ => new Phrase("Computer.BiosYears", months / 12)
+            });
+        }
+
+        // Laptop makers publish firmware through Windows Update; board makers do not.
+        if (answers?.WindowsUpdate?.Where(offer => offer.IsFor("Firmware")).ToArray() is { Length: > 0 } offers)
+        {
+            return new PartCard(ComputerPart.Bios, PartState.UpdateAvailable, Title(),
+                offers.Select(offer => new Phrase("Computer.Offered", offer.Title)).Concat(lines).ToArray(), null, WindowsUpdateLink);
+        }
+
+        return new PartCard(ComputerPart.Bios, PartState.Unchecked, Title(), lines, new Phrase("Computer.BiosNote"),
+            HardwareNames.SupportPage(facts) is { } page ? new PartLink("Computer.Link.Support", page) : null);
+
+        Phrase Title() => facts.IsLaptop && facts.Model is { } model ? Plain($"{facts.Maker} {model}".Trim())
+            : facts.Board is { } board ? Plain(board.Model)
+            : new Phrase("Computer.Part.Bios");
+    }
+
+    private static PartCard Processor(ComputerFacts facts)
+    {
+        if (facts.Processor is not { } processor)
+        {
+            return Unreadable(ComputerPart.Processor);
+        }
+
+        var limited = processor.UsableThreads < processor.Threads;
+        return new PartCard(ComputerPart.Processor, limited ? PartState.Attention : PartState.Good, Plain(processor.Name),
+            [new Phrase("Computer.Cores", processor.Cores, processor.Threads)],
+            limited ? new Phrase("Computer.CoreLimit", processor.UsableThreads, processor.Threads) : null);
+    }
+
+    private static PartCard Memory(ComputerFacts facts)
+    {
+        if (facts.Memory is not { Count: > 0 } modules)
+        {
+            return Unreadable(ComputerPart.Memory);
+        }
+
+        var title = Plain($"{Formatting.Bytes(modules.Sum(module => module.Bytes))} {modules[0].Generation}".Trim());
+        var lines = modules.Select(module => module.RunningSpeed > 0
+            ? new Phrase("Computer.Module", Formatting.Bytes(module.Bytes), module.RunningSpeed, module.PartNumber ?? string.Empty)
+            : new Phrase("Computer.ModuleNoSpeed", Formatting.Bytes(module.Bytes), module.PartNumber ?? string.Empty)).ToArray();
+
+        // All modules run at one speed, and the slowest kit decides which. A laptop often cannot run faster.
+        var rated = modules.Min(module => Math.Max(module.Speed, HardwareNames.KitSpeed(module.PartNumber) ?? 0));
+        var running = modules.Min(module => module.RunningSpeed);
+        var slow = !facts.IsLaptop && running > 0 && running < rated * 0.95;
+        return new PartCard(ComputerPart.Memory, slow ? PartState.Attention : PartState.Good, title, lines,
+            slow ? new Phrase("Computer.MemorySlow", rated, running) : null);
+    }
+
+    private static PartCard Disks(ComputerFacts facts)
+    {
+        if (facts.Disks is not { Count: > 0 } disks)
+        {
+            return Unreadable(ComputerPart.Disks);
+        }
+
+        var lines = disks.Select(disk => new Phrase("Computer.Disk", disk.Name, new Phrase("Computer.DiskKind." + disk.Kind),
+            Formatting.Bytes(disk.Bytes), new Phrase("Computer.DiskHealth." + disk.Health))).ToList();
+        var title = new Phrase("Computer.DiskCount", disks.Count);
+        if (facts.SystemVolume is { } volume)
+        {
+            lines.Add(new Phrase("Computer.FreeSpace", volume.Name, Formatting.Bytes(volume.FreeBytes), Math.Round(volume.FreePercent)));
+        }
+
+        if (disks.Any(disk => disk.Health is DiskHealth.Warning or DiskHealth.Failing))
+        {
+            return new PartCard(ComputerPart.Disks, PartState.Problem, title, lines, new Phrase("Computer.DiskFailing"));
+        }
+
+        if (facts.SystemVolume is { FreePercent: < LowSpacePercent })
+        {
+            return new PartCard(ComputerPart.Disks, PartState.Attention, title, lines, new Phrase("Computer.DiskFull"),
+                new PartLink("Computer.Link.Cleaner", "page:Cleaner"));
+        }
+
+        return new PartCard(ComputerPart.Disks, disks.All(disk => disk.Health == DiskHealth.Healthy) ? PartState.Good : PartState.Unchecked, title, lines);
+    }
+
+    private static PartCard Drivers(ComputerFacts facts, OnlineAnswers? answers)
+    {
+        if (facts.Drivers is not { } drivers)
+        {
+            return Unreadable(ComputerPart.Drivers);
+        }
+
+        return FromWindowsUpdate(ComputerPart.Drivers, new Phrase("Computer.Part.Drivers"),
+            drivers.Select(driver => driver.Date is { } date
+                ? new Phrase("Computer.DriverOn", driver.Name, driver.Version, date)
+                : new Phrase("Computer.Driver", driver.Name, driver.Version)).ToArray(),
+            answers, offer => !offer.IsFor("Display") && !offer.IsFor("Firmware"),
+            PartState.Good, new Phrase("Computer.NothingOffered"), null);
+    }
+
+    private static PartCard Security(ComputerFacts facts)
+    {
+        if (facts.Security is not { } security)
+        {
+            return Unreadable(ComputerPart.Security);
+        }
+
+        bool?[] values = [security.SecureBoot, security.Tpm, security.MemoryIntegrity];
+        static Phrase State(bool? value) => new(value is null ? "Computer.StateUnknown" : value.Value ? "Computer.StateOn" : "Computer.StateOff");
+        return new PartCard(ComputerPart.Security,
+            values.Contains(false) ? PartState.Attention : values.Contains(null) ? PartState.Unchecked : PartState.Good,
+            new Phrase("Computer.Part.Security"),
+            [
+                new Phrase("Computer.SecureBoot", State(security.SecureBoot)),
+                new Phrase("Computer.Tpm", State(security.Tpm)),
+                new Phrase("Computer.MemoryIntegrity", State(security.MemoryIntegrity))
+            ],
+            values.Contains(false) ? new Phrase("Computer.SecurityNote") : null,
+            new PartLink("Computer.Link.Security", "windowsdefender:"));
+    }
+
+    private static PartCard Devices(ComputerFacts facts)
+    {
+        if (facts.Problems is not { } problems)
+        {
+            return Unreadable(ComputerPart.Devices);
+        }
+
+        // A device somebody switched off on purpose is listed, but it is not a fault.
+        var broken = problems.Count(problem => problem.Code != DisabledByUser);
+        return new PartCard(ComputerPart.Devices, broken > 0 ? PartState.Problem : PartState.Good,
+            broken > 0 ? new Phrase("Computer.DeviceCount", broken) : new Phrase("Computer.DevicesFine"),
+            problems.Select(problem => new Phrase("Computer.Device",
+                problem.Name is { } name ? name : new Phrase("Computer.DeviceUnnamed"), Explain(problem.Code))).ToArray(),
+            null, problems.Count > 0 ? new PartLink("Computer.Link.DeviceManager", "devmgmt.msc") : null);
+    }
+
+    private static Phrase Explain(int code) => ExplainedCodes.Contains(code)
+        ? new Phrase("Computer.Code." + code)
+        : new Phrase("Computer.Code.Other", code);
+
+    private static PartCard Programs(OnlineAnswers? answers)
+    {
+        var title = new Phrase("Computer.Part.Programs");
+        return answers switch
+        {
+            null => new PartCard(ComputerPart.Programs, PartState.NotAsked, title, []),
+            { Programs: null } => new PartCard(ComputerPart.Programs, PartState.Unchecked, title, [], new Phrase("Computer.NoAnswer", "winget")),
+            { Programs.Count: 0 } => new PartCard(ComputerPart.Programs, PartState.Good, title, [], new Phrase("Computer.ProgramsFine")),
+            _ => new PartCard(ComputerPart.Programs, PartState.UpdateAvailable, new Phrase("Computer.ProgramCount", answers.Programs.Count),
+                answers.Programs.Select(program => new Phrase("Computer.Program", program.Name, program.Installed, program.Available)).ToArray(),
+                new Phrase("Computer.ProgramsNote"))
+        };
+    }
+}

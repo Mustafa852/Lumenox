@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ControlCenter.Core.Computer;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
@@ -9,7 +10,7 @@ namespace ControlCenter.Tests;
 internal sealed class LocalizationTests
 {
     private static readonly Regex Literal = new(
-        "\"((?:App|Nav|Subtitle|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
+        "\"((?:App|Nav|Subtitle|Computer|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
         RegexOptions.Compiled);
 
     private static readonly Regex Markup = new(@"\{app:T ([A-Za-z0-9.]+)\}", RegexOptions.Compiled);
@@ -65,12 +66,17 @@ internal sealed class LocalizationTests
             keys.Add($"Cleaner.{kind}.Body");
         }
 
+        keys.AddRange(Enum.GetNames<ComputerPart>().Select(name => "Computer.Part." + name));
+        keys.AddRange(Enum.GetNames<PartState>().Select(name => "Computer.State." + name));
+        keys.AddRange(Enum.GetNames<DiskKind>().Select(name => "Computer.DiskKind." + name));
+        keys.AddRange(Enum.GetNames<DiskHealth>().Select(name => "Computer.DiskHealth." + name));
+        keys.AddRange(ComputerReport.ExplainedCodes.Select(code => "Computer.Code." + code));
         keys.AddRange(Enum.GetNames<TweakCategory>().Select(name => "Category." + name));
         keys.AddRange(Enum.GetNames<StartupSource>().Select(name => "Startup.Source." + name));
         keys.AddRange(new[] { "Temperature", "Load", "Fan", "Clock", "Power" }.Select(name => "Sensor." + name));
         keys.AddRange(new[] { "Game", "Night", "Standard", "Custom" }.Select(name => "Monitors.Profile." + name));
         keys.AddRange(SettingsViewModel.Accents.Select(accent => "Settings.Accent." + accent.Id));
-        foreach (var page in new[] { "Dashboard", "Monitors", "Hardware", "Processes", "Startup", "Cleaner", "Network", "Tweaks", "History", "Settings" })
+        foreach (var page in new[] { "Dashboard", "Computer", "Monitors", "Hardware", "Processes", "Startup", "Cleaner", "Network", "Tweaks", "History", "Settings" })
         {
             keys.Add("Nav." + page);
             keys.Add("Subtitle." + page);

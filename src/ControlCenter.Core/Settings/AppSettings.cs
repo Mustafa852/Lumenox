@@ -21,6 +21,9 @@ public sealed class AppSettings
     /// <summary>Before settings of the whole computer. Off by default because it takes a minute or two.</summary>
     public bool CreateRestorePoint { get; set; }
 
+    /// <summary>Lets the "My PC" page ask NVIDIA, AMD, Windows Update and winget. Off until the user agrees.</summary>
+    public bool AllowOnlineChecks { get; set; }
+
     public string UpdateMode { get; set; } = UpdateModes.Automatic;
 
     /// <summary>The last version Lumenox tried to install, which stops a failing update from looping.</summary>

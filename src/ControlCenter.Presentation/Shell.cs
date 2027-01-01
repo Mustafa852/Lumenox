@@ -24,6 +24,7 @@ public sealed class Shell : ObservableObject
         Cleaner = new CleanerViewModel(this);
         Startup = new StartupViewModel(this);
         History = new HistoryViewModel(this);
+        Computer = new ComputerViewModel(this);
         Tweaks = new TweaksViewModel(this);
         Hardware = new HardwareViewModel(this);
         Settings = new SettingsViewModel(this);
@@ -32,6 +33,7 @@ public sealed class Shell : ObservableObject
         Pages = new ObservableCollection<PageViewModel>
         {
             Dashboard,
+            Computer,
             Monitors,
             Hardware,
             new ProcessesViewModel(this),
@@ -80,6 +82,8 @@ public sealed class Shell : ObservableObject
     public StartupViewModel Startup { get; }
 
     public TweaksViewModel Tweaks { get; }
+
+    public ComputerViewModel Computer { get; }
 
     public HistoryViewModel History { get; }
 

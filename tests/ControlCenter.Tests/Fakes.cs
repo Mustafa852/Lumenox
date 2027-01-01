@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Computer;
 using ControlCenter.Core.Models;
 using ControlCenter.Core.Tweaks;
 using ControlCenter.Core.Updates;
@@ -354,9 +355,9 @@ internal sealed class FakeShell : IShellService
     public bool ExitRequested { get; private set; }
     public string? SavedText { get; private set; }
 
-    public void Open(string target)
-    {
-    }
+    public List<string> Opened { get; } = new();
+
+    public void Open(string target) => Opened.Add(target);
 
     public bool RestartAsAdministrator() => false;
 
@@ -369,4 +370,50 @@ internal sealed class FakeShell : IShellService
     }
 
     public Task FlushDnsAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+/// <summary>A desktop with an older NVIDIA driver, and every online source in one place.</summary>
+internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChipsetDrivers, IWindowsUpdateDrivers, IProgramUpdates
+{
+    private int _asked;
+
+    public int Asked => _asked;
+    public bool Offline { get; set; }
+
+    public static ComputerFacts Desktop { get; } = new()
+    {
+        WindowsBuild = 26100,
+        Maker = "Micro-Star International Co., Ltd.",
+        Board = new BoardFacts("Micro-Star International Co., Ltd.", "B550M PRO-VDH (MS-7C95)"),
+        Bios = new BiosFacts("2.P2", new DateOnly(2026, 8, 25)),
+        Processor = new ProcessorFacts("AMD Ryzen 5 5500", 6, 12, 12),
+        Memory = [new MemoryModule(8L << 30, "DDR4", "F4-3600C18-8GTZR", 3600, 3600), new MemoryModule(8L << 30, "DDR4", "F4-3600C18-8GTZR", 3600, 3600)],
+        Graphics = [new GraphicsCard("NVIDIA GeForce RTX 3050", "32.0.16.1010", new DateOnly(2026, 3, 1), 0)],
+        Disks = [new DiskFacts("Test SSD", DiskKind.SolidState, DiskHealth.Healthy, 500L << 30)],
+        SystemVolume = new VolumeFacts("C:", 200L << 30, 500L << 30),
+        Drivers = [new DeviceDriver("Realtek PCIe GbE", "1168.31", new DateOnly(2026, 3, 6))],
+        Problems = [],
+        Security = new SecurityFacts(true, true, true),
+        ChipsetPackage = "8.03.25.247"
+    };
+
+    public Task<ComputerFacts> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Desktop);
+
+    private Task<T> Answer<T>(T value)
+    {
+        Interlocked.Increment(ref _asked);
+        return Offline ? Task.FromException<T>(new HttpRequestException("no network")) : Task.FromResult(value);
+    }
+
+    public Task<LatestDriver> FindAsync(string card, bool isLaptop, int windowsBuild, CancellationToken cancellationToken = default) =>
+        Answer(new LatestDriver("621.47", new DateOnly(2026, 12, 1), "https://www.nvidia.com/en-us/drivers/details/1/"));
+
+    public Task<LatestDriver> FindAsync(string socket, string chipset, int windowsBuild, CancellationToken cancellationToken = default) =>
+        Answer(new LatestDriver("8.11.26.148", new DateOnly(2026, 12, 3), AmdChipsetClient.PageFor(socket, chipset)));
+
+    public Task<IReadOnlyList<OfferedDriver>> SearchAsync(CancellationToken cancellationToken = default) =>
+        Answer<IReadOnlyList<OfferedDriver>>([]);
+
+    public Task<IReadOnlyList<ProgramUpdate>> ListAsync(CancellationToken cancellationToken = default) =>
+        Answer<IReadOnlyList<ProgramUpdate>>([new ProgramUpdate("7-Zip", "7zip.7zip", "26.06", "26.07")]);
 }

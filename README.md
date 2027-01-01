@@ -9,6 +9,7 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 | Page | What you get |
 | --- | --- |
 | **Overview** | A health score that explains every lost point, CPU, memory, GPU and disk gauges, system information and one-click actions. |
+| **My PC** | One card per part: graphics card, chipset, BIOS, processor, memory, drives, network and sound drivers, security, devices with problems, and programs. Looks up newer versions once you allow it, and says so when something could not be checked. |
 | **Displays** | Brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR. Game, Night, Standard and your own profile, and brightness matching across screens. |
 | **Hardware** | Temperatures, loads, clocks, power and fan speeds, drive usage and a saveable text report. Optional manual fan control that returns to automatic when the PC gets hot. |
 | **Processes** | The apps using the most memory or CPU, with a way to end them. System processes are protected. |
@@ -80,7 +81,7 @@ Code signing identifies the publisher and can help reputation build over time. I
 
 ## Privacy
 
-Lumenox has no analytics or telemetry. It contacts GitHub to check for and download updates, and pings three addresses only when you run the latency test. Details: [privacy policy](PRIVACY.md).
+Lumenox has no analytics or telemetry. It contacts GitHub to check for and download updates, looks up driver and program versions only after you allow it, and pings three addresses only when you run the latency test. Details: [privacy policy](PRIVACY.md).
 
 ## Project structure
 
@@ -101,6 +102,7 @@ The application is licensed under MIT; third-party packages keep their own licen
 Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöneticisi ve geri alınabilir Windows ayarlarını tek pencerede toplayan ücretsiz, açık kaynaklı bir Windows kontrol merkezidir. Türkçe ve İngilizce, koyu ve açık tema.
 
 - **Genel bakış:** kaybedilen her puanı açıklayan sağlık puanı, işlemci/bellek/ekran kartı/disk göstergeleri, sistem bilgisi ve tek tıkla işlemler.
+- **Bilgisayarım:** her parça için bir kart; ekran kartı ve yonga seti sürücüsü, BIOS, bellek hızı, disk sağlığı, sorunlu aygıtlar ve güncellenecek programlar. İnternetten bakmak için önce izin ister.
 - **Ekranlar:** parlaklık, kontrast, keskinlik, ses, renk ön ayarı, giriş kaynağı, yenileme hızı ve HDR; Oyun, Gece, Standart ve Özel profiller.
 - **Donanım:** sıcaklık, yük, saat hızı, güç ve fan değerleri, rapor kaydetme ve sıcaklık yükselince otomatiğe dönen elle fan kontrolü.
 - **Süreçler ve başlangıç:** bilgisayarı neyin yorduğunu gör; açılış programlarını Görev Yöneticisi'ndeki gibi kapatıp aç.

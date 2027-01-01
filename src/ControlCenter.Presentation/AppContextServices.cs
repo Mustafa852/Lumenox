@@ -1,4 +1,5 @@
 using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Computer;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.Settings;
 using ControlCenter.Core.SystemTools;
@@ -35,5 +36,7 @@ public sealed class AppServices
     public required NetworkMonitor Network { get; init; }
     public required SystemInformation System { get; init; }
     public required UpdateManager Updates { get; init; }
+    public required IComputerInspector Computer { get; init; }
+    public required OnlineChecker Online { get; init; }
     public required string DataDirectory { get; init; }
 }

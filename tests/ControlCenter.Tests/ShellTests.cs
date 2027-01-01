@@ -1,3 +1,4 @@
+using ControlCenter.Core.Computer;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.Settings;
 using ControlCenter.Core.SystemTools;
@@ -21,6 +22,7 @@ internal sealed class ShellTests : IDisposable
     private readonly FakeProcesses _processes = new();
     private readonly FakeAppearance _appearance = new();
     private readonly FakeGitHub _github = new();
+    private readonly FakeComputer _computer = new();
     private readonly List<string> _launched = new();
 
     private sealed class FakeAppearance : IAppearanceHost
@@ -67,7 +69,9 @@ internal sealed class ShellTests : IDisposable
                     _launched.Add(string.Join(' ', start.ArgumentList));
                     return true;
                 }),
-            DataDirectory = _folder.Path
+            DataDirectory = _folder.Path,
+            Computer = _computer,
+            Online = new OnlineChecker(_computer, _computer, _computer, _computer, Path.Combine(_folder.Path, "online.json"))
         });
 
         // Say yes to every question, as the user would.
@@ -245,6 +249,52 @@ internal sealed class ShellTests : IDisposable
         await Until(() => shell.History.Items.Single().IsUndone);
         Assert.False(shell.History.HasAnyBackup);
         Assert.Equal<int?>(null, _registry.Number(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideFileExt"));
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Nothing_is_asked_online_before_the_user_allows_it()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Computer);
+        Assert.True(shell.Computer.NeedsConsent);
+        await shell.Computer.CheckCommand.ExecuteAsync();
+        Assert.Equal(0, _computer.Asked);
+        Assert.Equal("Kontrol edilmedi", shell.Computer.Items.First(item => item.Card.Part == ComputerPart.Graphics).State);
+
+        await shell.Computer.AllowCommand.ExecuteAsync();
+        Assert.Equal(4, _computer.Asked);
+        Assert.False(shell.Computer.NeedsConsent);
+        var card = shell.Computer.Items.First(item => item.Card.Part == ComputerPart.Graphics);
+        Assert.Equal("Güncelleme var", card.State);
+        Assert.Sequence(["Kurulu: 610.10 · 1 Mart 2026", "En yeni: 621.47 · 1 Aralık 2026"], card.Lines);
+        card.LinkCommand.Execute(null);
+        Assert.Equal("https://www.nvidia.com/en-us/drivers/details/1/", _windows.Opened.Last());
+
+        // The answers last a day, and switching off in the settings hides them again.
+        await shell.NavigateAsync(shell.Dashboard);
+        await shell.NavigateAsync(shell.Computer);
+        Assert.Equal(4, _computer.Asked);
+        shell.Settings.AllowOnlineChecks = false;
+        await shell.ActivateCurrentAsync();
+        Assert.True(shell.Computer.NeedsConsent);
+        Assert.Equal("Kontrol edilmedi", shell.Computer.Items.First(item => item.Card.Part == ComputerPart.Graphics).State);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Without_internet_the_page_says_so_and_keeps_working()
+    {
+        var shell = Build();
+        _computer.Offline = true;
+        await shell.NavigateAsync(shell.Computer);
+        await shell.Computer.AllowCommand.ExecuteAsync();
+        foreach (var part in new[] { ComputerPart.Graphics, ComputerPart.Chipset, ComputerPart.Drivers, ComputerPart.Programs })
+        {
+            Assert.Equal("Kontrol edilemedi", shell.Computer.Items.First(item => item.Card.Part == part).State);
+        }
+
+        Assert.Equal("Sorun görülmedi", shell.Computer.Items.First(item => item.Card.Part == ComputerPart.Memory).State);
         NoErrors(shell);
     }
 

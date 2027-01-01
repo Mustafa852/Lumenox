@@ -36,6 +36,16 @@ The window never runs elevated for these. For one request it starts `Lumenox.exe
 
 Known limit: Lumenox installs per user, so a program already running as that user could replace `Lumenox.exe` itself before the permission prompt appears. The prompt shows the publisher only once releases are signed.
 
+## My PC
+
+`WindowsComputerInspector` reads facts through WMI and the registry without elevation. `OnlineChecker` asks the sources at the same time, each with its own time limit, and keeps the answers in `online-check.json` for 24 hours. `ComputerReport` is pure: facts and answers in, one card per part out.
+
+- Anything that could not be read or asked is null. A null never becomes "up to date"; the card says it could not be checked.
+- "Nothing offered by Windows Update" is not shown as "up to date" either, because a maker may have a newer version.
+- NVIDIA's lookup is not documented and AMD's version is read from a web page. Either may change; the card then says so and links to the maker's page.
+- Motherboard makers block automatic BIOS queries. Lumenox does not work around that and links to the support page of the board. It never writes a BIOS.
+- No driver or program is downloaded or installed. Links open the maker's page, and one taken from an answer must be on `www.nvidia.com`.
+
 ## Updating
 
 `UpdateManager` compares the latest GitHub release tag with the assembly version, downloads the matching asset, verifies it against `SHA256SUMS.txt` and either starts the installer silently (`/VERYSILENT /RELAUNCH`) or swaps the files of a portable folder. The attempted version is remembered so a failing update cannot loop.

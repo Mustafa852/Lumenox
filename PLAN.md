@@ -51,6 +51,8 @@ Bitti sayılması için: her ayar için "uygula → geri al → ilk değerle ayn
 Parça başına bir kart. Her kartta tek bir durum:
 **Güncel · Güncelleme var · Kontrol edilemedi · Sorun var**
 
+Uygulanırken üç durum daha eklendi: sürümü olmayan parçalar için **Sorun görülmedi**, arıza olmayan ama bakılması iyi olacak şeyler için **Göz at**, internet izni verilmeden önce **Kontrol edilmedi**.
+
 | Parça | Gösterilecek | Güncellik nasıl anlaşılır |
 | --- | --- | --- |
 | Ekran kartı (NVIDIA) | Model, sürücü sürümü, tarih | NVIDIA'nın sürüm sorgusu. Denendi, çalışıyor; belgelenmemiş olduğu için bozulabilir |
@@ -67,9 +69,9 @@ Parça başına bir kart. Her kartta tek bir durum:
 
 **BIOS:** MSI, Gigabyte ve ASRock siteleri otomatik sorguyu engelledi; ASUS'ta denenen sorgu sonuç vermedi. Bu engeller aşılmaya çalışılmayacak. Kart sürümü, tarihi ve yaşı gösterir, tek tıkla modelin resmî destek sayfasını açar. Lumenox hiçbir zaman BIOS yazmaz: yarıda kalan bir BIOS güncellemesi anakartı bozabilir.
 
-- [ ] Sonuçlar 24 saat saklanır, "Şimdi kontrol et" düğmesi olur
-- [ ] Sürücü indirme yalnızca üreticinin resmî adresinden ve senin onayınla
-- [ ] `PRIVACY.md` yeni bağlantılarla güncellenir; ilk kontrolden önce izin istenir
+- [x] Sonuçlar 24 saat saklanır, "Şimdi kontrol et" düğmesi olur
+- [x] Sürücü indirme yalnızca üreticinin resmî adresinden ve senin onayınla (Lumenox indirmez, üreticinin sayfasını açar)
+- [x] `PRIVACY.md` yeni bağlantılarla güncellenir; ilk kontrolden önce izin istenir
 
 Bitti sayılması için: internet yokken veya bir site bozulduğunda sayfa çökmez, "kontrol edilemedi" der.
 

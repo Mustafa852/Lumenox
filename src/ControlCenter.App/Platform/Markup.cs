@@ -32,7 +32,10 @@ public sealed class TExtension : MarkupExtension
 public sealed class IconConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is string name && Enum.TryParse<SymbolRegular>(name, out var symbol) ? symbol : SymbolRegular.Info24;
+        // The library draws icons above U+FFFF, such as HardDrive24, as an unrelated letter.
+        value is string name && Enum.TryParse<SymbolRegular>(name, out var symbol) && (int)symbol <= char.MaxValue
+            ? symbol
+            : SymbolRegular.Info24;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();

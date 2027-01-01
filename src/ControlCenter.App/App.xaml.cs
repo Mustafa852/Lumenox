@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ControlCenter.App.Platform;
+using ControlCenter.Core.Computer;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.Settings;
 using ControlCenter.Core.SystemTools;
@@ -172,6 +173,10 @@ public partial class App : Application
             Network = new NetworkMonitor(),
             System = SystemInformation.Read(registry, build),
             Updates = updates,
+            Computer = new WindowsComputerInspector(registry, build),
+            Online = new OnlineChecker(
+                new NvidiaDriverClient(http), new AmdChipsetClient(http), new WindowsUpdateDrivers(), new WingetPrograms(),
+                Path.Combine(_dataDirectory, "online-check.json")),
             DataDirectory = _dataDirectory
         };
 
