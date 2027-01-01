@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
 using System.Runtime.InteropServices;
 using ControlCenter.Core.Games;
 using ControlCenter.Infrastructure;
@@ -6,6 +7,8 @@ using ControlCenter.Infrastructure;
 // Lets a program crash for real and expects the watcher to call and the report to name it.
 if (args is ["crash"])
 {
+    // Build servers start programs in a mode in which Windows ignores their crashes. Games are not started like that.
+    Console.WriteLine($"error mode was {SetErrorMode(0):X}");
     RaiseFailFastException(0, 0, 0);
 }
 
@@ -27,6 +30,8 @@ using (var game = Process.Start(Environment.ProcessPath!, "crash"))
         Console.WriteLine("The program did not end.");
         return 1;
     }
+
+    Console.WriteLine($"ended with {game.ExitCode:X8}");
 }
 
 var wasTold = await Task.WhenAny(told.Task, Task.Delay(TimeSpan.FromSeconds(45))) == told.Task;
@@ -39,7 +44,27 @@ foreach (var crash in records.Crashes ?? [])
 
 var found = CrashReport.Build(records).Games.SingleOrDefault(game => game.Name == "Check");
 Console.WriteLine(found is null ? "The crash was not found." : $"{found.Name}: {found.Cause}, times: {found.Count}");
-return wasTold && found is { Count: 1 } ? 0 : 1;
+if (wasTold && found is { Count: 1 })
+{
+    return 0;
+}
+
+// What Windows wrote instead.
+using (var log = new EventLogReader(new EventLogQuery("Application", PathType.LogName, "*[System[TimeCreated[timediff(@SystemTime) <= 180000]]]")))
+{
+    while (log.ReadEvent() is { } record)
+    {
+        using (record)
+        {
+            Console.WriteLine($"{record.TimeCreated:T} {record.ProviderName} {record.Id} {string.Join(" | ", record.Properties.Take(4).Select(item => item.Value))}");
+        }
+    }
+}
+
+return 1;
+
+[DllImport("kernel32.dll")]
+static extern uint SetErrorMode(uint mode);
 
 [DllImport("kernel32.dll")]
 static extern void RaiseFailFastException(nint record, nint context, uint flags);
