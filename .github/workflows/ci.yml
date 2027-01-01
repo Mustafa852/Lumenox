@@ -101,7 +101,7 @@ jobs:
             if (-not $run.WaitForExit(300000)) { $run.Kill(); throw "The helper did not finish: $arguments" }
             $run.ExitCode
           }
-          winget install --id $package --version 8.7.1 --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          winget install --id $package --version 8.9.8 --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
           if ($LASTEXITCODE -ne 0) { throw "The old version could not be installed: $LASTEXITCODE" }
           $old = Installed
 
