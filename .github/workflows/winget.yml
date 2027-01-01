@@ -73,7 +73,7 @@ jobs:
           "Listed: $($entry.DisplayName), $($entry.DisplayVersion), $($entry.Publisher)"
           if ($entry.DisplayVersion -ne $env:VERSION) { throw 'Windows lists another version.' }
 
-          Invoke-Trial 'uninstall' 'winget' 'uninstall', '--manifest', $env:FOLDER, '--silent', '--disable-interactivity'
+          Invoke-Trial 'uninstall' 'winget' 'uninstall', '--manifest', $env:FOLDER, '--silent', '--accept-source-agreements', '--disable-interactivity'
           # The uninstaller goes on for a moment after it has answered.
           for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $app); $i++) { Start-Sleep -Seconds 1 }
           if (Test-Path -LiteralPath $app) { throw 'The app is still there after the removal.' }
