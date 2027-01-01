@@ -294,11 +294,14 @@ jobs:
           ### What is in Lumenox
 
           - **Overview**: a health score that explains every lost point, live CPU, memory, GPU and disk gauges, and one-click actions.
+          - **My PC**: one card per part with BIOS, drivers, memory speed, drive health and problem devices, and a look for newer versions once you allow it.
+          - **Gaming**: finds what holds games back, offers three packages of settings that list every change first, closes the programs you pick, and measures before and after.
           - **Displays**: brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR, with Game, Night, Standard and your own profile.
           - **Hardware**: temperatures, loads, clocks and fan speeds, drive usage, a saveable report, and optional fan control that returns to automatic when it gets hot.
           - **Processes and startup**: see what uses the PC and switch off start-up programs the same way Task Manager does.
           - **Cleaner and network**: preview and clean temporary files and caches, relieve memory, watch speeds and test latency.
-          - **Tweaks**: more than twenty reversible Windows settings and power plans. Every old value is backed up first.
+          - **Repair**: Windows' own DISM and SFC, and a network reset. These cannot be undone and always ask first.
+          - **Tweaks and history**: about thirty reversible Windows settings and power plans. Every old value is backed up first and can be restored line by line.
           - **Turkish and English**, dark and light theme, and automatic updates verified with SHA-256.
 
           Sensor, DDC/CI, HDR and refresh-rate support depends on the computer, monitor, driver and Windows version.
