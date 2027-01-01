@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using ControlCenter.Core;
 using ControlCenter.Core.Localization;
 using ControlCenter.Presentation.Pages;
@@ -34,21 +33,14 @@ public sealed class Shell : ObservableObject
         Welcome = new WelcomeViewModel(this);
         Welcome.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
 
-        Pages = new ObservableCollection<PageViewModel>
-        {
-            Dashboard,
-            Computer,
-            Game,
-            Monitors,
-            Hardware,
-            new ProcessesViewModel(this),
-            Startup,
-            Cleaner,
-            new NetworkViewModel(this),
-            Repair,
-            Tweaks,
-            History
-        };
+        Groups =
+        [
+            new PageGroup(T, "Status", Dashboard, Computer, Hardware),
+            new PageGroup(T, "Performance", Game, new ProcessesViewModel(this), Startup),
+            new PageGroup(T, "Care", Cleaner, new NetworkViewModel(this), Repair, History),
+            new PageGroup(T, "Personal", Monitors, Tweaks)
+        ];
+        Pages = Groups.SelectMany(group => group.Pages).ToArray();
 
         _current = Dashboard;
         _current.IsSelected = true;
@@ -101,7 +93,11 @@ public sealed class Shell : ObservableObject
 
     public SettingsViewModel Settings { get; }
 
-    public ObservableCollection<PageViewModel> Pages { get; }
+    /// <summary>The sidebar.</summary>
+    public IReadOnlyList<PageGroup> Groups { get; }
+
+    /// <summary>Every page of the sidebar, from top to bottom.</summary>
+    public IReadOnlyList<PageViewModel> Pages { get; }
 
     public RelayCommand NavigateCommand { get; }
 
@@ -198,6 +194,11 @@ public sealed class Shell : ObservableObject
         foreach (var page in Pages)
         {
             page.OnLanguageChanged();
+        }
+
+        foreach (var group in Groups)
+        {
+            group.OnLanguageChanged();
         }
 
         Settings.OnLanguageChanged();

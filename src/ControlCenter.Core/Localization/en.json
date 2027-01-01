@@ -1,5 +1,9 @@
 {
   "App.Tagline": "Your PC, under control",
+  "NavGroup.Status": "Status",
+  "NavGroup.Performance": "Performance",
+  "NavGroup.Care": "Maintenance",
+  "NavGroup.Personal": "Personalisation",
   "Nav.Dashboard": "Dashboard",
   "Subtitle.Dashboard": "Your PC at a glance",
   "Nav.Computer": "My PC",

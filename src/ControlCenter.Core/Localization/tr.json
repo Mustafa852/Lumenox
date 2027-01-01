@@ -1,5 +1,9 @@
 {
   "App.Tagline": "Bilgisayarın, kontrol altında",
+  "NavGroup.Status": "Durum",
+  "NavGroup.Performance": "Performans",
+  "NavGroup.Care": "Bakım",
+  "NavGroup.Personal": "Kişiselleştirme",
   "Nav.Dashboard": "Genel bakış",
   "Subtitle.Dashboard": "Bilgisayarının durumu tek bakışta",
   "Nav.Computer": "Bilgisayarım",

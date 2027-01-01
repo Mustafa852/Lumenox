@@ -324,12 +324,7 @@ public partial class App : Application
         var pages = shell.Pages.Append(shell.Settings).ToArray();
         foreach (var (theme, language) in new[] { ("dark", "tr"), ("light", "en") })
         {
-            shell.Services.Text.SetLanguage(language);
-            foreach (var page in pages)
-            {
-                page.OnLanguageChanged();
-            }
-
+            shell.SetLanguage(language);
             _appearance!.Apply(theme, "aurora");
             CheckTheme(theme);
             foreach (var page in pages)
@@ -371,6 +366,17 @@ public partial class App : Application
             }
         }
 
+        // The smallest window, where the sidebar has to scroll to the last page.
+        var (width, height) = (_window!.Width, _window.Height);
+        (_window.Width, _window.Height) = (_window.MinWidth, _window.MinHeight);
+        foreach (var page in new[] { shell.Pages[0], shell.Pages[^1] })
+        {
+            await shell.NavigateAsync(page);
+            await Task.Delay(900);
+            Capture(Path.Combine(folder, $"small-{page.Key}.png"));
+        }
+
+        (_window.Width, _window.Height) = (width, height);
         foreach (var (theme, language) in new[] { ("dark", "tr"), ("light", "en") })
         {
             shell.Settings.Theme = shell.Settings.Themes.Single(option => option.Value == theme);

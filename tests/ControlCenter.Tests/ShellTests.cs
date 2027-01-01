@@ -697,5 +697,26 @@ internal sealed class ShellTests : IDisposable
         Assert.Equal<bool?>(true, new SettingsStore(folder).Current.WelcomeDone);
     }
 
+    [Test]
+    public async Task The_sidebar_holds_every_page_once_under_a_translated_heading()
+    {
+        var shell = Build();
+        Assert.Sequence(["Durum", "Performans", "Bakım", "Kişiselleştirme"], shell.Groups.Select(group => group.Title));
+        Assert.Equal(12, shell.Pages.Select(page => page.Key).Distinct().Count());
+        Assert.Sequence(shell.Groups.SelectMany(group => group.Pages).Select(page => page.Key), shell.Pages.Select(page => page.Key));
+
+        var raised = 0;
+        shell.Groups[0].PropertyChanged += (_, _) => raised++;
+        shell.SetLanguage("en");
+        Assert.True(raised > 0 && shell.Groups[0].Title == "Status");
+
+        // Exactly one entry is marked, whatever group it is in.
+        foreach (var page in shell.Pages.Append(shell.Settings))
+        {
+            await shell.NavigateAsync(page);
+            Assert.Equal(page, shell.Pages.Append(shell.Settings).Single(item => item.IsSelected));
+        }
+    }
+
     public void Dispose() => _folder.Dispose();
 }

@@ -8,6 +8,18 @@
                  WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="None" TextOptions.TextFormattingMode="Display"
                  Background="{DynamicResource App.Window}" Foreground="{DynamicResource App.Foreground}">
+    <ui:FluentWindow.Resources>
+        <DataTemplate x:Key="NavItem">
+            <Button Style="{StaticResource Button.Nav}" CommandParameter="{Binding}"
+                    Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    AutomationProperties.Name="{Binding Title}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="{Binding Icon, Converter={StaticResource Icon}}" FontSize="18" Margin="0,0,12,0" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </ui:FluentWindow.Resources>
     <Grid x:Name="Root" Background="{DynamicResource App.Window}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -52,17 +64,20 @@
                     </StackPanel>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                        <ItemsControl ItemsSource="{Binding Pages}" Focusable="False">
+                        <ItemsControl x:Name="Sidebar" ItemsSource="{Binding Groups}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource Button.Nav}" CommandParameter="{Binding}"
-                                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            AutomationProperties.Name="{Binding Title}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="{Binding Icon, Converter={StaticResource Icon}}" FontSize="18" Margin="0,0,12,0" />
-                                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Button>
+                                    <StackPanel>
+                                        <TextBlock x:Name="Heading" Text="{Binding Title}" Style="{StaticResource Text.Muted}" FontSize="11"
+                                                   FontWeight="SemiBold" Margin="12,10,0,4" />
+                                        <ItemsControl ItemsSource="{Binding Pages}" ItemTemplate="{StaticResource NavItem}" Focusable="False"
+                                                      AutomationProperties.Name="{Binding Title}" />
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
+                                            <Setter TargetName="Heading" Property="Margin" Value="12,0,0,4" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
