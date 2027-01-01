@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ControlCenter.Core.Computer;
+using ControlCenter.Core.Games;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
@@ -11,7 +12,7 @@ namespace ControlCenter.Tests;
 internal sealed class LocalizationTests
 {
     private static readonly Regex Literal = new(
-        "\"((?:App|Welcome|Nav|Subtitle|Computer|Game|Repair|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error|Updates|Advice|SideEffect)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
+        "\"((?:App|Welcome|Nav|Subtitle|Computer|Game|Repair|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error|Updates|Advice|SideEffect|Crash)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
         RegexOptions.Compiled);
 
     private static readonly Regex Markup = new(@"\{app:T ([A-Za-z0-9.]+)\}", RegexOptions.Compiled);
@@ -90,12 +91,14 @@ internal sealed class LocalizationTests
         }
 
         keys.AddRange(new[] { "Status", "Performance", "Care", "Personal" }.Select(name => "NavGroup." + name));
-        foreach (var section in new[] { "Bottlenecks", "Packages", "Prepare", "Measure" })
+        foreach (var section in new[] { "Bottlenecks", "Packages", "Crashes", "Prepare", "Measure" })
         {
             keys.Add("Nav.Game." + section);
             keys.Add($"Game.{section}.Hint");
         }
 
+        keys.AddRange(Enum.GetNames<CrashCause>().SelectMany(name => new[] { $"Crash.Cause.{name}.Title", $"Crash.Cause.{name}.Body", "Crash.Advice." + name }));
+        keys.AddRange(Enum.GetNames<CrashFixKind>().SelectMany(name => new[] { $"Crash.Fix.{name}.Title", $"Crash.Fix.{name}.Body" }));
         keys.AddRange(Enum.GetNames<BottleneckKind>().Select(name => $"Game.{name}.Title"));
         keys.AddRange(Enum.GetNames<BottleneckState>().Select(name => "Game.State." + name));
         keys.AddRange(Enum.GetNames<PackageKind>().SelectMany(name => new[] { $"Game.Package.{name}.Title", $"Game.Package.{name}.Body" }));

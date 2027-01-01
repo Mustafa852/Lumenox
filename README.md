@@ -12,6 +12,7 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 | **My PC** | One card per part: graphics card, chipset, BIOS, processor, memory, drives, network and sound drivers, security, devices with problems, and programs. Looks up newer versions once you allow it, and says so when something could not be checked. |
 | **Updates** | Installs newer versions of the programs and drivers you tick, through winget and Windows Update, with one permission prompt and a restore point first. Big version jumps, open programs and drivers start unticked. Firmware is never installed. |
 | **Gaming** | Finds what really holds games back (memory profile, single memory module, refresh rate, Windows on a hard disk, core limit, full disk). Three packages of settings that list every change first. Closes the programs you pick before a game and opens them again. Measures ping, packet loss, mouse rate and start-up time before and after. |
+| **Crashes** | On the Gaming page. Reads the crash records of Windows and of Unreal Engine games, names the likely reason and what it is based on, and offers fixes: let Steam check the files, clear prepared graphics data, update the Visual C++ runtime, or put the game's settings aside (they can come back). Nothing is fixed before you agree, and the records never leave your PC. |
 | **Displays** | Brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR. Game, Night, Standard and your own profile, and brightness matching across screens. |
 | **Hardware** | Temperatures, loads, clocks, power and fan speeds, drive usage and a saveable text report. Optional manual fan control that returns to automatic when the PC gets hot. |
 | **Processes** | The apps using the most memory or CPU, with a way to end them. System processes are protected. |
@@ -19,7 +20,7 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 | **Cleaner** | Scan temporary files, browser and shader caches, thumbnails, crash dumps and the Recycle Bin, then delete only what you tick. Memory relief. |
 | **Network** | Live download and upload speed, adapter details, a latency test and DNS flush. |
 | **Repair** | Windows' own DISM and SFC with progress and a readable result, and a network reset that writes your old addresses down first. |
-| **Tweaks** | 31 Windows settings (appearance, taskbar, Explorer, privacy, gaming, input, system) and power plans. |
+| **Tweaks** | 32 Windows settings (appearance, taskbar, Explorer, privacy, gaming, input, system) and power plans. |
 | **History** | Every tweak and power plan change with its date, old and new value, and an undo button for each. |
 | **Settings** | Theme, accent colour, language, start with Windows, tray behaviour and update mode. |
 

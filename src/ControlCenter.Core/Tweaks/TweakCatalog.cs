@@ -15,6 +15,7 @@ public static class TweakCatalog
     public const string GameModeId = "game-mode";
     public const string PowerPlanId = "power-plan";
     public const string GpuSchedulingId = "gpu-scheduling";
+    public const string CrashRecordsId = "crash-records-on";
 
     private const string Advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
     private const string Personalize = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
@@ -165,6 +166,11 @@ public static class TweakCatalog
         [
             Number(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0, 1)
         ]) { RequiresAdministrator = true, NotifiesShell = false },
+        // The service that writes crashes down. Some "optimizers" switch it off; 3 starts it only when something crashes.
+        new(CrashRecordsId, TweakCategory.System, "Bug24",
+        [
+            Number(@"SYSTEM\CurrentControlSet\Services\WerSvc", "Start", 3, 3)
+        ]) { RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true },
         new("background-apps-off", TweakCategory.System, "AppsList24",
         [
             new(Policies + "AppPrivacy", "LetAppsRunInBackground", RegistryData.DWord(2), null)

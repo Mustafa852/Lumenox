@@ -1,4 +1,5 @@
 using ControlCenter.Core.Computer;
+using ControlCenter.Core.Games;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.Settings;
 using ControlCenter.Core.SystemTools;
@@ -28,6 +29,7 @@ internal sealed class ShellTests : IDisposable
     private readonly FakeMeters _meters = new();
     private readonly FakeRepair _repair = new();
     private readonly FakeInstaller _installer = new();
+    private readonly FakeCrashes _crashes = new();
     private FakeMachine? _machine;
 
     private sealed class FakeAppearance : IAppearanceHost
@@ -64,6 +66,8 @@ internal sealed class ShellTests : IDisposable
             Measurer = new Measurer(_meters.PingAsync, _meters, _meters, TimeSpan.Zero, Path.Combine(_folder.Path, "measurements.json")),
             Repair = _repair,
             Installer = _installer,
+            Crashes = _crashes,
+            GameSettings = new GameSettingsFolder(Path.Combine(_folder.Path, "l")),
             Scheduling = new GpuScheduling(true, false),
             Startup = new StartupManager(_registry, Path.Combine(_folder.Path, "startup"), string.Empty),
             Autostart = new AutostartSetting(_registry, "Lumenox.exe"),
@@ -124,8 +128,8 @@ internal sealed class ShellTests : IDisposable
         NoErrors(shell);
         Assert.True(shell.Dashboard.SystemLines.Count == 8);
         Assert.Equal(2, shell.Monitors.Displays.Count);
-        // Recall exists only from 24H2 on; this computer is on 23H2.
-        Assert.Sequence(["recall-off"], TweakCatalog.All.Select(tweak => tweak.Id)
+        // Recall exists only from 24H2 on; this computer is on 23H2. Nobody switched its crash records off.
+        Assert.Sequence(["recall-off", TweakCatalog.CrashRecordsId], TweakCatalog.All.Select(tweak => tweak.Id)
             .Except(shell.Tweaks.Sections.SelectMany(section => section.Items).Select(item => item.Definition.Id)));
     }
 
@@ -838,6 +842,126 @@ internal sealed class ShellTests : IDisposable
         {
             Disks = [new DiskFacts("d", DiskKind.HardDisk, DiskHealth.Healthy, 1) { HoldsWindows = true }]
         })?.Fit);
+    }
+
+    private static readonly InstalledGame Ships = new("Ships", @"C:\Steam\steamapps\common\Ships", "77");
+
+    private static CrashRecord ShipCrash(DateTimeOffset at, string report) => new(at, "Ships-Win64-Shipping.exe", null) { Project = "Ships", Report = report };
+
+    [Test]
+    public async Task A_crash_is_fixed_only_after_a_yes_and_settings_come_back()
+    {
+        var old = _folder.File("l/Ships/Saved/Config/Windows/Game.ini", "mine");
+        _folder.File("l/Ships/Saved/SaveGames/1.sav", "progress");
+        var shader = _folder.File("l/D3DSCache/a.bin", "1234");
+        _crashes.Records = new CrashRecords([ShipCrash(DateTimeOffset.Now.AddHours(-1), "Out of video memory trying to allocate a texture")], [], [Ships]);
+        var shell = Build();
+        shell.Services.Settings.Current.ConfirmChanges = false;
+        await shell.NavigateAsync(shell.Game);
+        await shell.Game.SelectAsync(shell.Game.Crashes);
+        var page = shell.Game.Crashes;
+        var card = page.Cards.Single();
+        Assert.Equal(CrashCause.GraphicsMemory, card.Source.Cause);
+        Assert.Sequence([CrashFixKind.ShaderCache], card.Fixes.Where(line => line.IsSelected).Select(line => line.Fix.Kind));
+
+        // Asked even though questions are switched off; no means nothing happens.
+        foreach (var line in card.Fixes)
+        {
+            line.IsSelected = true;
+        }
+
+        _accept = false;
+        await card.FixCommand.ExecuteAsync();
+        Assert.True(File.Exists(shader) && File.Exists(old) && _windows.Opened.Count == 0, "changed without permission");
+
+        _accept = true;
+        await card.FixCommand.ExecuteAsync();
+        Assert.False(File.Exists(shader) || File.Exists(old), "not fixed");
+        Assert.Sequence(["steam://validate/77"], _windows.Opened);
+        Assert.True(File.Exists(Path.Combine(_folder.Path, "l/Ships/Saved/SaveGames/1.sav")), "a saved game was touched");
+        Assert.True(page.Cards.Single().AfterFix.Contains("kayıtlı çökme yok"), page.Cards.Single().AfterFix);
+        // Put aside once, so it is not offered again.
+        Assert.False(page.Cards.Single().Fixes.Any(line => line.Fix.Kind == CrashFixKind.GameSettings));
+
+        _folder.File("l/Ships/Saved/Config/Windows/Game.ini", "new");
+        await page.Aside.Single().RestoreCommand.ExecuteAsync();
+        Assert.Equal("mine", File.ReadAllText(old));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(_folder.Path, "l/Ships/Saved/Config.lumenox-new/Windows/Game.ini")));
+        Assert.False(page.HasAside);
+
+        _crashes.Records = _crashes.Records with { Crashes = [ShipCrash(DateTimeOffset.Now.AddMinutes(5), "Out of video memory")] };
+        await page.ScanCommand.ExecuteAsync();
+        Assert.True(page.Cards.Single().AfterFix.Contains("yine çöktü"), page.Cards.Single().AfterFix);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Only_a_new_crash_of_a_game_is_announced()
+    {
+        _crashes.Records = new CrashRecords([ShipCrash(DateTimeOffset.Now.AddDays(-1), "Fatal error!")], [], [Ships]);
+        var shell = Build();
+        var told = new List<string>();
+        shell.Game.Crashes.Found += told.Add;
+        await shell.Game.Crashes.CheckAsync();
+        Assert.Equal(0, told.Count);
+
+        var now = DateTimeOffset.Now.AddSeconds(1);
+        _crashes.Records = _crashes.Records with { Crashes = [new CrashRecord(now, "service.exe", @"C:\Windows\service.exe", "service.exe", null, 0xC0000005)] };
+        await shell.Game.Crashes.CheckAsync();
+        Assert.Equal(0, told.Count);
+
+        _crashes.Records = _crashes.Records with { Crashes = [ShipCrash(now, "Fatal error!")] };
+        await shell.Game.Crashes.CheckAsync();
+        await shell.Game.Crashes.CheckAsync();
+        Assert.Sequence(["Ships kapandı. Olası neden: oyunun kendisi. Ayrıntı ve çözüm için tıkla."], told);
+    }
+
+    [Test]
+    public async Task Unreadable_records_are_not_called_no_crashes()
+    {
+        _crashes.Records = new CrashRecords(null, [], []);
+        var shell = Build();
+        await shell.Game.SelectAsync(shell.Game.Crashes);
+        Assert.Equal(shell.Services.Text["Crash.Unknown"], shell.Game.Crashes.Summary);
+    }
+
+    [Test]
+    public async Task Switched_off_crash_records_are_pointed_out_and_can_come_back()
+    {
+        const string service = @"SYSTEM\CurrentControlSet\Services\WerSvc";
+        var root = Core.Abstractions.RegistryRoot.LocalMachine;
+        _registry.Write(root, service, "Start", Core.Abstractions.RegistryData.DWord(3));
+        var shell = Build();
+        Assert.False(shell.Services.Tweaks.Available.Any(tweak => tweak.Id == TweakCatalog.CrashRecordsId), "offered without need");
+
+        _registry.Write(root, service, "Start", Core.Abstractions.RegistryData.DWord(4));
+        _crashes.Records = new CrashRecords([], [], []) { IsRecording = false };
+        await shell.Game.SelectAsync(shell.Game.Crashes);
+        Assert.Equal(shell.Services.Text["Crash.NotRecorded"], shell.Game.Crashes.Summary);
+        Assert.True(shell.Game.Crashes.IsRecordingOff);
+
+        _accept = false;
+        await shell.Game.Crashes.RecordCommand.ExecuteAsync();
+        Assert.Equal<object?>(4, _registry.Read(root, service, "Start")?.Data);
+        _accept = true;
+        await shell.Game.Crashes.RecordCommand.ExecuteAsync();
+        Assert.Equal<object?>(3, _registry.Read(root, service, "Start")?.Data);
+        await shell.Services.Tweaks.SetAsync(TweakCatalog.CrashRecordsId, false);
+        Assert.Equal<object?>(4, _registry.Read(root, service, "Start")?.Data);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task The_runtime_is_updated_with_one_prompt()
+    {
+        _crashes.Records = new CrashRecords([new CrashRecord(DateTimeOffset.Now, "Ships.exe", @"C:\Steam\steamapps\common\Ships\Ships.exe", "VCRUNTIME140.dll", null, 0xC0000005)], [], [Ships]);
+        var shell = Build();
+        await shell.Game.SelectAsync(shell.Game.Crashes);
+        var card = shell.Game.Crashes.Cards.Single();
+        Assert.Equal(CrashCause.Runtime, card.Source.Cause);
+        await card.FixCommand.ExecuteAsync();
+        Assert.Sequence(["Microsoft.VCRedist.2015+.x64", "Microsoft.VCRedist.2015+.x86"], _installer.AsAdministrator);
+        NoErrors(shell);
     }
 
     public void Dispose() => _folder.Dispose();

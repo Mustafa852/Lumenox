@@ -62,6 +62,16 @@ Known limit: Lumenox installs per user, so a program already running as that use
 
 Start-up time is the gap between the first process of the kernel and `services.exe`. The exact boot log of Windows needs an administrator. Two measurements of the same start are not compared.
 
+## Crashes and the tray
+
+`CrashReader` only reads: the Application and System logs, the report folders of Unreal games, and the libraries of Steam and Epic. From an Unreal report it takes the error text and the program, not the user or computer name that are also in it. `CrashReport` is pure and decides which crashes belong to games and what probably caused them. What Windows and the driver saw at the same moment counts more than the name of a file.
+
+If the Windows Error Reporting service is switched off, nothing new is written down. The page says so instead of "no crashes", and can switch the service on again. That is the only service Lumenox touches, and a test makes sure it can only be switched on.
+
+`CrashWatcher` is called by Windows when a crash is logged and looks at the Unreal folders once a minute. `tests/CrashCheck` crashes a program for real; it refuses to run outside CI because that can open a window on the desktop.
+
+In the tray `QuietMode` gives memory back and asks Windows for the efficient cores and a low memory priority. The two-second timer stops, unless a fan is controlled by hand. The smoke test writes what this costs to `background.txt`.
+
 ## Advice
 
 `TweakAdvice` is pure: a setting and the facts of this computer in, "recommended", "optional" or "not recommended" with a reason out. Without the fact it returns nothing. Packages tick what the advice suggests until the user changes a tick; a setting that deletes data is never ticked. A side effect is the text `Tweak.<id>.SideEffect`, and a test requires one for every setting with a raised risk.

@@ -62,7 +62,10 @@ public sealed class TweakEngine
     /// GPU scheduling needs a card that supports it. Where the driver switched it on by itself the registry
     /// value is missing, and a switch would wrongly show it as off.
     /// </summary>
-    private bool IsOffered(TweakDefinition tweak) => tweak.Id != TweakCatalog.GpuSchedulingId
+    private bool IsOffered(TweakDefinition tweak) => tweak.Id == TweakCatalog.CrashRecordsId
+        // As Windows comes, this is on; it is only worth a line where somebody switched it off.
+        ? HasBackup(tweak.Id) || _registry.Read(tweak.Root, tweak.Changes[0].KeyPath, tweak.Changes[0].ValueName)?.Data is 4
+        : tweak.Id != TweakCatalog.GpuSchedulingId
         || HasBackup(tweak.Id)
         || _scheduling is { IsSupported: true }
             && (!_scheduling.IsEnabled || _registry.Read(tweak.Root, tweak.Changes[0].KeyPath, tweak.Changes[0].ValueName) is not null);

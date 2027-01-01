@@ -157,8 +157,8 @@ internal sealed class TweakTests : IDisposable
         var windows10 = Engine(19045).Available.Select(tweak => tweak.Id).ToArray();
         Assert.False(windows10.Contains("taskbar-align-left"));
         Assert.True(windows10.Contains("dark-mode"));
-        // Recall needs 24H2, and nothing is known about the graphics card here.
-        Assert.Sequence(["recall-off", TweakCatalog.GpuSchedulingId],
+        // Recall needs 24H2, nothing is known about the graphics card here, and crash records are not switched off.
+        Assert.Sequence(["recall-off", TweakCatalog.GpuSchedulingId, TweakCatalog.CrashRecordsId],
             TweakCatalog.All.Except(Engine().Available).Select(tweak => tweak.Id));
     }
 

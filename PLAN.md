@@ -98,6 +98,8 @@ Yaparken alınan kararlar:
 - [x] Menü gruplandı: Durum · Performans · Bakım · Kişiselleştirme. Küçük pencerede açık sayfa kendiliğinden görünür yere kayar.
 - [x] Bilgisayarım sayfasından güncelleme (kullanıcı istedi): program ve sürücüler seçmeli listeden, tek izinle ve geri yükleme noktasıyla kurulur. Riskli olanlar işaretsiz gelir, BIOS'a dokunulmaz.
 - [x] Yan etkiler ayrı satırda ve açık yazılır. Ayarlar ve paketler bu bilgisayarın parçalarına göre "öneriliyor / şart değil / önerilmiyor" der; okunamayan parça için bir şey söylemez.
+- [x] Oyun çökmeleri (kullanıcı istedi): Windows'un ve Unreal oyunların kayıtlarından olası neden bulunur, dayanağı yazılır, düzeltme yalnızca onayla yapılır. Lumenox tepsideyken çökme olursa haber verir. Kayıt hizmeti kapalıysa "çökme yok" demez.
+- [x] Tepside hafif çalışma: pencere gizlenince ölçüm durur, bellek geri verilir, işlemci ve bellek önceliği oyuna bırakılır. Bedeli her CI çalışmasında ölçülür.
 - [ ] Ctrl+K ile her ayarı ve sayfayı arama
 - [ ] Göstergelerde anlamlı renk: normal, dikkat, kritik. Şu an %46 da %100 de aynı renkte.
 - [ ] Basit / Uzman görünümü

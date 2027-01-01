@@ -14,6 +14,7 @@ public sealed class TrayIcon : IDisposable
     private readonly Action _show;
     private readonly NotifyIcon _icon;
     private readonly Icon? _image;
+    private Action? _onClick;
 
     public TrayIcon(Shell shell, Action show)
     {
@@ -29,6 +30,7 @@ public sealed class TrayIcon : IDisposable
                 _show();
             }
         };
+        _icon.BalloonTipClicked += (_, _) => (_onClick ?? _show)();
         T.LanguageChanged += OnLanguageChanged;
         Build();
     }
@@ -94,5 +96,16 @@ public sealed class TrayIcon : IDisposable
         }
     }
 
-    private void Balloon(string message, ToolTipIcon icon) => _icon.ShowBalloonTip(4000, "Lumenox", message, icon);
+    /// <param name="onClick">Runs when the user clicks the message.</param>
+    public void Tell(string message, Action onClick)
+    {
+        Balloon(message, ToolTipIcon.Warning);
+        _onClick = onClick;
+    }
+
+    private void Balloon(string message, ToolTipIcon icon)
+    {
+        _onClick = null;
+        _icon.ShowBalloonTip(4000, "Lumenox", message, icon);
+    }
 }

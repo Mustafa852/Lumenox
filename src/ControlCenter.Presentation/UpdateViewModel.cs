@@ -98,7 +98,7 @@ public sealed class UpdateViewModel : ObservableObject
     public void Refresh() => RaiseAll();
 
     /// <summary>A restart of Lumenox would leave the remaining updates of other programs undone.</summary>
-    private bool IsInstallingSoftware => _shell.Computer.Updates.IsRunning;
+    private bool IsInstallingSoftware => _shell.Computer.Updates.IsRunning || _shell.Game.Crashes.IsFixing;
 
     /// <summary>
     /// The check made when Lumenox starts. In automatic mode a new release is installed right away,

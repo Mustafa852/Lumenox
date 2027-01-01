@@ -10,6 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ControlCenter.App.Platform;
 using ControlCenter.Core.Computer;
+using ControlCenter.Core.Games;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.Settings;
 using ControlCenter.Core.SystemTools;
@@ -17,6 +18,7 @@ using ControlCenter.Core.Tweaks;
 using ControlCenter.Core.Updates;
 using ControlCenter.Infrastructure;
 using ControlCenter.Presentation;
+using ControlCenter.Presentation.Pages;
 using Microsoft.Win32;
 using Application = System.Windows.Application;
 
@@ -34,6 +36,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private DispatcherTimer? _ticker;
     private DispatcherTimer? _updateTimer;
+    private CrashWatcher? _crashes;
     private bool _sessionEnding;
     private bool _smokeTest;
 
@@ -103,6 +106,7 @@ public partial class App : Application
     {
         _ticker?.Stop();
         _updateTimer?.Stop();
+        _crashes?.Dispose();
         SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
         _tray?.Dispose();
         // Fans go back to automatic control before anything else can go wrong.
@@ -198,6 +202,8 @@ public partial class App : Application
                 TimeSpan.FromMilliseconds(250), Path.Combine(_dataDirectory, "measurements.json")),
             Repair = new RepairService(helper, registry),
             Installer = new SoftwareInstaller(helper),
+            Crashes = new CrashReader(registry, localData),
+            GameSettings = new GameSettingsFolder(localData),
             Scheduling = scheduling,
             DataDirectory = _dataDirectory
         };
@@ -216,6 +222,14 @@ public partial class App : Application
         var settings = shell.Services.Settings;
         _tray = new TrayIcon(shell, () => _window!.Reveal());
         SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
+        shell.Game.Crashes.Found += message => _tray.Tell(message, () =>
+        {
+            _window!.Reveal();
+            _ = ShowCrashesAsync();
+        });
+        shell.Settings.PropertyChanged += (_, _) => WatchCrashes();
+        WatchCrashes();
+        _window!.IsVisibleChanged += (_, _) => OnWindowShown(_window.IsVisible);
 
         _ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _ticker.Tick += async (_, _) => await GuardAsync(TickAsync);
@@ -238,8 +252,59 @@ public partial class App : Application
             shell.Services.Tweaks.Resume();
             return Task.CompletedTask;
         });
-        await shell.ActivateCurrentAsync();
+        if (_window.IsVisible)
+        {
+            await shell.ActivateCurrentAsync();
+        }
+
         await GuardAsync(shell.Updates.RunStartupCheckAsync);
+        if (!_window.IsVisible)
+        {
+            OnWindowShown(false);
+        }
+    }
+
+    /// <summary>In the tray nothing is drawn or measured, except for a fan that the user controls by hand.</summary>
+    private void OnWindowShown(bool shown)
+    {
+        if (shown)
+        {
+            _ticker?.Start();
+            QuietMode.Leave();
+        }
+        else if (!_shell!.Hardware.HasManualFan)
+        {
+            _ticker?.Stop();
+            // After the window is really gone.
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (!_window!.IsVisible)
+                {
+                    QuietMode.Enter();
+                }
+            }, DispatcherPriority.ApplicationIdle);
+        }
+    }
+
+    /// <summary>Follows the switch in the settings.</summary>
+    private void WatchCrashes()
+    {
+        if (!_shell!.Services.Settings.Current.NotifyCrashes)
+        {
+            _crashes?.Dispose();
+            _crashes = null;
+        }
+        else
+        {
+            _crashes ??= new CrashWatcher(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                () => Dispatcher.BeginInvoke(() => GuardAsync(_shell!.Game.Crashes.CheckAsync)));
+        }
+    }
+
+    private async Task ShowCrashesAsync()
+    {
+        await _shell!.NavigateAsync(_shell.Game);
+        await GuardAsync(() => _shell.Game.SelectAsync(_shell.Game.Crashes));
     }
 
     private Task TickAsync() => _shell!.OnTimerAsync(!_appearance!.IsWindowHidden);
@@ -335,6 +400,58 @@ public partial class App : Application
         updates.CloseCommand.Execute(null);
     }
 
+    /// <summary>The list of crashes with made-up games; no fix is started.</summary>
+    private async Task CaptureCrashesAsync(string folder, string theme)
+    {
+        var shell = _shell!;
+        var now = DateTimeOffset.Now;
+        var games = new[]
+        {
+            new InstalledGame("Example Ships", @"C:\Steam\steamapps\common\Example Ships", "10"),
+            new InstalledGame("Example Racer", @"C:\Steam\steamapps\common\Example Racer", "20")
+        };
+        await shell.Game.SelectAsync(shell.Game.Crashes);
+        shell.Game.Crashes.Show(CrashReport.Build(new CrashRecords(
+        [
+            new CrashRecord(now.AddHours(-2), "ExampleShips-Win64-Shipping.exe", @"C:\Steam\steamapps\common\Example Ships\ExampleShips\Binaries\Win64\ExampleShips-Win64-Shipping.exe")
+            {
+                Project = "ExampleShips", Report = "Unreal Engine is exiting due to D3D device being lost. (Error: 0x887A0006 - 'HUNG')"
+            },
+            new CrashRecord(now.AddDays(-3), "Racer.exe", @"C:\Steam\steamapps\common\Example Racer\Racer.exe", "RTSSHooks64.dll", null, 0xC0000005)
+        ], [new SystemEvent(now.AddHours(-2), SystemEventKind.GraphicsReset)], games)));
+        await Task.Delay(400);
+        Capture(Path.Combine(folder, $"{theme}-Game.Crashes.Found.png"));
+        // The switches at the end of the page.
+        FindScroller(_window!)?.ScrollToEnd();
+        await Task.Delay(200);
+        Capture(Path.Combine(folder, $"{theme}-Game.Crashes.End.png"));
+    }
+
+    /// <summary>Writes down what Lumenox costs while it only sits in the tray, after every page was open.</summary>
+    private async Task MeasureBackgroundAsync(string path)
+    {
+        using var process = Process.GetCurrentProcess();
+        string Memory()
+        {
+            process.Refresh();
+            return $"{process.WorkingSet64 >> 20} MB in use, {process.PrivateMemorySize64 >> 20} MB reserved";
+        }
+
+        var open = Memory();
+        _window!.Hide();
+        await Task.Delay(500);
+        QuietMode.Enter();
+        using var watcher = new CrashWatcher(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), () => { });
+        await Task.Delay(1000);
+        process.Refresh();
+        var before = process.TotalProcessorTime;
+        var clock = Stopwatch.StartNew();
+        await Task.Delay(TimeSpan.FromSeconds(10));
+        var tray = Memory();
+        var cost = (process.TotalProcessorTime - before) / clock.Elapsed / Environment.ProcessorCount * 100;
+        await File.WriteAllTextAsync(path, string.Create(CultureInfo.InvariantCulture, $"Open: {open}\nTray: {tray}, {cost:0.000} % processor\n"));
+    }
+
     /// <summary>
     /// Opens every page and saves a picture of it. XAML mistakes only surface when a view is built,
     /// so CI runs this on Windows. No update check is made and no setting is changed.
@@ -377,6 +494,8 @@ public partial class App : Application
                         await Task.Delay(600);
                         Capture(Path.Combine(folder, $"{theme}-{section.Key}.png"));
                     }
+
+                    await CaptureCrashesAsync(folder, theme);
 
                     await shell.Game.SelectAsync(shell.Game.Sections[0]);
                 }
@@ -422,11 +541,32 @@ public partial class App : Application
             }
         }
 
+        await MeasureBackgroundAsync(Path.Combine(folder, "background.txt"));
         bindingLog.Flush();
         PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingLog);
         // Shutdown keeps an earlier failure code if a handler already set one.
         _window!.AllowClose();
         Shutdown(0);
+    }
+
+    /// <summary>The one that holds the page; the sidebar has its own.</summary>
+    private static System.Windows.Controls.ScrollViewer? FindScroller(DependencyObject parent)
+    {
+        for (var i = VisualTreeHelper.GetChildrenCount(parent) - 1; i >= 0; i--)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is System.Windows.Controls.ScrollViewer { ScrollableHeight: > 0, IsVisible: true, DataContext: GameViewModel } found)
+            {
+                return found;
+            }
+
+            if (FindScroller(child) is { } deeper)
+            {
+                return deeper;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>A palette that did not switch, or lost library brushes, still renders without any error.</summary>

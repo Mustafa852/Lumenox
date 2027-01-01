@@ -7,13 +7,16 @@
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <PublishSingleFile>false</PublishSingleFile>
+    <!-- Small matters more than fast here: Lumenox sits in the tray while a game runs. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\brand\Lumenox.ico</ApplicationIcon>
     <RootNamespace>ControlCenter.App</RootNamespace>
     <AssemblyName>Lumenox</AssemblyName>
     <StartupObject>ControlCenter.App.Program</StartupObject>
-    <Version>2.6.0</Version>
+    <Version>2.7.0</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <Title>Lumenox</Title>
