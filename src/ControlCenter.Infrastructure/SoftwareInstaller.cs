@@ -32,12 +32,12 @@ public sealed class SoftwareInstaller(MachineTweakClient helper) : ISoftwareInst
             .Select(choice => choice.Id).ToHashSet();
     }, cancellationToken);
 
-    public async Task<UpdateResult> InstallAsUserAsync(string id)
+    public async Task<UpdateResult> InstallAsUserAsync(string id, Action<UpdateResult> report)
     {
         try
         {
             return UpdatePlan.IsProgramId(id)
-                ? UpdateResult.FromWinget(await Winget.UpgradeAsync(Winget.ForUser, id))
+                ? await Winget.UpgradeAsync(Winget.ForUser, id, report)
                 : new UpdateResult(UpdateOutcome.Failed);
         }
         catch (Win32Exception)
@@ -117,31 +117,59 @@ internal static class UpdateHost
             }
 
             var progress = new UpdateProgress { StartedAt = DateTimeOffset.Now };
+            var gate = new object();
+            void Report(string id, UpdateResult result)
+            {
+                // Several downloads report at once.
+                lock (gate)
+                {
+                    progress.Results[id] = result;
+                    StatusFile.Write(StatusPath, progress, isFinal: result.IsFinal);
+                }
+            }
+
             var winget = Winget.ForAdministrator();
-            var drivers = new WindowsUpdateInstaller();
-            foreach (var id in ids)
+            var drivers = ids.Where(UpdatePlan.IsDriverId).ToArray();
+            var installer = new WindowsUpdateInstaller();
+            foreach (var id in drivers)
+            {
+                Report(id, new UpdateResult(UpdateOutcome.Downloading));
+            }
+
+            // Waited for here, because the mutex belongs to this thread. Task.Run keeps the answers from needing it.
+            var fetching = Task.Run(() => installer.Download(drivers));
+            Task.Run(() => UpdateQueue.RunAsync(ids.Except(drivers).ToArray(), UpdateQueue.Lanes, IsStopped,
+                (id, stage) => winget is null ? Task.FromResult(new UpdateResult(UpdateOutcome.NoWinget)) : Winget.UpgradeAsync(winget, id, stage),
+                Report)).GetAwaiter().GetResult();
+
+            Exception? failure = null;
+            try
+            {
+                fetching.GetAwaiter().GetResult();
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+
+            // Drivers come last and one by one, when no other installer runs any more.
+            foreach (var id in drivers)
             {
                 if (IsStopped())
                 {
                     break;
                 }
 
-                progress.Results[id] = new UpdateResult(UpdateOutcome.Installing);
-                StatusFile.Write(StatusPath, progress, isFinal: false);
                 try
                 {
-                    // Waited for here, because the mutex belongs to this thread. Task.Run keeps the answer from needing it.
-                    progress.Results[id] = UpdatePlan.IsDriverId(id) ? drivers.Install(id)
-                        : winget is null ? new UpdateResult(UpdateOutcome.NoWinget)
-                        : UpdateResult.FromWinget(Task.Run(() => Winget.UpgradeAsync(winget, id)).GetAwaiter().GetResult());
+                    Report(id, new UpdateResult(UpdateOutcome.Installing));
+                    Report(id, failure is null ? Task.Run(() => installer.Install(id)).GetAwaiter().GetResult() : new UpdateResult(UpdateOutcome.Failed, failure.HResult));
                 }
                 catch (Exception exception)
                 {
                     // One that fails does not hold up the others.
-                    progress.Results[id] = new UpdateResult(UpdateOutcome.Failed, exception.HResult);
+                    Report(id, new UpdateResult(UpdateOutcome.Failed, exception.HResult));
                 }
-
-                StatusFile.Write(StatusPath, progress, isFinal: true);
             }
 
             return MachineResult.Done;
@@ -177,16 +205,23 @@ internal static class UpdateHost
 internal sealed class WindowsUpdateInstaller
 {
     private const int Succeeded = 2;
+    private readonly Dictionary<string, dynamic> _ready = new(StringComparer.OrdinalIgnoreCase);
     private dynamic? _session;
-    private dynamic? _offers;
 
-    public UpdateResult Install(string id)
+    /// <summary>Fetches all of them in one go, which Windows does side by side.</summary>
+    public void Download(IReadOnlyList<string> ids)
     {
-        _session ??= WindowsUpdateDrivers.Connect();
-        _offers ??= WindowsUpdateDrivers.Find(_session);
-        foreach (dynamic update in _offers)
+        if (ids.Count == 0)
         {
-            if (!string.Equals((string)update.Identity.UpdateID, id, StringComparison.OrdinalIgnoreCase)
+            return;
+        }
+
+        _session = WindowsUpdateDrivers.Connect();
+        dynamic wanted = NewList();
+        foreach (dynamic update in WindowsUpdateDrivers.Find(_session))
+        {
+            var id = (string)update.Identity.UpdateID;
+            if (!ids.Contains(id, StringComparer.OrdinalIgnoreCase)
                 || new OfferedDriver((string)update.Title, (string?)update.DriverClass ?? string.Empty, id) is { CanInstall: false })
             {
                 continue;
@@ -197,23 +232,45 @@ internal sealed class WindowsUpdateInstaller
                 update.AcceptEula();
             }
 
-            dynamic one = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.UpdateColl", throwOnError: true)!)!;
-            one.Add(update);
+            _ready[id] = update;
+            wanted.Add(update);
+        }
+
+        if (_ready.Count > 0)
+        {
             dynamic downloader = _session.CreateUpdateDownloader();
+            downloader.Updates = wanted;
+            downloader.Download();
+        }
+    }
+
+    public UpdateResult Install(string id)
+    {
+        if (!_ready.TryGetValue(id, out var update))
+        {
+            return new UpdateResult(UpdateOutcome.NotApplicable);
+        }
+
+        dynamic one = NewList();
+        one.Add(update);
+        if (!(bool)update.IsDownloaded)
+        {
+            // It did not arrive with the others; asked for alone, Windows says why.
+            dynamic downloader = _session!.CreateUpdateDownloader();
             downloader.Updates = one;
             dynamic download = downloader.Download();
             if ((int)download.ResultCode != Succeeded)
             {
                 return new UpdateResult(UpdateOutcome.Failed, (int)download.HResult);
             }
-
-            dynamic installer = _session.CreateUpdateInstaller();
-            installer.Updates = one;
-            dynamic result = installer.Install();
-            return (int)result.ResultCode != Succeeded ? new UpdateResult(UpdateOutcome.Failed, (int)result.HResult)
-                : new UpdateResult((bool)result.RebootRequired ? UpdateOutcome.RestartNeeded : UpdateOutcome.Done);
         }
 
-        return new UpdateResult(UpdateOutcome.NotApplicable);
+        dynamic installer = _session!.CreateUpdateInstaller();
+        installer.Updates = one;
+        dynamic result = installer.Install();
+        return (int)result.ResultCode != Succeeded ? new UpdateResult(UpdateOutcome.Failed, (int)result.HResult)
+            : new UpdateResult((bool)result.RebootRequired ? UpdateOutcome.RestartNeeded : UpdateOutcome.Done);
     }
+
+    private static dynamic NewList() => Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.UpdateColl", throwOnError: true)!)!;
 }

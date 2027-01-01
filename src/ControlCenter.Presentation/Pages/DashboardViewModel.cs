@@ -1,98 +1,117 @@
 using System.Collections.ObjectModel;
 using ControlCenter.Core;
 using ControlCenter.Core.Models;
+using ControlCenter.Core.Settings;
 using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
 
 namespace ControlCenter.Presentation.Pages;
 
-public sealed record FindingItem(string Message, string? ActionText, RelayCommand? Command)
+/// <param name="Detail">Why it matters, in a few words.</param>
+public sealed record FindingItem(string Message, string Detail, string? ActionText, RelayCommand? Command)
 {
     public bool HasAction => Command is not null;
 }
 
-public sealed record InfoLine(string Label, string Value);
+public enum FigureState
+{
+    Normal,
+    Attention,
+    Critical
+}
+
+/// <summary>One of the figures around the computer.</summary>
+public sealed class HomeFigure(StagePart part, RelayCommand open) : ObservableObject
+{
+    public StagePart Part { get; } = part;
+
+    public RelayCommand OpenCommand { get; } = open;
+
+    public string Title { get; private set; } = string.Empty;
+
+    public string Value { get; private set; } = "—";
+
+    public string Detail { get; private set; } = "—";
+
+    public FigureState State { get; private set; }
+
+    public string Spoken => $"{Title} {Value}, {Detail}";
+
+    /// <param name="percent">Null when it could not be measured.</param>
+    /// <param name="attention">From here on it is worth a look; above <paramref name="critical"/> it needs one.</param>
+    internal void Show(string title, double? percent, string detail, double attention = double.MaxValue, double critical = double.MaxValue)
+    {
+        var (value, state) = (percent is { } known ? $"{known:0}%" : "—",
+            percent >= critical ? FigureState.Critical : percent >= attention ? FigureState.Attention : FigureState.Normal);
+        if ((title, value, detail, state) != (Title, Value, Detail, State))
+        {
+            (Title, Value, Detail, State) = (title, value, detail, state);
+            RaiseAll();
+        }
+    }
+}
 
 public sealed class DashboardViewModel : PageViewModel
 {
+    /// <summary>Less than this is not worth anybody's time.</summary>
+    private const long WorthCleaning = 200L << 20;
+
     private IReadOnlyList<DisplayDescriptor> _displays = Array.Empty<DisplayDescriptor>();
     private int _enabledStartupEntries;
     private bool _gameModeOff;
     private string _findingsKey = string.Empty;
     private string _ratingKey = string.Empty;
+    private bool _isCalm = true;
     private bool _checked;
-    private bool _hasDrive;
 
     public DashboardViewModel(Shell shell) : base(shell, "Dashboard", "Home24")
     {
-        RelieveMemoryCommand = Command(() => Shell.Cleaner.RelieveMemoryAsync());
-        OpenCleanerCommand = Command(() => Shell.NavigateAsync(Shell.Cleaner));
-        BoostCommand = Command(BoostAsync);
-        FlushDnsCommand = Command(async () =>
-        {
-            await Services.Shell.FlushDnsAsync();
-            Shell.Toasts.Success(T["Network.DnsFlushed"]);
-        });
+        PlayMotionCommand = new RelayCommand(() => ChooseMotion(AnimationModes.On));
+        KeepStillCommand = new RelayCommand(() => ChooseMotion(AnimationModes.System));
+        HomeFigure Figure(StagePart part, Func<PageViewModel> page) => new(part, new RelayCommand(() => _ = Shell.NavigateAsync(page())));
+        Figures =
+        [
+            _cpu = Figure(StagePart.Processor, () => Shell.Hardware),
+            _memory = Figure(StagePart.Memory, () => Shell.Processes),
+            _gpu = Figure(StagePart.Graphics, () => Shell.Hardware),
+            _disk = Figure(StagePart.Disk, () => Shell.Cleaner)
+        ];
     }
 
-    public AsyncCommand RelieveMemoryCommand { get; }
+    private readonly HomeFigure _cpu;
+    private readonly HomeFigure _memory;
+    private readonly HomeFigure _gpu;
+    private readonly HomeFigure _disk;
 
-    public AsyncCommand OpenCleanerCommand { get; }
+    public IReadOnlyList<HomeFigure> Figures { get; }
 
-    public AsyncCommand BoostCommand { get; }
+    public RelayCommand PlayMotionCommand { get; }
 
-    public AsyncCommand FlushDnsCommand { get; }
+    public RelayCommand KeepStillCommand { get; }
+
+    /// <summary>Asked once: Windows is set to stand still, and Lumenox follows unless told otherwise.</summary>
+    public bool AsksForMotion => Services.Settings.Current is { Animations: AnimationModes.System, AnimationsAsked: false }
+        && Services.Appearance.IsWindowsStill;
+
+    public override StageScene Scene => StageScene.Home;
+
+    public override string Heading => T[IsScored ? "Dashboard.Heading." + _ratingKey[(_ratingKey.LastIndexOf('.') + 1)..] : "Dashboard.Heading.Checking"];
+
+    public override string Lead => !IsScored ? T["Dashboard.Checking"]
+        : Findings.Count == 0 ? T["Dashboard.AllGoodBody"]
+        : Findings.Count == 1 ? T[_isCalm ? "Dashboard.OneCalm" : "Dashboard.One"]
+        : T.Format(_isCalm ? "Dashboard.SomeCalm" : "Dashboard.Some", Findings.Count);
 
     public ObservableCollection<FindingItem> Findings { get; } = new();
-
-    public ObservableCollection<InfoLine> SystemLines { get; } = new();
 
     public int HealthScore { get; private set; } = 100;
 
     /// <summary>The score appears only once every check has run.</summary>
     public string HealthText => IsScored ? HealthScore.ToString() : "—";
 
-    public int HealthRing => IsScored ? HealthScore : 0;
-
-    public string HealthRating => T[IsScored ? _ratingKey : "Dashboard.Checking"];
-
     private bool IsScored => _ratingKey.Length > 0;
 
-    public bool HasFindings => Findings.Count > 0;
-
     public bool IsHealthy => IsScored && Findings.Count == 0;
-
-    public double CpuPercent { get; private set; }
-
-    public double MemoryPercent { get; private set; }
-
-    public double GpuPercent { get; private set; }
-
-    public string CpuText => Shell.Telemetry.Latest?.CpuUsagePercent is null ? "—" : $"{CpuPercent:0}%";
-
-    public string MemoryText => Shell.Telemetry.Latest?.MemoryPercent is null ? "—" : $"{MemoryPercent:0}%";
-
-    public string DiskText => _hasDrive ? $"{DiskPercent:0}%" : "—";
-
-    public string GpuText => HasGpuLoad ? $"{GpuPercent:0}%" : "—";
-
-    public double DiskPercent { get; private set; }
-
-    public string CpuDetail { get; private set; } = "—";
-
-    public string MemoryDetail { get; private set; } = "—";
-
-    public string GpuDetail { get; private set; } = "—";
-
-    public string DiskDetail { get; private set; } = "—";
-
-    public bool HasGpuLoad { get; private set; }
-
-    public IReadOnlyList<double> CpuHistory => Shell.Telemetry.Cpu.Values;
-
-    public IReadOnlyList<double> MemoryHistory => Shell.Telemetry.Memory.Values;
-
-    public IReadOnlyList<double> GpuHistory => Shell.Telemetry.Gpu.Values;
 
     public override async Task ActivateAsync()
     {
@@ -119,6 +138,16 @@ public sealed class DashboardViewModel : PageViewModel
             _checked = true;
             Update();
         }
+
+        // Only looks; it fills the drive of the drawing and says what could be cleaned.
+        await Shell.Cleaner.ActivateAsync();
+        Update();
+    }
+
+    private void ChooseMotion(string mode)
+    {
+        Shell.Settings.SetAnimations(mode);
+        Raise(nameof(AsksForMotion));
     }
 
     public override async Task TickAsync()
@@ -142,35 +171,30 @@ public sealed class DashboardViewModel : PageViewModel
             return;
         }
 
-        CpuPercent = snapshot.CpuUsagePercent ?? 0;
-        CpuDetail = snapshot.CpuTemperature is { } cpuTemperature
-            ? $"{cpuTemperature:0} °C"
-            : snapshot.ProcessorName ?? "—";
+        var unknown = T["Common.Unavailable"];
+        string Part(string? name, double? temperature) => string.Join(", ", new[]
+        {
+            name is null ? null : PartNames.Short(name), temperature is { } degrees ? $"{degrees:0} °C" : null
+        }.OfType<string>()) is { Length: > 0 } text ? text : unknown;
 
-        MemoryPercent = snapshot.MemoryPercent ?? 0;
-        MemoryDetail = snapshot.MemoryUsedBytes is { } used && snapshot.MemoryTotalBytes is { } total
-            ? $"{Formatting.Bytes(used)} / {Formatting.Bytes(total)}"
-            : "—";
-
-        HasGpuLoad = snapshot.GpuLoad is not null;
-        GpuPercent = snapshot.GpuLoad ?? 0;
-        GpuDetail = snapshot.GpuTemperature is { } gpuTemperature
-            ? $"{gpuTemperature:0} °C"
-            : snapshot.GpuName ?? T["Common.Unavailable"];
+        _cpu.Show(T["Gauge.Cpu"], snapshot.CpuUsagePercent, Part(snapshot.ProcessorName, snapshot.CpuTemperature));
+        _gpu.Show(T["Gauge.Gpu"], snapshot.GpuLoad, Part(snapshot.GpuName, snapshot.GpuTemperature));
+        // A busy processor or graphics card is doing its job; a full memory or drive is a problem.
+        _memory.Show(T["Gauge.Memory"], snapshot.MemoryPercent,
+            snapshot.MemoryUsedBytes is { } used && snapshot.MemoryTotalBytes is { } total
+                ? $"{Formatting.Bytes(used)} / {Formatting.Bytes(total)}"
+                : unknown, 80, 90);
+        Shell.Stage.Memory = snapshot.MemoryPercent ?? 0;
 
         var systemDrive = SystemDrive(snapshot);
-        _hasDrive = systemDrive is not null;
-        DiskPercent = systemDrive?.UsedPercent ?? 0;
-        DiskDetail = systemDrive is null
-            ? "—"
-            : T.Format("Dashboard.DiskFree", Formatting.Bytes(systemDrive.TotalBytes - systemDrive.UsedBytes));
+        _disk.Show(T["Gauge.Disk"], systemDrive?.UsedPercent, systemDrive is null ? unknown
+            : T.Format("Dashboard.DiskFree", Formatting.Bytes(systemDrive.TotalBytes - systemDrive.UsedBytes)), 85, 92);
 
         if (_checked)
         {
             UpdateHealth(snapshot, systemDrive);
         }
 
-        UpdateSystemLines(snapshot);
         RaiseAll();
     }
 
@@ -197,78 +221,46 @@ public sealed class DashboardViewModel : PageViewModel
         HealthScore = report.Score;
         _ratingKey = report.RatingKey;
 
-        var messages = report.Findings.Select(finding => (finding, Message: T.Format(finding.MessageKey, finding.Arguments))).ToArray();
-        var key = string.Join('|', messages.Select(item => item.Message));
+        _isCalm = report.Findings.All(finding => finding.Penalty < 15);
+        var rows = report.Findings.Select(finding => (T.Format(finding.MessageKey, finding.Arguments), T[finding.MessageKey + ".Body"], PageFor(finding.Action))).ToList();
+        if (Shell.Cleaner.ReclaimableBytes is var junk and >= WorthCleaning)
+        {
+            rows.Add((T.Format("Dashboard.Junk", Formatting.Bytes(junk)), T["Dashboard.Junk.Body"], Shell.Cleaner));
+        }
+
+        if (Services.Tweaks.Available.FirstOrDefault(tweak => tweak.Id == TweakCatalog.CrashRecordsId) is { } records && !Services.Tweaks.IsActive(records))
+        {
+            rows.Add((T["Dashboard.NoRecords"], T["Dashboard.NoRecords.Body"], Shell.Game));
+        }
+
+        var key = string.Join('|', rows.Select(row => row.Item1));
         if (key == _findingsKey)
         {
             return;
         }
 
         _findingsKey = key;
-        Replace(Findings, messages.Select(item => CreateFinding(item.Message, item.finding.Action)));
+        Replace(Findings, rows.Select(row => new FindingItem(row.Item1, row.Item2, row.Item3 is null ? null : T["Dashboard.Look"],
+            row.Item3 is not { } page ? null : new RelayCommand(() => _ = OpenAsync(page)))));
     }
 
-    private FindingItem CreateFinding(string message, HealthAction action)
+    private async Task OpenAsync(PageViewModel page)
     {
-        PageViewModel? page = action switch
+        await Shell.NavigateAsync(page);
+        if (page == Shell.Game)
         {
-            HealthAction.OpenCleaner => Shell.Cleaner,
-            HealthAction.OpenHardware => Shell.Hardware,
-            HealthAction.OpenMonitors => Shell.Monitors,
-            HealthAction.OpenStartup => Shell.Startup,
-            HealthAction.OpenTweaks => Shell.Tweaks,
-            _ => null
-        };
-
-        if (action == HealthAction.RelieveMemory)
-        {
-            return new FindingItem(message, T["Dashboard.FreeMemory"], new RelayCommand(() => RelieveMemoryCommand.Execute(null)));
+            await Shell.Game.SelectAsync(Shell.Game.Crashes);
         }
-
-        return page is null
-            ? new FindingItem(message, null, null)
-            : new FindingItem(message, T["Common.Review"], new RelayCommand(() => _ = Shell.NavigateAsync(page)));
     }
 
-    private void UpdateSystemLines(HardwareSnapshot snapshot)
+    private PageViewModel? PageFor(HealthAction action) => action switch
     {
-        var system = Services.System;
-        var lines = new[]
-        {
-            new InfoLine(T["System.Os"], system.OperatingSystem),
-            new InfoLine(T["System.Device"], system.Device ?? "—"),
-            new InfoLine(T["System.Processor"], snapshot.ProcessorName ?? "—"),
-            new InfoLine(T["System.Graphics"], snapshot.GpuName ?? "—"),
-            new InfoLine(T["System.Memory"], snapshot.MemoryTotalBytes is { } total ? Formatting.Bytes(total) : "—"),
-            new InfoLine(T["System.Motherboard"], system.Motherboard ?? "—"),
-            new InfoLine(T["System.Bios"], system.Bios ?? "—"),
-            new InfoLine(T["System.Uptime"], Formatting.Uptime(TimeSpan.FromMilliseconds(Environment.TickCount64),
-                T["Time.DayShort"], T["Time.HourShort"], T["Time.MinuteShort"]))
-        };
-
-        if (SystemLines.Count != lines.Length)
-        {
-            Replace(SystemLines, lines);
-            return;
-        }
-
-        for (var i = 0; i < lines.Length; i++)
-        {
-            if (SystemLines[i] != lines[i])
-            {
-                SystemLines[i] = lines[i];
-            }
-        }
-    }
-
-    private async Task BoostAsync()
-    {
-        if (!await ConfirmChangeAsync(T["Power.ConfirmHigh"]))
-        {
-            return;
-        }
-
-        Shell.History.Announce(T["Power.Activated"],
-            await Services.Tweaks.ActivatePowerPlanAsync(Core.Abstractions.WellKnownPowerPlan.HighPerformance));
-    }
+        HealthAction.RelieveMemory => Shell.Processes,
+        HealthAction.OpenCleaner => Shell.Cleaner,
+        HealthAction.OpenHardware => Shell.Hardware,
+        HealthAction.OpenMonitors => Shell.Monitors,
+        HealthAction.OpenStartup => Shell.Startup,
+        HealthAction.OpenTweaks => Shell.Tweaks,
+        _ => null
+    };
 }

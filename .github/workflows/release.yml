@@ -293,18 +293,21 @@ jobs:
 
           ### What is in Lumenox
 
+          - **New look**: everything is drawn anew, icon included. A drawing of the computer shows what Lumenox is really doing: blocks leave the drive as files are deleted, and the check passes over the parts it looks at. It rests while you play, and Settings can turn it off.
+          - **Search**: Ctrl+K finds every page, setting and repair.
           - **Welcome**: the first start sets language and look, scans the PC without going online, and shows the three things to look at first.
           - **Grouped menu**: Status, Performance, Maintenance and Personalisation instead of one long list.
-          - **Overview**: a health score that explains every lost point, live CPU, memory, GPU and disk gauges, and one-click actions.
+          - **Overview**: live processor, memory, graphics and disk figures on the parts they belong to, and one sentence on how the PC is doing.
           - **My PC**: one card per part with BIOS, drivers, memory speed, drive health and problem devices, and a look for newer versions once you allow it.
-          - **Updates**: choose from the programs and drivers that have a newer version and install them in one go, with one permission prompt and a restore point first. Anything risky starts unticked, the BIOS is never touched, and the PC is never restarted on its own.
+          - **Updates**: choose from the programs and drivers that have a newer version and install them in one go, with one permission prompt and a restore point first. Several download at once, and they are installed one by one. Anything risky starts unticked, the BIOS is never touched, and the PC is never restarted on its own.
           - **Gaming**: finds what holds games back, offers three packages of settings that list every change first, closes the programs you pick, and measures before and after.
           - **Game crashes**: names the likely reason why a game closed by itself and what that is based on, and fixes it only after you agree. It can watch from the tray while you play.
           - **Displays**: brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR, with Game, Night, Standard and your own profile.
           - **Hardware**: temperatures, loads, clocks and fan speeds, drive usage, a saveable report, and optional fan control that returns to automatic when it gets hot.
-          - **Processes and startup**: see what uses the PC and switch off start-up programs the same way Task Manager does.
-          - **Cleaner and network**: preview and clean temporary files and caches, relieve memory, watch speeds and test latency.
-          - **Repair**: Windows' own DISM and SFC, and a network reset. These cannot be undone and always ask first.
+          - **Processes and startup**: see which programs use the PC, what they are for and whether they can be closed, and switch off start-up programs the same way Task Manager does.
+          - **Cleaner**: every line opens and shows whose files they are, how many and where. Afterwards it says what was deleted and what stayed.
+          - **Network**: says whether a problem sits at the modem, the provider or further out, tests the speed, compares DNS servers and can undo the change, and lists the programs that use the connection.
+          - **Repair**: a check that changes nothing, and sixteen repairs for Windows, devices, drives and games. What cannot be undone always asks first.
           - **Tweaks and history**: about thirty reversible Windows settings and power plans. Every old value is backed up first and can be restored line by line.
           - **Advice for your PC**: settings name their side effect, and say whether they suit your processor, memory, graphics card and disk.
           - **Turkish and English**, dark and light theme, and automatic updates verified with SHA-256.

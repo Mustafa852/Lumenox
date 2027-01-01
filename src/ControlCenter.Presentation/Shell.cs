@@ -30,26 +30,44 @@ public sealed class Shell : ObservableObject
         Dashboard = new DashboardViewModel(this);
         Game = new GameViewModel(this);
         Repair = new RepairViewModel(this);
+        Processes = new ProcessesViewModel(this);
+        Network = new NetworkViewModel(this);
         Welcome = new WelcomeViewModel(this);
-        Welcome.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
+        Search = new SearchViewModel(this);
+        Search.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
+        Welcome.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(WelcomeViewModel.IsOpen))
+            {
+                Stage.Scene = Scene;
+                Raise(nameof(Scene));
+                Raise(nameof(IsContentEnabled));
+            }
+        };
 
         Groups =
         [
             new PageGroup(T, "Status", Dashboard, Computer, Hardware),
-            new PageGroup(T, "Performance", Game, new ProcessesViewModel(this), Startup),
-            new PageGroup(T, "Care", Cleaner, new NetworkViewModel(this), Repair, History),
+            new PageGroup(T, "Performance", Game, Processes, Startup),
+            new PageGroup(T, "Care", Cleaner, Network, Repair, History),
             new PageGroup(T, "Personal", Monitors, Tweaks)
         ];
         Pages = Groups.SelectMany(group => group.Pages).ToArray();
 
         _current = Dashboard;
         _current.IsSelected = true;
+        Stage.Scene = _current.Scene;
         NavigateCommand = new RelayCommand(parameter =>
         {
             if (parameter is PageViewModel page)
             {
                 _ = NavigateAsync(page);
             }
+        });
+        ToggleThemeCommand = new RelayCommand(() =>
+        {
+            Settings.Theme = Settings.Themes.Single(option => option.Value == (Services.Appearance.IsDark ? "light" : "dark"));
+            RaiseTheme();
         });
         ToggleLanguageCommand = new RelayCommand(() => SetLanguage(T.Language == "tr" ? "en" : "tr"));
     }
@@ -62,8 +80,15 @@ public sealed class Shell : ObservableObject
 
     public WelcomeViewModel Welcome { get; }
 
+    public SearchViewModel Search { get; }
+
+    /// <summary>Something on the open page should be scrolled into view: a row, or the name of a part of the page.</summary>
+    public event Action<object>? Pointed;
+
+    public void Point(object target) => Pointed?.Invoke(target);
+
     /// <summary>Keyboard focus stays out of the page while a question or the welcome is open.</summary>
-    public bool IsContentEnabled => !Dialog.IsOpen && !Welcome.IsOpen;
+    public bool IsContentEnabled => !Dialog.IsOpen && !Welcome.IsOpen && !Search.IsOpen;
 
     public ToastViewModel Toasts { get; }
 
@@ -89,6 +114,16 @@ public sealed class Shell : ObservableObject
 
     public RepairViewModel Repair { get; }
 
+    public ProcessesViewModel Processes { get; }
+
+    public NetworkViewModel Network { get; }
+
+    /// <summary>What the computer drawn behind the pages shows.</summary>
+    public StageState Stage { get; } = new();
+
+    /// <summary>The welcome looks the computer over, so it stands beside it as it does for a check.</summary>
+    public StageScene Scene => Welcome.IsOpen ? StageScene.Repair : Current.Scene;
+
     public HistoryViewModel History { get; }
 
     public SettingsViewModel Settings { get; }
@@ -102,6 +137,19 @@ public sealed class Shell : ObservableObject
     public RelayCommand NavigateCommand { get; }
 
     public RelayCommand ToggleLanguageCommand { get; }
+
+    public RelayCommand ToggleThemeCommand { get; }
+
+    /// <summary>The theme the button leads to.</summary>
+    public string ThemeButtonText => T[Services.Appearance.IsDark ? "App.Day" : "App.Night"];
+
+    public string ThemeButtonIcon => Services.Appearance.IsDark ? "WeatherSunny24" : "WeatherMoon24";
+
+    public void RaiseTheme()
+    {
+        Raise(nameof(ThemeButtonText));
+        Raise(nameof(ThemeButtonIcon));
+    }
 
     public string LanguageButtonText => T.Language == "tr" ? "EN" : "TR";
 
@@ -118,6 +166,7 @@ public sealed class Shell : ObservableObject
             Current.IsSelected = false;
             page.IsSelected = true;
             Current = page;
+            Stage.Scene = Scene;
         }
 
         await ActivateCurrentAsync();
@@ -205,5 +254,6 @@ public sealed class Shell : ObservableObject
         Welcome.OnLanguageChanged();
         Updates.Refresh();
         Raise(nameof(LanguageButtonText));
+        RaiseTheme();
     }
 }

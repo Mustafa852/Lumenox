@@ -4,61 +4,58 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:app="clr-namespace:ControlCenter.App.Platform"
              xmlns:c="clr-namespace:ControlCenter.App.Controls">
+    <UserControl.Resources>
+        <Style x:Key="Figure" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+    </UserControl.Resources>
     <ScrollViewer Style="{StaticResource PageScroller}">
         <StackPanel>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource Card}" Margin="0,0,14,14">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="18" Foreground="{DynamicResource App.Accent}" Margin="0,0,8,0" />
-                            <TextBlock Text="{app:T Network.Download}" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding DownloadText}" Style="{StaticResource Text.Metric}" Margin="0,4,0,8" />
-                        <c:Sparkline Values="{Binding DownloadHistory}" Maximum="0" Height="70" Stroke="{DynamicResource App.Accent}" />
-                    </StackPanel>
-                </Border>
-                <Grid Grid.Column="1">
-                <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="ArrowUpload24" FontSize="18" Foreground="{DynamicResource App.Success}" Margin="0,0,8,0" />
-                            <TextBlock Text="{app:T Network.Upload}" Style="{StaticResource Text.Muted}" />
-                        </StackPanel>
-                        <TextBlock Text="{Binding UploadText}" Style="{StaticResource Text.Metric}" Margin="0,4,0,8" />
-                        <c:Sparkline Values="{Binding UploadHistory}" Maximum="0" Height="70" Stroke="{DynamicResource App.Success}" />
-                    </StackPanel>
-                </Border>
-                </Grid>
-            </Grid>
-            <TextBlock Text="{Binding TotalsText}" Style="{StaticResource Text.Muted}" Margin="2,0,0,14" />
-
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Card}" app:Motion.Open="{Binding HasStations}" Visibility="Collapsed">
                 <StackPanel>
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Content="{app:T Network.Test}" Command="{Binding PingCommand}" Style="{StaticResource Button.Primary}" />
-                            <Button Content="{app:T Network.FlushDns}" Command="{Binding FlushDnsCommand}" Style="{StaticResource Button.Base}" Margin="0" />
-                        </StackPanel>
-                        <StackPanel>
-                            <TextBlock Text="{app:T Network.Ping}" Style="{StaticResource Text.Heading}" />
-                            <TextBlock Text="{app:T Network.PingBody}" Style="{StaticResource Text.Muted}" Margin="0,0,12,0" />
-                        </StackPanel>
-                    </DockPanel>
-                    <ItemsControl ItemsSource="{Binding Pings}" Margin="0,10,0,0">
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="80" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{app:T Network.Results}" Style="{StaticResource Text.Heading}" />
+                        <TextBlock Grid.Column="1" Text="{app:T Network.Delay}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{app:T Network.Jitter}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{app:T Network.Loss}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Stations}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel Margin="0,4">
-                                    <TextBlock x:Name="Result" DockPanel.Dock="Right" Text="{Binding Result}" Style="{StaticResource Text.Body}"
-                                               Foreground="{DynamicResource App.Success}" />
-                                    <TextBlock Text="{Binding Host}" Style="{StaticResource Text.Body}" />
-                                </DockPanel>
+                                <Grid Margin="0,7" app:Motion.Row="True">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="80" />
+                                        <ColumnDefinition Width="80" />
+                                        <ColumnDefinition Width="80" />
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel>
+                                        <ui:SymbolIcon x:Name="State" Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,11,0" Foreground="{DynamicResource App.Success}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding About}" Style="{StaticResource Text.Muted}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Delay}" Style="{StaticResource Figure}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Jitter}" Style="{StaticResource Figure}" />
+                                    <TextBlock Grid.Column="3" Text="{Binding Loss}" Style="{StaticResource Figure}" />
+                                </Grid>
                                 <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding Succeeded}" Value="False">
-                                        <Setter TargetName="Result" Property="Foreground" Value="{DynamicResource App.Danger}" />
+                                    <DataTrigger Binding="{Binding Delay}" Value="—">
+                                        <Setter TargetName="State" Property="Symbol" Value="SubtractCircle24" />
+                                        <Setter TargetName="State" Property="Foreground" Value="{DynamicResource App.Muted}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsFine}" Value="False">
+                                        <Setter TargetName="State" Property="Symbol" Value="ErrorCircle24" />
+                                        <Setter TargetName="State" Property="Foreground" Value="{DynamicResource App.Warning}" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
@@ -67,9 +64,143 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="{app:T Network.Offline}" Style="{StaticResource Text.Body}" Margin="0,0,0,12"
-                       Visibility="{Binding IsOffline, Converter={StaticResource Visible}}" />
-            <ItemsControl ItemsSource="{Binding Adapters}">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding TotalsText}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+                        <TextBlock Text="{app:T Network.Live}" Style="{StaticResource Text.Heading}" />
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="24" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{app:T Network.Download}" Style="{StaticResource Text.Muted}" />
+                            <TextBlock Text="{Binding DownloadText}" Style="{StaticResource Text.Metric}" Margin="0,2,0,6" />
+                            <c:Sparkline Values="{Binding DownloadHistory}" Maximum="0" Height="54" Stroke="{DynamicResource App.Accent}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{app:T Network.Upload}" Style="{StaticResource Text.Muted}" />
+                            <TextBlock Text="{Binding UploadText}" Style="{StaticResource Text.Metric}" Margin="0,2,0,6" />
+                            <c:Sparkline Values="{Binding UploadHistory}" Maximum="0" Height="54" Stroke="{DynamicResource App.Success}" />
+                        </StackPanel>
+                    </Grid>
+                    <DockPanel Margin="0,16,0,0">
+                        <Button DockPanel.Dock="Right" Content="{Binding WatchText}" Command="{Binding WatchCommand}" Style="{StaticResource Button.Base}" Margin="14,0,0,0"
+                                VerticalAlignment="Center" />
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Text.Body}" FontWeight="SemiBold">
+                                <Run Text="{app:T Network.Delay}" /><Run Text=" " /><Run Text="{Binding DelayText, Mode=OneWay}" />
+                            </TextBlock>
+                            <TextBlock Text="{app:T Network.WatchBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <c:Sparkline Values="{Binding DelayHistory}" Maximum="0" Height="44" Margin="0,8,0,0" Stroke="{DynamicResource App.Warning}"
+                                 Visibility="{Binding HasDelays, Converter={StaticResource Visible}}" />
+                </StackPanel>
+            </Border>
+
+            <Border Tag="SpeedTest" Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="{app:T Network.SpeedStart}" Command="{Binding SpeedCommand}" Style="{StaticResource Button.Base}"
+                                Margin="14,0,0,0" VerticalAlignment="Top" />
+                        <StackPanel>
+                            <TextBlock Text="{app:T Network.SpeedTest}" Style="{StaticResource Text.Heading}" />
+                            <TextBlock Text="{app:T Network.SpeedBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel app:Motion.Open="{Binding IsMeasuringSpeed}" Visibility="Collapsed" Margin="0,14,0,0">
+                        <TextBlock Text="{Binding SpeedNow}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <ProgressBar app:Motion.Fill="{Binding SpeedFraction}" Style="{StaticResource UsageBar}" />
+                    </StackPanel>
+                    <StackPanel app:Motion.Open="{Binding HasSpeed}" Visibility="Collapsed" Margin="0,14,0,0">
+                        <UniformGrid Columns="3">
+                            <StackPanel>
+                                <TextBlock Text="{app:T Network.Download}" Style="{StaticResource Text.Muted}" />
+                                <TextBlock Text="{Binding SpeedDownload}" Style="{StaticResource Text.Metric}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{app:T Network.Upload}" Style="{StaticResource Text.Muted}" />
+                                <TextBlock Text="{Binding SpeedUpload}" Style="{StaticResource Text.Metric}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{app:T Network.SpeedLoaded}" Style="{StaticResource Text.Muted}" />
+                                <TextBlock Text="{Binding SpeedDelay}" Style="{StaticResource Text.Metric}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="{Binding SpeedMeaning}" Style="{StaticResource Text.Muted}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Tag="Dns.Title" Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Margin="14,0,0,0">
+                            <Button Content="{app:T Network.Dns.Measure}" Command="{Binding MeasureDnsCommand}" Style="{StaticResource Button.Base}" Margin="0" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{app:T Network.Dns.Title}" Style="{StaticResource Text.Heading}" />
+                            <TextBlock Text="{app:T Network.Dns.Body}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Servers}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,5" MinHeight="40">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="76" />
+                                        <ColumnDefinition Width="112" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding About}" Style="{StaticResource Text.Muted}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{app:T Network.Dns.Fastest}" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource App.Success}"
+                                               VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding IsFastest, Converter={StaticResource Visible}}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Result}" Style="{StaticResource Figure}" FontWeight="SemiBold" />
+                                    <Button Grid.Column="3" Content="{app:T Network.Dns.Use}" Command="{Binding UseCommand}" Style="{StaticResource Button.Base}" Margin="0"
+                                            Padding="14,7" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.HelpText="{Binding Name}"
+                                            Visibility="{Binding CanUse, Converter={StaticResource Visible}}" />
+                                    <TextBlock Grid.Column="3" Text="{app:T Network.Dns.Current}" Style="{StaticResource Figure}" Foreground="{DynamicResource App.Accent}"
+                                               Visibility="{Binding IsCurrent, Converter={StaticResource Visible}}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding DnsNote}" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource App.Warning}" Margin="0,6,0,4"
+                               Visibility="{Binding DnsNote, Converter={StaticResource Visible}}" />
+                    <Button Content="{app:T Network.FlushDns}" Command="{Binding FlushDnsCommand}" Style="{StaticResource Button.Ghost}" Margin="-10,6,0,-4" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <Border Tag="Programs" Style="{StaticResource Card}" Visibility="{Binding HasConnections, Converter={StaticResource Visible}}">
+                <StackPanel>
+                    <TextBlock Text="{app:T Network.Programs}" Style="{StaticResource Text.Heading}" />
+                    <TextBlock Text="{app:T Network.ProgramsBody}" Style="{StaticResource Text.Muted}" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Connections}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,5">
+                                    <Grid Width="22" Height="22" Margin="0,0,11,0">
+                                        <ui:SymbolIcon Symbol="Apps24" FontSize="18" Foreground="{DynamicResource App.Muted}" Visibility="{Binding Path, Converter={StaticResource Hidden}}" />
+                                        <Image app:FileIcon.Path="{Binding Path}" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Grid>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Adapters}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource Card}">
@@ -94,6 +225,8 @@
                                         <TextBlock Text="{Binding Dns}" Style="{StaticResource Text.Body}" />
                                     </StackPanel>
                                 </UniformGrid>
+                                <TextBlock Text="{Binding Note}" Style="{StaticResource Text.Muted}" Margin="0,10,0,0"
+                                           Visibility="{Binding Note, Converter={StaticResource Visible}}" />
                             </StackPanel>
                         </Border>
                     </DataTemplate>

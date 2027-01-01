@@ -76,6 +76,9 @@ internal sealed class FakeMachine(FakeRegistry registry) : IMachineTweaks
     public MachineResult? Answer { get; set; }
     public int RestorePoints { get; private set; }
 
+    /// <summary>What Windows was told to use, in order.</summary>
+    public List<(bool IsIPv6, string Servers)> Dns { get; } = [];
+
     /// <summary>How often Windows would have asked for permission.</summary>
     public int Prompts { get; private set; }
 
@@ -96,7 +99,7 @@ internal sealed class FakeMachine(FakeRegistry registry) : IMachineTweaks
             {
                 RestorePoints++;
                 return true;
-            }));
+            }, (_, isIPv6, servers) => Dns.Add((isIPv6, servers))));
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
         {
@@ -352,6 +355,53 @@ internal sealed class FakeProcesses : IProcessService
 
     public Task<int> EndAsync(IReadOnlyList<int> processIds, CancellationToken cancellationToken = default) =>
         Task.FromResult(processIds.Count);
+
+    public Task<int> CloseAsync(IReadOnlyList<int> processIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult(processIds.Count);
+
+    public Task<int> SlowDownAsync(IReadOnlyList<int> processIds, bool slow, CancellationToken cancellationToken = default)
+    {
+        for (var i = 0; i < Groups.Count; i++)
+        {
+            if (Groups[i].ProcessIds.Intersect(processIds).Any())
+            {
+                Groups[i] = Groups[i] with { IsSlowed = slow };
+            }
+        }
+
+        return Task.FromResult(processIds.Count);
+    }
+}
+
+internal sealed class FakeProbe : INetworkProbe
+{
+    public const string Card = "{11111111-2222-3333-4444-555555555555}";
+    public const string Modem = "192.168.1.1";
+    public const string Internet = "1.1.1.1";
+    private int _count;
+
+    /// <summary>Every fifth packet to these places is lost.</summary>
+    public HashSet<string> LostAt { get; } = [];
+
+    public IReadOnlyList<AdapterInfo> Adapters() =>
+        [new(Card, "Ethernet", "Test card", 1_000_000_000, "192.168.1.20", Modem, [Modem])];
+
+    public IReadOnlyDictionary<int, int> Connections() => new Dictionary<int, int>();
+
+    public WifiInfo? ReadWifi() => null;
+
+    public Task<double?> PingAsync(string host, int station = 0, CancellationToken cancellationToken = default) =>
+        Task.FromResult<double?>(station == 0 && LostAt.Contains(host) && ++_count % 5 == 0 ? null : 12);
+
+    public Task<int?> FindProviderAsync(string towards, CancellationToken cancellationToken = default) => Task.FromResult<int?>(2);
+
+    public Task<bool> IsReachableAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
+
+    public Task<double?> MeasureDnsAsync(System.Net.IPAddress server, CancellationToken cancellationToken = default) =>
+        Task.FromResult<double?>(server.ToString() == "9.9.9.9" ? 8 : 15);
+
+    public Task<SpeedResult> MeasureSpeedAsync(IProgress<SpeedProgress>? progress, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new SpeedResult(1e8, 2e7, LinkQuality.From([20, 22]), 1 << 20));
 }
 
 internal sealed class FakeMemory : IMemoryService
@@ -374,6 +424,8 @@ internal sealed class FakeShell : IShellService
     public List<string> Opened { get; } = new();
 
     public void Open(string target) => Opened.Add(target);
+
+    public void ShowInFolder(string path) => Opened.Add("folder:" + path);
 
     public bool RestartAsAdministrator() => false;
 
@@ -426,6 +478,14 @@ internal sealed class FakeMeters : IMouseMeter, IStartupClock
     public Task<PingResult> PingAsync(string host) => Task.FromResult(new PingResult(host, true, Ping));
 }
 
+internal sealed class FakeChecker : ISystemChecker
+{
+    public Dictionary<SystemCheck, CheckFinding> Findings { get; } = [];
+
+    public Task<CheckFinding> RunAsync(SystemCheck check, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Findings.GetValueOrDefault(check) ?? new CheckFinding(check, FindingState.Fine));
+}
+
 internal sealed class FakeRepair : IRepairService
 {
     public RepairStatus? Status { get; set; }
@@ -449,6 +509,18 @@ internal sealed class FakeRepair : IRepairService
         Resets++;
         return Task.FromResult(Answer);
     }
+
+    public List<string> Tools { get; } = [];
+
+    public DiskScanStatus? Scan { get; set; }
+
+    public Task<MachineResult> RunAsync(string toolId, CancellationToken cancellationToken = default)
+    {
+        Tools.Add(toolId);
+        return Task.FromResult(Answer);
+    }
+
+    public DiskScanStatus? ReadDiskScan() => Scan;
 
     public IReadOnlyList<AdapterNote> ReadNetwork() =>
         [new AdapterNote("Ethernet", ["192.168.1.50 / 255.255.255.0"], ["192.168.1.1"], ["9.9.9.9"], true, true)];
@@ -484,7 +556,7 @@ internal sealed class FakeInstaller : ISoftwareInstaller
     public Task<IReadOnlySet<string>> FindOpenAsync(IReadOnlyList<UpdateChoice> choices, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlySet<string>>(Open);
 
-    public Task<UpdateResult> InstallAsUserAsync(string id)
+    public Task<UpdateResult> InstallAsUserAsync(string id, Action<UpdateResult> report)
     {
         Before?.Invoke();
         AsUser.Add(id);

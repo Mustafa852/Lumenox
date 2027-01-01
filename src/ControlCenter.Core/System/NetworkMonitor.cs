@@ -3,13 +3,16 @@ using System.Net.Sockets;
 
 namespace ControlCenter.Core.SystemTools;
 
+/// <param name="Id">How Windows calls the card, a GUID in braces.</param>
 public sealed record AdapterInfo(
+    string Id,
     string Name,
     string Description,
     long LinkSpeedBitsPerSecond,
     string? IPv4,
     string? Gateway,
-    IReadOnlyList<string> DnsServers);
+    IReadOnlyList<string> DnsServers,
+    bool IsWireless = false);
 
 public sealed record NetworkSample(double DownloadBytesPerSecond, double UploadBytesPerSecond, long TotalReceived, long TotalSent);
 
@@ -49,10 +52,12 @@ public sealed class NetworkMonitor
         return new NetworkSample(down, up, received, sent);
     }
 
-    public IReadOnlyList<AdapterInfo> Adapters() => ActiveAdapters().Select(adapter =>
+    /// <summary>The one that leads to the internet comes first.</summary>
+    public static IReadOnlyList<AdapterInfo> Adapters() => MainFirst(ActiveAdapters().Select(adapter =>
     {
         var properties = adapter.GetIPProperties();
         return new AdapterInfo(
+            adapter.Id,
             adapter.Name,
             adapter.Description,
             Safe(() => adapter.Speed, 0),
@@ -60,8 +65,31 @@ public sealed class NetworkMonitor
                 .FirstOrDefault(address => address.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString(),
             properties.GatewayAddresses
                 .FirstOrDefault(address => address.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString(),
-            Safe<IReadOnlyList<string>>(() => properties.DnsAddresses.Select(address => address.ToString()).ToArray(), []));
-    }).ToArray();
+            Safe<IReadOnlyList<string>>(() => properties.DnsAddresses.Select(address => address.ToString()).ToArray(), []),
+            adapter.NetworkInterfaceType == NetworkInterfaceType.Wireless80211);
+    }).ToArray(), AddressTowardsInternet());
+
+    /// <summary>
+    /// Programs such as Hamachi add cards with a gateway of their own, and Windows may list them before the real one.
+    /// </summary>
+    /// <param name="ownAddress">The address this computer uses towards the internet, or null when it has no way there.</param>
+    public static IReadOnlyList<AdapterInfo> MainFirst(IReadOnlyList<AdapterInfo> adapters, string? ownAddress) =>
+        adapters.OrderByDescending(adapter => ownAddress is not null && adapter.IPv4 == ownAddress).ToArray();
+
+    /// <summary>Asks Windows which way a packet would take. Connecting a UDP socket only looks that up; nothing is sent.</summary>
+    private static string? AddressTowardsInternet()
+    {
+        try
+        {
+            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            socket.Connect(new System.Net.IPAddress([1, 1, 1, 1]), 53);
+            return (socket.LocalEndPoint as System.Net.IPEndPoint)?.Address.ToString();
+        }
+        catch (SocketException)
+        {
+            return null;
+        }
+    }
 
     public static async Task<PingResult> PingAsync(string host)
     {

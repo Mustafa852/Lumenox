@@ -103,12 +103,16 @@ public enum UpdateOutcome
 
     /// <summary>The user stopped the run before its turn.</summary>
     Skipped,
-    Failed
+    Failed,
+
+    /// <summary>The file is on its way. Several are fetched at the same time.</summary>
+    Downloading
 }
 
-public sealed record UpdateResult(UpdateOutcome Outcome, int Code = 0)
+/// <param name="Bytes">What has arrived so far, while downloading.</param>
+public sealed record UpdateResult(UpdateOutcome Outcome, int Code = 0, long Bytes = 0)
 {
-    public bool IsFinal => Outcome is not (UpdateOutcome.Waiting or UpdateOutcome.Installing);
+    public bool IsFinal => Outcome is not (UpdateOutcome.Waiting or UpdateOutcome.Installing or UpdateOutcome.Downloading);
 
     public bool IsSuccess => Outcome is UpdateOutcome.Done or UpdateOutcome.RestartNeeded;
 
@@ -144,7 +148,8 @@ public interface ISoftwareInstaller
     /// <summary>Which of these programs are running, by id. One that cannot be located is not reported.</summary>
     Task<IReadOnlySet<string>> FindOpenAsync(IReadOnlyList<UpdateChoice> choices, CancellationToken cancellationToken = default);
 
-    Task<UpdateResult> InstallAsUserAsync(string id);
+    /// <param name="report">Hears when the download ends and the installation begins.</param>
+    Task<UpdateResult> InstallAsUserAsync(string id, Action<UpdateResult> report);
 
     /// <summary>One permission prompt for all of them. Returns when the last one is over.</summary>
     Task<MachineResult> InstallAsAdministratorAsync(IReadOnlyList<string> ids, bool createRestorePoint);
@@ -155,7 +160,59 @@ public interface ISoftwareInstaller
     void StopAdministrator();
 }
 
-/// <summary>Installs the chosen updates one after the other.</summary>
+/// <summary>
+/// Works on a few updates at the same time. They only download side by side: winget itself lets one installer run at a time,
+/// across all its processes, so two can never change Windows at once.
+/// </summary>
+public static class UpdateQueue
+{
+    public const int Lanes = 4;
+
+    /// <returns>When all are over. The ones that were not begun before the stop are never reported.</returns>
+    public static async Task RunAsync(IReadOnlyList<string> ids, int lanes, Func<bool> isStopped,
+        Func<string, Action<UpdateResult>, Task<UpdateResult>> install, Action<string, UpdateResult> report)
+    {
+        var next = -1;
+        var blocked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        async Task<UpdateResult> OneAsync(string id)
+        {
+            report(id, new UpdateResult(UpdateOutcome.Downloading));
+            try
+            {
+                return await install(id, stage => report(id, stage));
+            }
+            catch (Exception exception)
+            {
+                // One that cannot be started does not hold up the others.
+                return new UpdateResult(UpdateOutcome.Failed, exception.HResult);
+            }
+        }
+
+        async Task LaneAsync()
+        {
+            while (!isStopped() && Interlocked.Increment(ref next) is var index && index < ids.Count)
+            {
+                var result = await OneAsync(ids[index]);
+                if (result.Outcome == UpdateOutcome.Busy)
+                {
+                    // Something else was installing just then. It gets a second chance when everything here is quiet.
+                    blocked.Enqueue(ids[index]);
+                    result = new UpdateResult(UpdateOutcome.Waiting);
+                }
+
+                report(ids[index], result);
+            }
+        }
+
+        await Task.WhenAll(Enumerable.Range(0, lanes).Select(_ => LaneAsync()));
+        foreach (var id in blocked)
+        {
+            report(id, isStopped() ? new UpdateResult(UpdateOutcome.Busy) : await OneAsync(id));
+        }
+    }
+}
+
+/// <summary>Installs the chosen updates, first those for the whole computer.</summary>
 public sealed class UpdateRunner(ISoftwareInstaller installer, TimeSpan? pollEvery = null)
 {
     private readonly TimeSpan _pollEvery = pollEvery ?? TimeSpan.FromMilliseconds(700);
@@ -227,24 +284,10 @@ public sealed class UpdateRunner(ISoftwareInstaller installer, TimeSpan? pollEve
             asUser.AddRange(asAdministrator.Where(id => results[id].Outcome == UpdateOutcome.NeedsNormalUser));
         }
 
-        foreach (var id in asUser)
+        await UpdateQueue.RunAsync(asUser, UpdateQueue.Lanes, () => stop.IsCancellationRequested, installer.InstallAsUserAsync, Report);
+        foreach (var id in asUser.Where(id => !results[id].IsFinal || results[id].Outcome == UpdateOutcome.NeedsNormalUser && stop.IsCancellationRequested))
         {
-            if (stop.IsCancellationRequested)
-            {
-                Report(id, new UpdateResult(UpdateOutcome.Skipped));
-                continue;
-            }
-
-            Report(id, new UpdateResult(UpdateOutcome.Installing));
-            try
-            {
-                Report(id, await installer.InstallAsUserAsync(id));
-            }
-            catch (Exception exception)
-            {
-                // One that cannot be started does not hold up the others.
-                Report(id, new UpdateResult(UpdateOutcome.Failed, exception.HResult));
-            }
+            Report(id, new UpdateResult(UpdateOutcome.Skipped));
         }
 
         return MachineResult.Done;

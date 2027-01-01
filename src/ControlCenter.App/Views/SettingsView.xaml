@@ -6,7 +6,7 @@
              xmlns:views="clr-namespace:ControlCenter.App.Views"
              xmlns:c="clr-namespace:ControlCenter.App.Controls">
     <ScrollViewer Style="{StaticResource PageScroller}">
-        <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
+        <StackPanel Width="820" HorizontalAlignment="Left">
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="{app:T Settings.Appearance}" Style="{StaticResource Text.Heading}" Margin="0,0,0,6" />
@@ -25,6 +25,18 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{app:T Settings.Language}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
                         <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="240" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.Animations}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.AnimationsBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding AnimationOptions}" SelectedItem="{Binding Animations, Mode=TwoWay}"
+                                  VerticalAlignment="Center" AutomationProperties.Name="{app:T Settings.Animations}" />
                     </Grid>
                     <Grid Margin="0,8">
                         <Grid.ColumnDefinitions>

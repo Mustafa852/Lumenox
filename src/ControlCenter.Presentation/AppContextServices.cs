@@ -14,6 +14,15 @@ public interface IAppearanceHost
 {
     void Apply(string theme, string accent);
 
+    /// <summary>What is on screen now, also when the theme follows Windows.</summary>
+    bool IsDark { get; }
+
+    /// <summary>One of <see cref="Core.Settings.AnimationModes"/>.</summary>
+    void SetAnimations(string mode);
+
+    /// <summary>Animations are switched off in Windows.</summary>
+    bool IsWindowsStill { get; }
+
     bool IsWindowHidden { get; }
 }
 
@@ -35,6 +44,7 @@ public sealed class AppServices
     public required AutostartSetting Autostart { get; init; }
     public required CleanupService Cleanup { get; init; }
     public required NetworkMonitor Network { get; init; }
+    public required INetworkProbe Probe { get; init; }
     public required SystemInformation System { get; init; }
     public required UpdateManager Updates { get; init; }
     public required IComputerInspector Computer { get; init; }
@@ -42,6 +52,7 @@ public sealed class AppServices
     public required IProgramService Programs { get; init; }
     public required Measurer Measurer { get; init; }
     public required IRepairService Repair { get; init; }
+    public required ISystemChecker Checker { get; init; }
     public required ISoftwareInstaller Installer { get; init; }
     public required ICrashReader Crashes { get; init; }
     public required GameSettingsFolder GameSettings { get; init; }

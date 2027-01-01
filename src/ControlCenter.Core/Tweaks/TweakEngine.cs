@@ -1,5 +1,6 @@
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Localization;
+using ControlCenter.Core.SystemTools;
 
 namespace ControlCenter.Core.Tweaks;
 
@@ -133,6 +134,22 @@ public sealed class TweakEngine
             }
 
             return await SetUserAsync(tweak, enabled, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Chooses who turns names into addresses. Returns the new history entry, or null when nothing had to change.</summary>
+    public async Task<ChangeEntry?> SetDnsAsync(Guid adapter, string provider, bool withIPv6, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var known = _machineWide.Live(DnsServers.ChangeId).LastOrDefault()?.Id;
+            await RunMachineAsync(MachineRequest.Dns(adapter, provider, withIPv6), cancellationToken);
+            return _machineWide.Live(DnsServers.ChangeId).LastOrDefault() is { } entry && entry.Id != known ? entry : null;
         }
         finally
         {

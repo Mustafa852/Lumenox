@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using ControlCenter.Core.Computer;
 
 namespace ControlCenter.Infrastructure;
 
@@ -61,13 +62,65 @@ internal static class Winget
     }
 
     /// <summary>Checks of the downloaded file stay on, and no installer is allowed to restart the computer.</summary>
-    public static async Task<int> UpgradeAsync(string executable, string id) => (await RunAsync(executable,
-    [
-        "upgrade", "--id", id, "--exact", "--source", "winget", "--silent", "--disable-interactivity",
-        "--accept-package-agreements", "--accept-source-agreements"
-    ])).Code;
+    public static async Task<UpdateResult> UpgradeAsync(string executable, string id, Action<UpdateResult> report)
+    {
+        using var process = Start(executable,
+        [
+            "upgrade", "--id", id, "--exact", "--source", "winget", "--silent", "--disable-interactivity",
+            "--accept-package-agreements", "--accept-source-agreements"
+        ]);
+        var arrived = false;
+        using var timer = new Timer(_ =>
+        {
+            if (!Volatile.Read(ref arrived) && Arrived(id) is > 0 and var bytes)
+            {
+                report(new UpdateResult(UpdateOutcome.Downloading, Bytes: bytes));
+            }
+        }, null, 1000, 1000);
+        var isDownloading = false;
+        while (await process.StandardOutput.ReadLineAsync() is { } line)
+        {
+            // The words are in the language of Windows, but only the line about the download names an address.
+            if (line.Contains("://", StringComparison.Ordinal) && !line.Contains('('))
+            {
+                // An address in the licence may have come first and looked the same.
+                if (Volatile.Read(ref arrived))
+                {
+                    Volatile.Write(ref arrived, false);
+                    report(new UpdateResult(UpdateOutcome.Downloading));
+                }
 
-    public static async Task<(int Code, string Output)> RunAsync(string executable, string[] arguments, CancellationToken cancellationToken = default)
+                isDownloading = true;
+            }
+            else if (isDownloading && line.Count(char.IsLetter) > 8)
+            {
+                // The next sentence says that the file is the one its maker registered.
+                isDownloading = false;
+                Volatile.Write(ref arrived, true);
+                report(new UpdateResult(UpdateOutcome.Installing));
+            }
+        }
+
+        await process.WaitForExitAsync();
+        return UpdateResult.FromWinget(process.ExitCode);
+    }
+
+    /// <summary>How much of an installer is on the drive, or null when it cannot be seen.</summary>
+    private static long? Arrived(string id)
+    {
+        try
+        {
+            return new DirectoryInfo(Path.Combine(Path.GetTempPath(), "WinGet")).EnumerateDirectories(id + ".*", SearchOption.AllDirectories)
+                .SelectMany(folder => folder.EnumerateFiles()).Where(file => file.LastWriteTimeUtc > DateTime.UtcNow.AddMinutes(-2))
+                .Select(file => (long?)file.Length).Max();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static Process Start(string executable, string[] arguments)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -82,7 +135,12 @@ internal static class Winget
             start.ArgumentList.Add(argument);
         }
 
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("winget could not be started.");
+        return Process.Start(start) ?? throw new InvalidOperationException("winget could not be started.");
+    }
+
+    public static async Task<(int Code, string Output)> RunAsync(string executable, string[] arguments, CancellationToken cancellationToken = default)
+    {
+        using var process = Start(executable, arguments);
         try
         {
             var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);

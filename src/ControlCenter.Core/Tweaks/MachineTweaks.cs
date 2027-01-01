@@ -1,5 +1,6 @@
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Computer;
+using ControlCenter.Core.SystemTools;
 
 namespace ControlCenter.Core.Tweaks;
 
@@ -45,6 +46,12 @@ public enum MachineAction
     /// <summary>Winsock and TCP/IP back to Windows defaults, with fixed arguments.</summary>
     ResetNetwork,
 
+    /// <summary>A single repair from <see cref="SystemTools.RepairTools"/>.</summary>
+    Tool,
+
+    /// <summary>One of the servers in <see cref="SystemTools.DnsServers"/> for one network card.</summary>
+    Dns,
+
     /// <summary>Newer versions of installed programs and drivers from winget and Windows Update.</summary>
     Update
 }
@@ -68,6 +75,12 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
 
     public static MachineRequest ResetNetwork { get; } = new(MachineAction.ResetNetwork, []);
 
+    public static MachineRequest Tool(string id) => new(MachineAction.Tool, [id]);
+
+    /// <summary>The card first, then the server. Cards that also speak IPv6 need both, or Windows keeps asking the old one.</summary>
+    public static MachineRequest Dns(Guid adapter, string provider, bool withIPv6) =>
+        new(MachineAction.Dns, [adapter.ToString("N"), provider], withIPv6);
+
     public static MachineRequest Update(IReadOnlyList<string> ids, bool createRestorePoint) =>
         new(MachineAction.Update, ids, CreateRestorePoint: createRestorePoint);
 
@@ -82,6 +95,8 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
             MachineAction.Undo => ["undo", string.Join(',', Ids)],
             MachineAction.Repair => ["repair"],
             MachineAction.ResetNetwork => ["reset-network"],
+            MachineAction.Tool => ["tool", Ids[0]],
+            MachineAction.Dns => ["dns", Ids[0], Ids[1], Enabled ? "ipv6" : "ipv4"],
             MachineAction.Update => ["update", string.Join(',', Ids)],
             _ => new[] { "restore", string.Join(',', Ids) }
         });
@@ -109,12 +124,18 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
             ["undo", var list] when !restorePoint && list.Split(',') is var ids && ids.All(id => Guid.TryParseExact(id, "N", out _)) => Undo(ids),
             ["repair"] when !restorePoint => Repair,
             ["reset-network"] when !restorePoint => ResetNetwork,
+            ["tool", var tool] when !restorePoint && RepairTools.IsHelperTool(tool) => Tool(tool),
+            ["dns", var adapter, var provider, "ipv4" or "ipv6"] when !restorePoint && Guid.TryParseExact(adapter, "N", out var id)
+                && DnsServers.IsChoice(provider) => Dns(id, provider, rest[3] == "ipv6"),
             ["update", var list] when list.Split(',') is { Length: <= UpdatePlan.MostAtOnce } ids
                 && ids.All(id => UpdatePlan.IsProgramId(id) || UpdatePlan.IsDriverId(id)) => Update(ids, restorePoint),
-            ["restore", var list] when !restorePoint && list.Split(',') is var ids && ids.All(IsMachineTweak) => Restore(ids),
+            ["restore", var list] when !restorePoint && list.Split(',') is var ids && ids.All(IsMachineChange) => Restore(ids),
             _ => null
         };
     }
+
+    /// <summary>A change of the server is in the same history, so it can be restored with everything else.</summary>
+    private static bool IsMachineChange(string id) => id == DnsServers.ChangeId || IsMachineTweak(id);
 
     private static bool IsMachineTweak(string id) => TweakCatalog.Find(id) is { RequiresAdministrator: true };
 }
@@ -122,7 +143,9 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
 /// <summary>The part of the elevated helper that does not depend on Windows.</summary>
 public static class MachineTweakHost
 {
-    public static MachineResult Run(MachineRequest request, ChangeJournal journal, Func<bool> createRestorePoint)
+    /// <param name="applyDns">Makes Windows use the server list that is in the registry now.</param>
+    public static MachineResult Run(MachineRequest request, ChangeJournal journal, Func<bool> createRestorePoint,
+        Action<Guid, bool, string>? applyDns = null)
     {
         // The store is protected, but a value that is not in the catalog is refused all the same.
         if (journal.Live().Any(entry => !IsKnown(entry)))
@@ -135,8 +158,46 @@ public static class MachineTweakHost
             return MachineResult.RestorePointFailed;
         }
 
+        void Undo(ChangeEntry entry)
+        {
+            journal.Undo(entry);
+            ApplyDns(entry);
+        }
+
+        void ApplyDns(ChangeEntry entry)
+        {
+            foreach (var value in entry.TweakId == DnsServers.ChangeId ? entry.Before : [])
+            {
+                var (adapter, isIPv6) = DnsServers.Owner(value.KeyPath)!.Value;
+                applyDns?.Invoke(adapter, isIPv6, journal.Read(value.KeyPath, value.ValueName)?.Data as string ?? string.Empty);
+            }
+        }
+
         switch (request.Action)
         {
+            case MachineAction.Dns:
+                var values = DnsServers.Values(Guid.ParseExact(request.Ids[0], "N"), request.Ids[1], request.Enabled);
+                if (!values.All(value => journal.HasKey(value.KeyPath)))
+                {
+                    return MachineResult.Invalid;
+                }
+
+                if (journal.Set(DnsServers.ChangeId, request.Ids[1] != DnsServers.Automatic, values
+                        .Select(value => (value.KeyPath, DnsServers.ValueName, RegistryData.Text(value.Servers))).ToArray()) is { } made)
+                {
+                    try
+                    {
+                        ApplyDns(made);
+                    }
+                    catch
+                    {
+                        Undo(made);
+                        throw;
+                    }
+                }
+
+                return MachineResult.Done;
+
             case MachineAction.Set:
                 Exception? failure = null;
                 foreach (var id in request.Ids)
@@ -168,7 +229,7 @@ public static class MachineTweakHost
 
                 foreach (var change in changes)
                 {
-                    journal.Undo(change);
+                    Undo(change);
                 }
 
                 return MachineResult.Done;
@@ -176,7 +237,7 @@ public static class MachineTweakHost
             case MachineAction.Restore:
                 foreach (var entry in journal.Live().Where(entry => request.Ids.Any(id => ChangeJournal.IsFor(entry, id))))
                 {
-                    journal.Undo(entry);
+                    Undo(entry);
                 }
 
                 return MachineResult.Done;
@@ -187,7 +248,10 @@ public static class MachineTweakHost
         }
     }
 
-    private static bool IsKnown(ChangeEntry entry) =>
+    private static bool IsKnown(ChangeEntry entry) => entry.TweakId == DnsServers.ChangeId
+        ? entry.Before.Concat(entry.After).All(value =>
+            DnsServers.Owner(value.KeyPath) is not null && value.ValueName == DnsServers.ValueName && DnsServers.IsList(value.ToData()))
+        :
         TweakCatalog.Find(entry.TweakId) is { RequiresAdministrator: true } tweak &&
         entry.Before.Concat(entry.After).All(value =>
             tweak.Changes.Any(change => value.IsSameValue(change.KeyPath, change.ValueName)));

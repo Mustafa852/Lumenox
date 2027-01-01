@@ -100,8 +100,11 @@ Yaparken alınan kararlar:
 - [x] Yan etkiler ayrı satırda ve açık yazılır. Ayarlar ve paketler bu bilgisayarın parçalarına göre "öneriliyor / şart değil / önerilmiyor" der; okunamayan parça için bir şey söylemez.
 - [x] Oyun çökmeleri (kullanıcı istedi): Windows'un ve Unreal oyunların kayıtlarından olası neden bulunur, dayanağı yazılır, düzeltme yalnızca onayla yapılır. Lumenox tepsideyken çökme olursa haber verir. Kayıt hizmeti kapalıysa "çökme yok" demez.
 - [x] Tepside hafif çalışma: pencere gizlenince ölçüm durur, bellek geri verilir, işlemci ve bellek önceliği oyuna bırakılır. Bedeli her CI çalışmasında ölçülür.
-- [ ] Ctrl+K ile her ayarı ve sayfayı arama
-- [ ] Göstergelerde anlamlı renk: normal, dikkat, kritik. Şu an %46 da %100 de aynı renkte.
+- [x] Ctrl+K ile her ayarı, sayfayı ve onarım aracını arama
+- [x] Göstergelerde anlamlı renk: normal, dikkat, kritik
+- [x] 2.8.0 (kullanıcı istedi): arayüz ve ikon baştan, hareketli bilgisayar çizimi. Hareketler gerçek işe bağlıdır; Windows'ta animasyon kapalıysa sorulmadan oynamaz, pencere öndeyken dışında durur.
+- [x] Temizlik ne sildiğini satır satır gösterir. Süreçler programların ne işe yaradığını söyler. Ağ sorunun yerini bulur, DNS değişikliği geri alınır. Onarımda 16 araç ve salt okuyan genel kontrol var.
+- [x] Güncellemeler birkaçı aynı anda iner, tek tek kurulur. Hız farkı CI'da ölçülür.
 - [ ] Basit / Uzman görünümü
 - [ ] Klavye, ekran okuyucu ve yüksek kontrast kontrolü
 

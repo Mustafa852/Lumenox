@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
 
     steps:
       - name: Check out source
@@ -43,12 +43,14 @@ jobs:
           $out = Join-Path $env:GITHUB_WORKSPACE 'artifacts\smoke'
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           $app = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--smoke-test `"$out`"" -PassThru
-          if (-not $app.WaitForExit(180000)) { $app.Kill(); throw 'The smoke test did not finish.' }
+          if (-not $app.WaitForExit(300000)) { $app.Kill(); throw 'The smoke test did not finish.' }
           Get-ChildItem -LiteralPath $out -Filter *.log | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
           if ($app.ExitCode -ne 0) { throw "The smoke test failed with exit code $($app.ExitCode)." }
           $pictures = @(Get-ChildItem -LiteralPath $out -Filter *.png).Count
           Get-Content -LiteralPath (Join-Path $out 'background.txt')
-          if ($pictures -ne 52) { throw "Expected 52 page pictures, got $pictures." }
+          # A picture of an opened row needs a program with a window and something to clean, which a fresh computer may not have.
+          if ($pictures -lt 58) { throw "Expected at least 58 page pictures, got $pictures." }
+          Get-Content -LiteralPath (Join-Path $out 'motion.txt')
 
       # The runner is an administrator, so the elevated helper can be tried for real here.
       - name: Change and undo a setting of the whole computer
@@ -94,6 +96,73 @@ jobs:
           # Repairs take no arguments. They are not run here: they would last half an hour or cut the network.
           foreach ($bad in 'repair now', 'reset-network all') { if ((Helper $bad) -ne 20) { throw "The helper accepted: $bad" } }
 
+      - name: Change the DNS server and undo it
+        shell: pwsh
+        run: |
+          function Helper([string]$arguments) {
+            $run = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--machine-helper $arguments" -PassThru
+            if (-not $run.WaitForExit(60000)) { $run.Kill(); throw "The helper did not finish: $arguments" }
+            $run.ExitCode
+          }
+          # Some runners have a second card without addresses of its own, and Get-NetIPConfiguration fails on those.
+          $socket = [Net.Sockets.UdpClient]::new('1.1.1.1', 53)
+          $own = $socket.Client.LocalEndPoint.Address.ToString()
+          $socket.Dispose()
+          $card = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |
+            Where-Object { $_.GetIPProperties().UnicastAddresses.Address.IPAddressToString -contains $own } | Select-Object -First 1
+          if (-not $card) { throw 'No connected network card was found.' }
+          $id = ([guid]$card.Id).ToString('N')
+          $index = $card.GetIPProperties().GetIPv4Properties().Index
+          function Servers { (Get-DnsClientServerAddress -InterfaceIndex $index -AddressFamily IPv4).ServerAddresses -join ',' }
+          $before = Servers
+          foreach ($bad in "dns $id 6.6.6.6 ipv4", 'dns card cloudflare ipv4', "dns $id cloudflare") { if ((Helper $bad) -ne 20) { throw "The helper accepted: $bad" } }
+          if ((Servers) -ne $before) { throw 'A refused request changed something.' }
+          if ((Helper "dns $id cloudflare ipv4") -ne 0) { throw 'The helper could not change the DNS server.' }
+          "$before -> $(Servers)"
+          if ((Servers) -ne '1.1.1.1,1.0.0.1') { throw 'Windows does not use the new DNS server.' }
+          $made = (Get-Content -Raw -LiteralPath (Join-Path $env:ProgramData 'Lumenox\machine-tweaks.json') | ConvertFrom-Json).History | Where-Object { $_.TweakId -eq 'network-dns' -and -not $_.UndoneAt }
+          if ((Helper "undo $($made.Id)") -ne 0) { throw 'The helper could not undo the DNS change.' }
+          if ((Servers) -ne $before) { throw "The old DNS server did not come back: $(Servers)" }
+          Resolve-DnsName github.com -ErrorAction Stop | Out-Null
+
+      - name: Run the repair tools
+        shell: pwsh
+        run: |
+          function Helper([string]$arguments) {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $run = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--machine-helper $arguments" -PassThru
+            if (-not $run.WaitForExit(600000)) { $run.Kill(); throw "The helper did not finish: $arguments" }
+            Write-Host "$arguments -> $($run.ExitCode) in $([int]$clock.Elapsed.TotalSeconds) s"
+            $run.ExitCode
+          }
+          foreach ($bad in 'tool', 'tool format', 'tool taskbar', 'tool clock now') { if ((Helper $bad) -ne 20) { throw "The helper accepted: $bad" } }
+
+          Set-Service -Name Spooler -StartupType Automatic
+          Start-Service -Name Spooler
+          $stuck = "$env:windir\System32\spool\PRINTERS\00002.SPL"
+          Set-Content -LiteralPath $stuck -Value 'stuck'
+          if ((Helper 'tool print-queue') -ne 0) { throw 'The print queue was not repaired.' }
+          if (Test-Path -LiteralPath $stuck) { throw 'The stuck page is still there.' }
+          if ((Get-Service -Name Spooler).Status -ne 'Running') { throw 'The print service did not start again.' }
+
+          Set-Service -Name wuauserv -StartupType Manual
+          Start-Service -Name wuauserv
+          $downloads = "$env:windir\SoftwareDistribution"
+          Set-Content -LiteralPath "$downloads\lumenox-check.txt" -Value 'old'
+          if ((Helper 'tool windows-update') -ne 0) { throw 'Windows Update was not repaired.' }
+          if (Test-Path -LiteralPath "$downloads\lumenox-check.txt") { throw 'The old downloads are still there.' }
+          if (Test-Path -LiteralPath "$downloads.lumenox") { throw 'The old folder was left behind.' }
+          if ((Get-Service -Name wuauserv).Status -ne 'Running') { throw 'Windows Update did not start again.' }
+
+          # The time servers may be out of reach from here; then it has to say so and not claim success.
+          $clock = Helper 'tool clock'
+          if ($clock -notin 0, 24) { throw "The clock answered $clock." }
+
+          if ((Helper 'tool disk-scan') -ne 0) { throw 'The drive could not be looked over.' }
+          $scan = Get-Content -Raw -LiteralPath (Join-Path $env:ProgramData 'Lumenox\disk-scan.json')
+          $scan
+          if (($scan | ConvertFrom-Json).Percent -ne 100) { throw 'The scan did not finish.' }
+
       # An old version is installed first, so there is something real to update.
       - name: Update a program for the whole computer
         shell: pwsh
@@ -123,6 +192,46 @@ jobs:
           if ($results.$package.Outcome -ne 2) { throw 'The update was not reported as done.' }
           if ((Installed) -eq $old) { throw 'The program was not updated.' }
           if ($results.'Nobody.HasThisProgram'.Outcome -eq 2) { throw 'An unknown program was reported as done.' }
+
+      # The same programs, first one after the other and then the way Lumenox does it.
+      - name: Measure several updates at once
+        shell: pwsh
+        run: |
+          $old = [ordered]@{ 'PuTTY.PuTTY' = '0.84.0.0'; 'KeePassXCTeam.KeePassXC' = '2.7.11'; 'Audacity.Audacity' = '3.7.8'; 'Inkscape.Inkscape' = '1.4.2' }
+          $accept = '--accept-source-agreements', '--disable-interactivity', '--silent', '--exact', '--source', 'winget'
+          function Prepare {
+            $script:ready = @()
+            foreach ($id in $old.Keys) {
+              winget uninstall --id $id @accept | Out-Null
+              # Some uninstallers go on after they have answered.
+              for ($i = 0; $i -lt 30; $i++) {
+                winget list --id $id --exact --accept-source-agreements --disable-interactivity | Out-Null
+                if ($LASTEXITCODE -ne 0) { break }
+                Start-Sleep -Seconds 1
+              }
+              winget install --id $id --version $old[$id] --accept-package-agreements @accept | Out-Null
+              # What an uninstaller leaves behind is not the fault of Lumenox; that program is then not measured.
+              "$id $($old[$id]): $LASTEXITCODE"
+              if ($LASTEXITCODE -eq 0) { $script:ready += $id }
+            }
+          }
+          Prepare
+          $first = $ready
+          $one = [Diagnostics.Stopwatch]::StartNew()
+          foreach ($id in $first) { winget upgrade --id $id --accept-package-agreements @accept | Out-Null; "$id one by one: $LASTEXITCODE" }
+          $one.Stop()
+          Prepare
+          $together = [Diagnostics.Stopwatch]::StartNew()
+          $run = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--machine-helper update $($ready -join ',')" -PassThru
+          if (-not $run.WaitForExit(600000)) { $run.Kill(); throw 'The helper did not finish.' }
+          $together.Stop()
+          if ($ready.Count -lt 3) { throw 'Too few old versions could be installed.' }
+          $status = Get-Content -Raw -LiteralPath (Join-Path $env:ProgramData 'Lumenox\updates.json')
+          $status
+          if (Compare-Object $first $ready) { 'The two rounds differ, so their times cannot be compared.' }
+          "One by one: $([int]$one.Elapsed.TotalSeconds) s, together: $([int]$together.Elapsed.TotalSeconds) s"
+          $results = ($status | ConvertFrom-Json).Results
+          foreach ($id in $ready) { if ($results.$id.Outcome -notin 2, 3) { throw "$id was not updated: $($results.$id.Outcome)" } }
 
       - name: Build the installer
         shell: pwsh

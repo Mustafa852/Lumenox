@@ -65,7 +65,7 @@ public sealed class UpdateLine : ObservableObject
         _ => "Warning"
     };
 
-    public bool IsWorking => Result is { Outcome: UpdateOutcome.Installing };
+    public bool IsWorking => Result is { Outcome: UpdateOutcome.Installing or UpdateOutcome.Downloading };
 
     public void Show(UpdateResult? result, string state)
     {
@@ -386,7 +386,9 @@ public sealed class SoftwareUpdatesViewModel : PageViewModel
         choice.Available.Length == 0 ? T["Updates.DriverSource"] : $"{choice.Installed} → {choice.Available}",
         choice.Caution == UpdateCaution.None ? string.Empty : T["Updates.Caution." + choice.Caution]);
 
-    private string Describe(UpdateResult result) => result.Outcome == UpdateOutcome.Failed
+    private string Describe(UpdateResult result) => result is { Outcome: UpdateOutcome.Downloading, Bytes: > 0 and var bytes }
+        ? T.Format("Updates.DownloadingBytes", Formatting.Bytes(bytes))
+        : result.Outcome == UpdateOutcome.Failed
         ? T.Format("Updates.State.Failed", $"0x{result.Code:X8}")
         : T["Updates.State." + result.Outcome];
 }

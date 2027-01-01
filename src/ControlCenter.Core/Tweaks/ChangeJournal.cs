@@ -95,6 +95,42 @@ public sealed class ChangeJournal
         return change;
     }
 
+    public bool HasKey(string keyPath) => _registry.KeyExists(_root, keyPath);
+
+    public RegistryData? Read(string keyPath, string valueName) => _registry.Read(_root, keyPath, valueName);
+
+    /// <summary>Writes values that are not a switch. Returns null when they are already there.</summary>
+    public ChangeEntry? Set(string id, bool enabled, IReadOnlyList<(string KeyPath, string Name, RegistryData Data)> values)
+    {
+        // No value and an empty one mean the same to Windows here.
+        if (values.All(value => SameData(Read(value.KeyPath, value.Name), value.Data)
+            || value.Data.Data is "" && Read(value.KeyPath, value.Name) is null))
+        {
+            return null;
+        }
+
+        var change = new ChangeEntry
+        {
+            TweakId = id,
+            Enabled = enabled,
+            Before = values.Select(value => Capture(value.KeyPath, value.Name)).ToList(),
+            After = values.Select(value => RegistryValueBackup.From(value.KeyPath, value.Name, value.Data)).ToList()
+        };
+        Add(change);
+        try
+        {
+            Write(change);
+        }
+        catch
+        {
+            Abandon(change);
+            throw;
+        }
+
+        Complete(change);
+        return change;
+    }
+
     /// <summary>Saves what is there now. Nothing may be written to Windows before this returns.</summary>
     public ChangeEntry Begin(TweakDefinition tweak, bool enabled)
     {

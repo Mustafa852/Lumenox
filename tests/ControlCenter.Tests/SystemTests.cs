@@ -82,6 +82,61 @@ internal sealed class SystemTests : IDisposable
     }
 
     [Test]
+    public async Task Cleaner_names_whose_files_they_are_and_reports_what_stayed()
+    {
+        var old = TimeSpan.FromHours(3);
+        _folder.File("temp/Setup/a.bin", "123456", old);
+        var locked = _folder.File("temp/Setup/b.bin", "12", old);
+        var loose = _folder.File("temp/loose.tmp", "123", old);
+        _folder.File("local/CrashDumps/Game.exe.12.dmp", "1", old);
+        _folder.File("local/CrashDumps/Game.exe.13.dmp", "1", old);
+        var service = new CleanupService(new CleanupFolders(
+            Path.Combine(_folder.Path, "temp"), _folder.Path + "/w", Path.Combine(_folder.Path, "local"), _folder.Path + "/p"), new FakeRecycleBin());
+
+        var dumps = (await service.ScanAsync(CleanupCategoryKind.CrashDumpsAndLogs)).Parts.Single();
+        Assert.Equal("Game.exe", dumps.Name);
+        Assert.Equal(2L, dumps.FileCount);
+
+        var scan = await service.ScanAsync(CleanupCategoryKind.UserTemporaryFiles);
+        // The largest first; files that lie in no folder are shown together.
+        Assert.Sequence(["Setup", "."], scan.Parts.Select(part => part.Id));
+        Assert.Equal("Cleaner.Part.Loose", scan.Parts[1].LabelKey);
+
+        // The user unticked the loose files, and a program holds one of the others.
+        CleanupResult result;
+        using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            result = await service.CleanAsync([scan with { Parts = [scan.Parts[0]] }]);
+        }
+
+        Assert.Equal(6L, result.ReclaimedBytes);
+        Assert.Equal((Path.GetFullPath(locked), CleanupSkip.InUse), result.Parts.Single().Skipped.Single());
+        Assert.True(File.Exists(locked) && File.Exists(loose));
+    }
+
+    [Test]
+    public void The_card_that_leads_to_the_internet_comes_first()
+    {
+        AdapterInfo Card(string name, string address) => new(name, name, name, 0, address, "10.0.0.1", [], false);
+        var cards = new[] { Card("Virtual", "25.1.2.3"), Card("Cable", "192.168.1.5"), Card("Other", "172.16.0.2") };
+        Assert.Sequence(["Cable", "Virtual", "Other"], NetworkMonitor.MainFirst(cards, "192.168.1.5").Select(card => card.Name));
+        Assert.Sequence(["Virtual", "Cable", "Other"], NetworkMonitor.MainFirst(cards, null).Select(card => card.Name));
+    }
+
+    [Test]
+    public void Parts_get_the_name_their_owner_uses()
+    {
+        foreach (var (full, name) in new[]
+        {
+            ("AMD Ryzen 5 5500 6-Core Processor", "Ryzen 5 5500"), ("NVIDIA GeForce RTX 3050", "RTX 3050"),
+            ("Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz", "Core i7-9700K"), ("13th Gen Intel(R) Core(TM) i5-13400F", "Core i5-13400F"), ("AMD", "AMD")
+        })
+        {
+            Assert.Equal(name, PartNames.Short(full));
+        }
+    }
+
+    [Test]
     public async Task Cleaner_does_not_follow_links_out_of_its_folders()
     {
         var precious = _folder.File("documents/thesis.docx", "work", TimeSpan.FromDays(1));

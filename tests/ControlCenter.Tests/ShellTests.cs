@@ -1,3 +1,4 @@
+using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Computer;
 using ControlCenter.Core.Games;
 using ControlCenter.Core.Localization;
@@ -21,6 +22,7 @@ internal sealed class ShellTests : IDisposable
     private readonly FakeDisplays _displays = new();
     private readonly FakeMemory _memory = new();
     private readonly FakeProcesses _processes = new();
+    private readonly FakeProbe _probe = new();
     private readonly FakeAppearance _appearance = new();
     private readonly FakeGitHub _github = new();
     private readonly FakeComputer _computer = new();
@@ -28,6 +30,7 @@ internal sealed class ShellTests : IDisposable
     private readonly FakePrograms _programs = new();
     private readonly FakeMeters _meters = new();
     private readonly FakeRepair _repair = new();
+    private readonly FakeChecker _checker = new();
     private readonly FakeInstaller _installer = new();
     private readonly FakeCrashes _crashes = new();
     private FakeMachine? _machine;
@@ -36,7 +39,11 @@ internal sealed class ShellTests : IDisposable
     {
         public (string Theme, string Accent) Applied { get; private set; }
         public bool IsWindowHidden { get; set; }
+        public bool IsDark => Applied.Theme != "light";
+        public bool IsWindowsStill { get; set; }
+        public string Animations { get; private set; } = string.Empty;
         public void Apply(string theme, string accent) => Applied = (theme, accent);
+        public void SetAnimations(string mode) => Animations = mode;
     }
 
     /// <summary>What the user answers to every question.</summary>
@@ -65,6 +72,7 @@ internal sealed class ShellTests : IDisposable
             Programs = _programs,
             Measurer = new Measurer(_meters.PingAsync, _meters, _meters, TimeSpan.Zero, Path.Combine(_folder.Path, "measurements.json")),
             Repair = _repair,
+            Checker = _checker,
             Installer = _installer,
             Crashes = _crashes,
             GameSettings = new GameSettingsFolder(Path.Combine(_folder.Path, "l")),
@@ -75,6 +83,7 @@ internal sealed class ShellTests : IDisposable
                 Path.Combine(_folder.Path, "temp"), Path.Combine(_folder.Path, "w"),
                 Path.Combine(_folder.Path, "l"), Path.Combine(_folder.Path, "p")), new FakeRecycleBin()),
             Network = new NetworkMonitor(),
+            Probe = _probe,
             System = new SystemInformation("Windows 11", "Test PC", null, null, 22631),
             Updates = new UpdateManager(_github.Client(), settings,
                 new InstallEnvironment(new Version(2, 0, 0, 0), UpdatePackageKind.Installer, application,
@@ -126,7 +135,7 @@ internal sealed class ShellTests : IDisposable
         }
 
         NoErrors(shell);
-        Assert.True(shell.Dashboard.SystemLines.Count == 8);
+        Assert.Equal(4, shell.Dashboard.Figures.Count);
         Assert.Equal(2, shell.Monitors.Displays.Count);
         // Recall exists only from 24H2 on; this computer is on 23H2. Nobody switched its crash records off.
         Assert.Sequence(["recall-off", TweakCatalog.CrashRecordsId], TweakCatalog.All.Select(tweak => tweak.Id)
@@ -369,12 +378,136 @@ internal sealed class ShellTests : IDisposable
         await shell.NavigateAsync(page);
         Assert.False(page.Items.Single(item => item.Name == "explorer").CanEnd);
         Assert.Equal("browser", page.Items[0].Name);
-        page.SortByCpu = true;
+        page.Order = ProcessOrder.Cpu;
         Assert.Equal("editor", page.Items[0].Name);
         page.Search = "brow";
         Assert.Equal(1, page.Items.Count);
         await page.Items[0].EndCommand.ExecuteAsync();
         NoErrors(shell);
+    }
+
+    [Test]
+    public async Task The_largest_programs_keep_their_tower_and_slowing_one_can_be_taken_back()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Processes);
+        Assert.Equal(StageScene.Processes, shell.Stage.Scene);
+        int SlotOf(string name) => shell.Stage.Towers.Single(tower => tower.Name == name).Slot;
+        var (browser, editor) = (SlotOf("browser"), SlotOf("editor"));
+        _processes.Groups[1] = _processes.Groups[1] with { MemoryBytes = 4000L << 20 };
+        _processes.Groups.RemoveAt(2);
+        await shell.Processes.TickAsync();
+        Assert.Equal((browser, editor), (SlotOf("browser"), SlotOf("editor")));
+        Assert.False(shell.Stage.Towers.Any(tower => tower.Name == "explorer"));
+
+        var item = shell.Processes.Items.Single(row => row.Name == "editor");
+        await item.SlowCommand.ExecuteAsync();
+        Assert.True(item.Group.IsSlowed);
+        await item.SlowCommand.ExecuteAsync();
+        Assert.False(item.Group.IsSlowed);
+
+        shell.Processes.Filters[3].SelectCommand.Execute(null);
+        Assert.Equal(0, shell.Processes.Items.Count);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task The_connection_check_names_the_station_that_loses_packets()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Network);
+        shell.Network.Pause = TimeSpan.Zero;
+        await shell.Network.CheckCommand.ExecuteAsync();
+        Assert.Equal(shell.Services.Text["Network.Verdict.Good.Title"], shell.Network.Heading);
+        Assert.Equal(3, shell.Network.Stations.Count);
+        Assert.True(shell.Stage.Packet is null && shell.Stage.Hops.All(hop => hop.Result is not null));
+
+        _probe.LostAt.Add(FakeProbe.Internet);
+        await shell.Network.CheckCommand.ExecuteAsync();
+        Assert.Equal(shell.Services.Text["Network.Verdict.Provider.Title"], shell.Network.Heading);
+        Assert.False(shell.Network.Stations[2].IsFine);
+
+        _probe.LostAt.Add(FakeProbe.Modem);
+        await shell.Network.CheckCommand.ExecuteAsync();
+        Assert.Equal(shell.Services.Text["Network.Verdict.Modem.Title"], shell.Network.Heading);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Search_finds_settings_and_tools_without_special_letters()
+    {
+        var shell = Build();
+        shell.Search.OpenCommand.Execute(null);
+        Assert.True(shell.Search.IsOpen && !shell.IsContentEnabled);
+        shell.Search.Typed = "yazici kuyrugu";
+        Assert.Equal(shell.Services.Text["Repair.Tool.print-queue.Title"], shell.Search.Selected!.Title);
+        await shell.Search.RunCommand.ExecuteAsync();
+        Assert.True(ReferenceEquals(shell.Repair, shell.Current) && !shell.Search.IsOpen);
+        Assert.True(shell.Repair.Groups.SelectMany(group => group.Tools).Single(tool => tool.Tool.Id == RepairTools.PrintQueue).IsOpen);
+
+        shell.Search.OpenCommand.Execute(null);
+        shell.Search.Typed = "qqqq";
+        Assert.True(shell.Search.NoMatch && shell.Search.Selected is null);
+
+        foreach (var letter in "aeiournslt")
+        {
+            shell.Search.Typed = letter.ToString();
+            foreach (var item in shell.Search.Results)
+            {
+                // A missing text would show its key.
+                Assert.False(new[] { item.Title, item.Place, item.Body }.Any(text => text.Contains('.') && !text.Contains(' ')), item.Title + item.Body);
+            }
+        }
+
+        // A page comes before a setting that only mentions the word.
+        shell.Search.Typed = "onarim";
+        Assert.True(shell.Search.Results[0].Title == shell.Repair.Title);
+        shell.Search.Move(-1);
+        Assert.Equal(shell.Search.Results[0], shell.Search.Selected);
+    }
+
+    [Test]
+    public async Task Another_dns_server_can_be_chosen_and_taken_back()
+    {
+        const string key = @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\" + FakeProbe.Card;
+        _registry.Write(RegistryRoot.LocalMachine, key, "NameServer", RegistryData.Text("10.0.0.1"));
+        object? Now() => _registry.Read(RegistryRoot.LocalMachine, key, "NameServer")?.Data;
+
+        var shell = Build();
+        await shell.NavigateAsync(shell.Network);
+        await shell.Network.MeasureDnsCommand.ExecuteAsync();
+        Assert.Equal("quad9", shell.Network.Servers.Single(item => item.IsFastest).Id);
+
+        await shell.Network.Servers.Single(item => item.Id == "quad9").UseCommand.ExecuteAsync();
+        Assert.Equal("9.9.9.9,149.112.112.112", Now());
+        Assert.Equal("9.9.9.9,149.112.112.112", _machine!.Dns.Single().Servers);
+
+        await shell.Network.Servers.Single(item => item.Id == "google").UseCommand.ExecuteAsync();
+        await shell.NavigateAsync(shell.History);
+        Assert.Equal("Quad9 → Google", shell.History.Items[0].Change);
+
+        // The older change first: its original goes over to the newer one.
+        await shell.Services.Tweaks.UndoAsync(shell.Services.Tweaks.History[1].Entry.Id);
+        Assert.Equal("8.8.8.8,8.8.4.4", Now());
+        Assert.Equal(0, (await shell.Services.Tweaks.RestoreAllAsync()).Count);
+        Assert.Equal("10.0.0.1", Now());
+        Assert.Equal("10.0.0.1", _machine.Dns[^1].Servers);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public void The_helper_takes_only_dns_servers_from_its_own_list()
+    {
+        var card = Guid.NewGuid();
+        var request = MachineRequest.Parse(MachineRequest.Dns(card, "quad9", true).ToArguments());
+        Assert.True(request is { Action: MachineAction.Dns, Enabled: true });
+        foreach (var bad in new[] { new[] { "dns", card.ToString("N"), "6.6.6.6", "ipv4" }, ["dns", "..", "quad9", "ipv4"], ["dns", card.ToString("N"), "quad9"] })
+        {
+            Assert.True(MachineRequest.Parse(bad.Prepend(MachineRequest.Switch).ToArray()) is null);
+        }
+
+        Assert.True(DnsMessage.IsAnswer([0x12, 0x34, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0], 0x1234));
+        Assert.False(DnsMessage.IsAnswer([0x12, 0x34, 0x81, 0x83, 0, 1, 0, 0, 0, 0, 0, 0], 0x1234));
     }
 
     [Test]
@@ -413,12 +546,12 @@ internal sealed class ShellTests : IDisposable
         var shell = Build();
         Assert.False(shell.Dashboard.IsHealthy);
         Assert.Equal("—", shell.Dashboard.HealthText);
-        Assert.Equal("—", shell.Dashboard.CpuText);
-        Assert.Equal("Kontrol ediliyor…", shell.Dashboard.HealthRating);
+        Assert.True(shell.Dashboard.Figures.All(figure => figure.Value == "—"));
+        Assert.Equal("Bilgisayarına bakıyorum", shell.Dashboard.Heading);
 
         await shell.ActivateCurrentAsync();
         Assert.Equal(shell.Dashboard.HealthScore.ToString(), shell.Dashboard.HealthText);
-        Assert.False(shell.Dashboard.HealthRating == "Kontrol ediliyor…");
+        Assert.False(shell.Dashboard.Heading == "Bilgisayarına bakıyorum");
         NoErrors(shell);
     }
 
@@ -554,6 +687,57 @@ internal sealed class ShellTests : IDisposable
         var notes = await File.ReadAllTextAsync(Directory.GetFiles(_folder.Path, "network-before-reset-*").Single());
         Assert.True(notes.Contains("192.168.1.50") && notes.Contains("9.9.9.9") && notes.Contains("192.168.1.1"), notes);
         Assert.True(shell.Repair.HasNotes);
+    }
+
+    [Test]
+    public async Task The_check_marks_what_it_saw_and_offers_help_only_for_trouble()
+    {
+        var shell = Build();
+        shell.Repair.Pause = TimeSpan.Zero;
+        _checker.Findings[SystemCheck.PrintQueue] = new(SystemCheck.PrintQueue, FindingState.Problem, "2");
+        _checker.Findings[SystemCheck.MemoryExhausted] = new(SystemCheck.MemoryExhausted, FindingState.Unknown);
+        await shell.NavigateAsync(shell.Repair);
+        await shell.Repair.CheckCommand.ExecuteAsync();
+        Assert.Equal(2, shell.Repair.Findings.Count);
+        Assert.Equal(10, shell.Repair.Fine.Count);
+        Assert.Equal(shell.Services.Text.Format("Repair.FoundOne", 1), shell.Repair.Heading);
+        Assert.False(shell.Stage.Marks[StagePart.Ports]);
+        Assert.True(shell.Stage.Marks[StagePart.Disk]);
+        Assert.False(shell.Stage.Marks.ContainsKey(StagePart.Memory));
+        Assert.True(shell.Stage.Scan is null);
+        Assert.Equal(0, _repair.Tools.Count);
+
+        await shell.Repair.Findings[0].ActionCommand!.ExecuteAsync();
+        Assert.Sequence([RepairTools.PrintQueue], _repair.Tools);
+        Assert.False(shell.Repair.Findings[1].HasAction);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Every_repair_tool_asks_first_and_reaches_only_its_own_helper()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Repair);
+        var tools = shell.Repair.Groups.SelectMany(group => group.Tools).ToArray();
+        Assert.Equal(RepairTools.All.Count, tools.Length);
+        _accept = false;
+        foreach (var tool in tools)
+        {
+            await tool.RunCommand.ExecuteAsync();
+        }
+
+        Assert.Equal(0, _repair.Tools.Count + _repair.Repairs + _repair.Resets);
+        foreach (var tool in RepairTools.All)
+        {
+            var request = MachineRequest.Parse(MachineRequest.Tool(tool.Id).ToArguments());
+            Assert.Equal(RepairTools.IsHelperTool(tool.Id), request is not null);
+            Assert.True(!RepairTools.IsHelperTool(tool.Id) || tool.RequiresAdministrator, tool.Id);
+        }
+
+        _accept = true;
+        _repair.Scan = new DiskScanStatus(1, DateTimeOffset.Now, 100, DateTimeOffset.Now, 3);
+        await tools.Single(tool => tool.Tool.Id == RepairTools.DiskScan).RunCommand.ExecuteAsync();
+        Assert.Equal("Warning", tools.Single(tool => tool.Tool.Id == RepairTools.DiskScan).StateColor);
     }
 
     [Test]

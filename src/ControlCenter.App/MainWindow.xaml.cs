@@ -24,6 +24,42 @@ public partial class MainWindow : FluentWindow
         StateChanged += OnWindowStateChanged;
         shell.Dialog.PropertyChanged += OnDialogChanged;
         shell.PropertyChanged += OnShellChanged;
+        Labels.Attach(Scene, shell.Dashboard, () => Find(PageHost, "Findings") is { ActualHeight: > 0 } list ? new Rect(list.TranslatePoint(default, Labels), list.RenderSize) : Rect.Empty);
+        SizeChanged += (_, _) => Arrange();
+        NavArea.SizeChanged += (_, _) => MoveMarker(slide: false);
+        Loaded += (_, _) => Arrange();
+        shell.Pointed += target => Dispatcher.BeginInvoke(() => Find(PageHost, target)?.BringIntoView(), System.Windows.Threading.DispatcherPriority.ContextIdle);
+    }
+
+    protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.K && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+        {
+            (_shell.Search.IsOpen ? _shell.Search.CloseCommand : _shell.Search.OpenCommand).Execute(null);
+            e.Handled = true;
+        }
+
+        base.OnPreviewKeyDown(e);
+    }
+
+    /// <summary>The element that shows a row, or that carries a name as its tag.</summary>
+    private static FrameworkElement? Find(DependencyObject parent, object target)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is FrameworkElement element && (ReferenceEquals(element.DataContext, target) || target is string name && element.Tag as string == name))
+            {
+                return element;
+            }
+
+            if (Find(child, target) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Keeps the whole window, title bar included, on screens smaller than its default size.</summary>
@@ -71,11 +107,59 @@ public partial class MainWindow : FluentWindow
 
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(Shell.Scene))
+        {
+            Arrange();
+        }
+
         if (e.PropertyName == nameof(Shell.Current))
         {
-            Motion.Play(PageHost);
+            Arrange();
+            Motion.Play(Header);
+            Motion.Play(PageHost, 40);
+            MoveMarker(slide: true);
             // A link may open a page whose entry is scrolled out of the sidebar.
-            FindEntry(Sidebar, _shell.Current)?.BringIntoView();
+            FindEntry(NavArea, _shell.Current)?.BringIntoView();
+        }
+    }
+
+    /// <summary>Gives the page a column beside the computer, or the whole width where it is not shown.</summary>
+    private void Arrange()
+    {
+        const double sidebar = 204, column = 656, narrowest = 1080;
+        var scene = _shell.Scene;
+        var isHome = scene == StageScene.Home;
+        var hasScene = isHome || (scene != StageScene.None && ActualWidth >= narrowest);
+        PageColumn.Width = hasScene ? column : double.NaN;
+        Greeting.Width = hasScene ? sidebar + column : Math.Min(ActualWidth, 840);
+        Greeting.HorizontalAlignment = hasScene ? System.Windows.HorizontalAlignment.Left : System.Windows.HorizontalAlignment.Center;
+        PageColumn.HorizontalAlignment = hasScene ? System.Windows.HorizontalAlignment.Left : System.Windows.HorizontalAlignment.Stretch;
+        // The home page is mostly the computer itself.
+        HeaderText.MaxWidth = isHome ? 352 : double.PositiveInfinity;
+        (Heading.FontSize, Heading.LineHeight) = isHome ? (40, 46) : (32, 38);
+        Scene.PageEdge = sidebar + column;
+        Veil.Width = sidebar + column + 60;
+        Motion.To(Veil, OpacityProperty, hasScene && !isHome ? 1 : 0, 250);
+        Scene.Visibility = hasScene ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    private void MoveMarker(bool slide)
+    {
+        if (FindEntry(NavArea, _shell.Current) is not { ActualHeight: > 0 } entry)
+        {
+            return;
+        }
+
+        var top = entry.TransformToAncestor(NavArea).Transform(default).Y;
+        Marker.Height = entry.ActualHeight;
+        if (slide)
+        {
+            Motion.To(MarkerPlace, TranslateTransform.YProperty, top, 280);
+        }
+        else
+        {
+            MarkerPlace.BeginAnimation(TranslateTransform.YProperty, null);
+            MarkerPlace.Y = top;
         }
     }
 

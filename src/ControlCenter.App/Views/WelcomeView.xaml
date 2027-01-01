@@ -3,8 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:app="clr-namespace:ControlCenter.App.Platform"
-             xmlns:views="clr-namespace:ControlCenter.App.Views"
-             Background="{DynamicResource App.Window}">
+             xmlns:views="clr-namespace:ControlCenter.App.Views">
     <UserControl.Resources>
         <!-- A row of large tiles of which one is chosen. Arrow keys move the choice. -->
         <Style x:Key="Tiles" TargetType="ListBox">
@@ -71,7 +70,7 @@
         </Style>
     </UserControl.Resources>
 
-    <DockPanel MaxWidth="760" Margin="32,18,32,22">
+    <DockPanel Margin="48,40,32,28">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,22">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="{Binding StepText}" Style="{StaticResource Text.Muted}" Margin="0,0,6,0" VerticalAlignment="Center" />
