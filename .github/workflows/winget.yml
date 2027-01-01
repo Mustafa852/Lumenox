@@ -33,6 +33,7 @@ jobs:
           winget validate --manifest $folder --disable-interactivity
           # 0x8A150028 is "valid, with warnings": an older winget does not know the newest schema address yet.
           if ($LASTEXITCODE -notin 0, 0x8A150028) { throw "winget does not accept the manifest ($LASTEXITCODE)." }
+          $global:LASTEXITCODE = 0
           "VERSION=$version" >> $env:GITHUB_ENV
           "FOLDER=$folder" >> $env:GITHUB_ENV
 
