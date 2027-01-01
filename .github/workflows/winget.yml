@@ -1,0 +1,59 @@
+# Writes the winget manifest of a published version and tries it: install, list, uninstall. It sends nothing to winget.
+name: Check the winget package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A published version, for example 2.9.0
+        required: true
+  pull_request:
+    paths: ['packaging/winget/**', '.github/workflows/winget.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  manifest:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write and validate the manifest
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          $version = if ($env:REQUESTED) { $env:REQUESTED } else {
+            (Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:GITHUB_TOKEN" } 'https://api.github.com/repos/Mustafa852/Lumenox/releases/latest').tag_name.TrimStart('v') }
+          $folder = .\packaging\winget\New-Manifest.ps1 -Version $version -Output .\artifacts\winget
+          Get-ChildItem -LiteralPath $folder | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
+          winget validate --manifest $folder --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "winget does not accept the manifest ($LASTEXITCODE)." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "FOLDER=$folder" >> $env:GITHUB_ENV
+
+      - name: Install, find and remove it with winget
+        shell: pwsh
+        run: |
+          winget settings --enable LocalManifestFiles
+          winget install --manifest $env:FOLDER --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "The installation ended with $LASTEXITCODE." }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Lumenox\Lumenox.exe'
+          $installed = (Get-Item -LiteralPath $app).VersionInfo.ProductVersion
+          "Installed: $installed"
+          if ($installed -notlike "$env:VERSION*") { throw "Expected $env:VERSION, found $installed." }
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{FCBBCE4C-BC92-4858-AE16-E6C0F7913425}_is1'
+          "Listed: $($entry.DisplayName), $($entry.DisplayVersion), $($entry.Publisher)"
+          if ($entry.DisplayVersion -ne $env:VERSION) { throw 'Windows lists another version.' }
+          winget uninstall --manifest $env:FOLDER --silent --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "The removal ended with $LASTEXITCODE." }
+          if (Test-Path -LiteralPath $app) { throw 'The app is still there after the removal.' }
+
+      - name: Keep the manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: winget-manifest
+          path: artifacts/winget

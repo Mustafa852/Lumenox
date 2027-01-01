@@ -111,7 +111,8 @@ Yaparken alınan kararlar:
 ## Faz 5: Yayın
 
 - [ ] Kod imzası. İmzasız sürüm SmartScreen uyarısı gösterebilir.
-- [ ] winget paketi, ekran görüntülü README, sürüm notları
+- [x] Ekran görüntülü README (örnek değerlerle, kişisel bilgi yok), sürüm notları
+- [ ] winget paketi: tanım dosyaları hazır ve GitHub’da kurup kaldırarak deneniyor. Microsoft’un deposuna başvuru kullanıcının onayını ve sözleşme (CLA) kabulünü bekliyor.
 - [ ] Windows 10 ve 11'de; AMD, Intel, NVIDIA ve dizüstünde deneme
 
 ## licanyfps-optimizer'dan ne alınır
