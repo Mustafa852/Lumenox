@@ -10,6 +10,8 @@ public sealed record Option(string Value, string Label)
 
 public sealed record AccentOption(string Id, string Name, string Color, bool IsSelected, RelayCommand SelectCommand);
 
+public sealed record Shortcut(string Keys, string Text);
+
 public sealed class SettingsViewModel : PageViewModel
 {
     /// <summary>A bright colour for the dark theme and a deep one that stays readable on white.</summary>
@@ -89,6 +91,28 @@ public sealed class SettingsViewModel : PageViewModel
         Services.Appearance.SetAnimations(mode);
         Persist();
         Raise(nameof(Animations));
+    }
+
+    public ObservableCollection<Option> Views { get; } = new();
+
+    /// <summary>Theme and accent wait while Windows is in high contrast.</summary>
+    public bool IsHighContrast => Services.Appearance.IsHighContrast;
+
+    public IReadOnlyList<Shortcut> Shortcuts => new[] { ("Ctrl + K", "Search"), ("Ctrl + PageDown / PageUp", "Pages"), ("F6", "Area"), ("Ctrl + ,", "Settings") }
+        .Select(line => new Shortcut(line.Item1, T["Settings.Keys." + line.Item2])).ToArray();
+
+
+    public Option? View
+    {
+        get => Views.FirstOrDefault(option => option.Value == Settings.View);
+        set
+        {
+            if (value is not null && value.Value != Settings.View)
+            {
+                Shell.SetView(value.Value);
+                Persist();
+            }
+        }
     }
 
     public Option? Language
@@ -218,6 +242,7 @@ public sealed class SettingsViewModel : PageViewModel
             new Option("light", T["Settings.Theme.Light"]),
             new Option("dark", T["Settings.Theme.Dark"])
         ]);
+        Replace(Views, [new Option(ViewModes.Simple, T["Settings.View.Simple"]), new Option(ViewModes.Expert, T["Settings.View.Expert"])]);
         Replace(AnimationOptions,
         [
             new Option(AnimationModes.On, T["Settings.Animations.On"]),

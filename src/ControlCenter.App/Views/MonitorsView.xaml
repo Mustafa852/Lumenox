@@ -7,50 +7,50 @@
     <ScrollViewer Style="{StaticResource PageScroller}">
         <StackPanel>
             <WrapPanel Margin="0,0,0,8">
-                <Button Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Game" Margin="0,0,8,8">
+                <Button AutomationProperties.Name="{app:T Monitors.Profile.Game}" Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Game" Margin="0,0,8,8">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="Games24" FontSize="17" Margin="0,0,8,0" />
                         <TextBlock Text="{app:T Monitors.Profile.Game}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Night" Margin="0,0,8,8">
+                <Button AutomationProperties.Name="{app:T Monitors.Profile.Night}" Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Night" Margin="0,0,8,8">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="17" Margin="0,0,8,0" />
                         <TextBlock Text="{app:T Monitors.Profile.Night}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Standard" Margin="0,0,8,8">
+                <Button AutomationProperties.Name="{app:T Monitors.Profile.Standard}" Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Standard" Margin="0,0,8,8">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="BrightnessHigh24" FontSize="17" Margin="0,0,8,0" />
                         <TextBlock Text="{app:T Monitors.Profile.Standard}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Custom" Margin="0,0,8,8" Visibility="{Binding HasCustomProfile, Converter={StaticResource Visible}}">
+                <Button AutomationProperties.Name="{app:T Monitors.Profile.Custom}" Style="{StaticResource Button.Base}" Command="{Binding ProfileCommand}" CommandParameter="Custom" Margin="0,0,8,8" Visibility="{Binding HasCustomProfile, Converter={StaticResource Visible}}">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="Person24" FontSize="17" Margin="0,0,8,0" />
                         <TextBlock Text="{app:T Monitors.Profile.Custom}" />
                     </StackPanel>
                 </Button>
                 <Border Width="1" Margin="4,4,12,12" Background="{DynamicResource App.Border}" />
-                <Button Style="{StaticResource Button.Base}" Command="{Binding SaveProfileCommand}" Margin="0,0,8,8">
+                <Button AutomationProperties.Name="{app:T Monitors.Save}" Style="{StaticResource Button.Base}" Command="{Binding SaveProfileCommand}" Margin="0,0,8,8">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="Save24" FontSize="17" Margin="0,0,8,0" />
                         <TextBlock Text="{app:T Monitors.Save}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource Button.Base}" Command="{Binding SyncCommand}" Margin="0,0,8,8">
+                <Button AutomationProperties.Name="{app:T Monitors.Sync}" Style="{StaticResource Button.Base}" Command="{Binding SyncCommand}" Margin="0,0,8,8">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="ArrowSync24" FontSize="17" Margin="0,0,8,0" />
                         <TextBlock Text="{app:T Monitors.Sync}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource Button.Ghost}" Command="{Binding NightLightCommand}" Margin="0,0,8,8">
+                <Button AutomationProperties.Name="{app:T Monitors.NightLight}" Style="{StaticResource Button.Ghost}" Command="{Binding NightLightCommand}" Margin="0,0,8,8">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="17" Margin="0,0,8,0" />
                         <TextBlock Text="{app:T Monitors.NightLight}" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource Button.Ghost}" Command="{Binding RefreshCommand}" Margin="0,0,8,8">
+                <Button AutomationProperties.Name="{app:T Common.Refresh}" Style="{StaticResource Button.Ghost}" Command="{Binding RefreshCommand}" Margin="0,0,8,8">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="17" Margin="0,0,8,0" />
                         <TextBlock Text="{app:T Common.Refresh}" />
@@ -104,7 +104,7 @@
                                                 <TextBlock Grid.Column="1" Text="{Binding Label}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
                                                 <Slider Grid.Column="2" Minimum="{Binding Minimum, Mode=OneWay}" Maximum="{Binding Maximum, Mode=OneWay}"
                                                         Value="{Binding Value, Mode=TwoWay}" SmallChange="1" LargeChange="10"
-                                                        IsMoveToPointEnabled="True" VerticalAlignment="Center" />
+                                                        IsMoveToPointEnabled="True" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}" />
                                                 <TextBlock Grid.Column="3" Text="{Binding Value, StringFormat={}{0:0}}" Style="{StaticResource Text.Body}"
                                                            HorizontalAlignment="Right" VerticalAlignment="Center" />
                                             </Grid>
@@ -117,19 +117,19 @@
                                 <WrapPanel Margin="0,10,0,0">
                                     <StackPanel Width="190" Margin="0,0,14,8" Visibility="{Binding HasRefreshRates, Converter={StaticResource Visible}}">
                                         <TextBlock Text="{app:T Monitors.RefreshRate}" Style="{StaticResource Text.Muted}" Margin="0,0,0,5" />
-                                        <ComboBox ItemsSource="{Binding RefreshRates}" SelectedItem="{Binding RefreshRate}" />
+                                        <ComboBox ItemsSource="{Binding RefreshRates}" SelectedItem="{Binding RefreshRate}" AutomationProperties.Name="{app:T Monitors.RefreshRate}" />
                                     </StackPanel>
                                     <StackPanel Width="190" Margin="0,0,14,8" Visibility="{Binding HasColorPresets, Converter={StaticResource Visible}}">
                                         <TextBlock Text="{app:T Monitors.ColorPreset}" Style="{StaticResource Text.Muted}" Margin="0,0,0,5" />
-                                        <ComboBox ItemsSource="{Binding ColorPresets}" SelectedItem="{Binding ColorPreset}" />
+                                        <ComboBox ItemsSource="{Binding ColorPresets}" SelectedItem="{Binding ColorPreset}" AutomationProperties.Name="{app:T Monitors.ColorPreset}" />
                                     </StackPanel>
                                     <StackPanel Width="190" Margin="0,0,14,8" Visibility="{Binding HasInputSources, Converter={StaticResource Visible}}">
                                         <TextBlock Text="{app:T Monitors.InputSource}" Style="{StaticResource Text.Muted}" Margin="0,0,0,5" />
-                                        <ComboBox ItemsSource="{Binding InputSources}" SelectedItem="{Binding InputSource}" />
+                                        <ComboBox ItemsSource="{Binding InputSources}" SelectedItem="{Binding InputSource}" AutomationProperties.Name="{app:T Monitors.InputSource}" />
                                     </StackPanel>
                                     <StackPanel Margin="0,0,0,8" Visibility="{Binding SupportsHdr, Converter={StaticResource Visible}}">
                                         <TextBlock Text="HDR" Style="{StaticResource Text.Muted}" Margin="0,0,0,5" />
-                                        <ui:ToggleSwitch IsChecked="{Binding Hdr, Mode=TwoWay}" />
+                                        <ui:ToggleSwitch IsChecked="{Binding Hdr, Mode=TwoWay}" AutomationProperties.Name="HDR" />
                                     </StackPanel>
                                 </WrapPanel>
                             </StackPanel>

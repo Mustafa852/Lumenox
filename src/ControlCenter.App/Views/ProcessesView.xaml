@@ -20,7 +20,7 @@
     </UserControl.Resources>
     <DockPanel Margin="28,0,28,12">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <ui:TextBox DockPanel.Dock="Right" Width="180" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{app:T Common.Search}"
+            <ui:TextBox DockPanel.Dock="Right" Width="180" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{app:T Common.Search}" AutomationProperties.Name="{app:T Common.Search}"
                         Icon="{ui:SymbolIcon Search24}" />
             <ItemsControl ItemsSource="{Binding Filters}" Focusable="False" VerticalAlignment="Center">
                 <ItemsControl.ItemsPanel>
@@ -30,7 +30,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Content="{Binding Title}" Command="{Binding SelectCommand}">
+                        <Button Content="{Binding Title}" Command="{Binding SelectCommand}" app:Spoken.Chosen="{Binding IsSelected}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
                                     <Setter Property="Margin" Value="0,0,2,0" />
@@ -70,6 +70,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource SortHeader}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Order}" Value="Cpu">
+                                                <Setter Property="AutomationProperties.ItemStatus" Value="{app:T Spoken.Chosen}" />
                                                 <Setter Property="Foreground" Value="{DynamicResource App.Accent}" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -83,6 +84,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource SortHeader}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Order}" Value="Gpu">
+                                                <Setter Property="AutomationProperties.ItemStatus" Value="{app:T Spoken.Chosen}" />
                                                 <Setter Property="Foreground" Value="{DynamicResource App.Accent}" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -96,6 +98,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource SortHeader}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Order}" Value="Disk">
+                                                <Setter Property="AutomationProperties.ItemStatus" Value="{app:T Spoken.Chosen}" />
                                                 <Setter Property="Foreground" Value="{DynamicResource App.Accent}" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -109,6 +112,7 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource SortHeader}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Order}" Value="Memory">
+                                                <Setter Property="AutomationProperties.ItemStatus" Value="{app:T Spoken.Chosen}" />
                                                 <Setter Property="Foreground" Value="{DynamicResource App.Accent}" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -158,8 +162,8 @@
                                                 <TextBlock Grid.Column="4" Text="{Binding Memory}" Style="{StaticResource Figure}"
                                                            Foreground="{DynamicResource App.Foreground}" FontWeight="SemiBold" />
                                                 <Button Grid.Column="5" Command="{Binding ToggleCommand}" Style="{StaticResource Button.Ghost}" Padding="7" Margin="4,0,0,0"
-                                                        ToolTip="{app:T Processes.Show}" AutomationProperties.Name="{app:T Processes.Show}"
-                                                        AutomationProperties.HelpText="{Binding Title}">
+                                                        ToolTip="{app:T Processes.Show}" AutomationProperties.Name="{Binding Title}"
+                                                        AutomationProperties.HelpText="{app:T Processes.Show}" app:Spoken.Open="{Binding IsOpen}">
                                                     <ui:SymbolIcon Symbol="ChevronDown24" FontSize="16" app:Motion.Turned="{Binding IsOpen}" />
                                                 </Button>
                                             </Grid>

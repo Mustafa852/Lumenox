@@ -184,10 +184,10 @@ public sealed class TweakEngine
                 var result = await _machine.RunAsync(
                     MachineRequest.Set(machineWide.Select(tweak => tweak.Id).ToArray(), true, createRestorePoint), cancellationToken);
                 Refresh();
-                if (result == MachineResult.Failed)
+                if (result is MachineResult.Failed or MachineResult.Blocked)
                 {
                     failures.AddRange(machineWide.Where(tweak => !IsActive(tweak))
-                        .Select(tweak => new RestoreFailure(tweak.Id, Localizer.Instance["Error.MachineFailed"])));
+                        .Select(tweak => new RestoreFailure(tweak.Id, Localizer.Instance[result == MachineResult.Blocked ? "Error.MachineBlocked" : "Error.MachineFailed"])));
                 }
                 else
                 {
@@ -451,6 +451,7 @@ public sealed class TweakEngine
                 {
                     MachineResult.RestorePointFailed => "Error.RestorePoint",
                     MachineResult.StorageNotTrusted => "Error.MachineStorage",
+                    MachineResult.Blocked => "Error.MachineBlocked",
                     _ => "Error.MachineFailed"
                 }]);
         }

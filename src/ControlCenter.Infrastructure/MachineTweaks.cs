@@ -131,7 +131,7 @@ public static class MachineTweakHelper
         catch (Exception exception)
         {
             Report(exception);
-            return MachineResult.Failed;
+            return exception is UnauthorizedAccessException or System.Security.SecurityException ? MachineResult.Blocked : MachineResult.Failed;
         }
         finally
         {

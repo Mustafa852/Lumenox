@@ -16,8 +16,17 @@ public static class AnimationModes
     public const string Off = "off";
 }
 
+public static class ViewModes
+{
+    public const string Simple = "simple";
+    public const string Expert = "expert";
+}
+
 public sealed class AppSettings
 {
+    /// <summary>How much the pages show. What the simple view leaves out is named in its place and can be opened there.</summary>
+    public string? View { get; set; }
+
     public string Theme { get; set; } = "system";
     public string Language { get; set; } = "tr";
     public string Accent { get; set; } = "aurora";
@@ -89,7 +98,7 @@ public sealed class SettingsStore
         {
             if (!File.Exists(path))
             {
-                return new AppSettings();
+                return Fresh();
             }
 
             var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings();
@@ -101,13 +110,17 @@ public sealed class SettingsStore
                 ? settings.UpdateMode
                 : UpdateModes.Automatic;
             settings.CustomDisplayPreset ??= new List<DisplayPreset>();
+            // Nothing disappears for somebody who already knows all of it.
+            settings.View = settings.View == ViewModes.Simple ? ViewModes.Simple : ViewModes.Expert;
             // A file from before there was a welcome belongs to somebody who knows Lumenox already.
             settings.WelcomeDone ??= true;
             return settings;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
-            return new AppSettings();
+            return Fresh();
         }
     }
+
+    private static AppSettings Fresh() => new() { View = ViewModes.Simple };
 }

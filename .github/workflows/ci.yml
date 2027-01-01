@@ -43,13 +43,17 @@ jobs:
           $out = Join-Path $env:GITHUB_WORKSPACE 'artifacts\smoke'
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           $app = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--smoke-test `"$out`"" -PassThru
-          if (-not $app.WaitForExit(300000)) { $app.Kill(); throw 'The smoke test did not finish.' }
+          if (-not $app.WaitForExit(420000)) { $app.Kill(); throw 'The smoke test did not finish.' }
           Get-ChildItem -LiteralPath $out -Filter *.log | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
           if ($app.ExitCode -ne 0) { throw "The smoke test failed with exit code $($app.ExitCode)." }
           $pictures = @(Get-ChildItem -LiteralPath $out -Filter *.png).Count
           Get-Content -LiteralPath (Join-Path $out 'background.txt')
           # A picture of an opened row needs a program with a window and something to clean, which a fresh computer may not have.
-          if ($pictures -lt 58) { throw "Expected at least 58 page pictures, got $pictures." }
+          if ($pictures -lt 72) { throw "Expected at least 72 page pictures, got $pictures." }
+          # Everything needs a name for a screen reader, a visible keyboard mark and a place in the Tab order.
+          $unreachable = Get-Content -LiteralPath (Join-Path $out 'access-problems.log') | Where-Object { $_ }
+          if ($unreachable) { throw "$(@($unreachable).Count) things cannot be used without a mouse or a screen, see access-problems.log above." }
+          "Tab stops: $(@(Get-Content -LiteralPath (Join-Path $out 'tab-order.txt') | Where-Object { $_ -notlike '==*' }).Count)"
           Get-Content -LiteralPath (Join-Path $out 'motion.txt')
 
       # The runner is an administrator, so the elevated helper can be tried for real here.

@@ -154,6 +154,8 @@ public sealed class NetworkViewModel : PageViewModel
         }
     }
 
+    protected override int HiddenCount => 1;
+
     public override async Task ActivateAsync()
     {
         LoadAdapters();

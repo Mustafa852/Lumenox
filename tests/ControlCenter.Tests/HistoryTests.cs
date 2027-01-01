@@ -111,6 +111,36 @@ internal sealed class HistoryTests : IDisposable
     }
 
     [Test]
+    public async Task A_setting_Windows_protects_says_so_and_leaves_nothing_behind()
+    {
+        const string key = @"SOFTWARE\Policies\Microsoft\Dsh";
+        _registry.ProtectedKey = key;
+        var engine = Engine();
+        var message = string.Empty;
+        try
+        {
+            await engine.SetAsync("widgets-off", true);
+        }
+        catch (InvalidOperationException exception)
+        {
+            message = exception.Message;
+        }
+
+        Assert.Equal(Core.Localization.Localizer.Instance["Error.MachineBlocked"], message);
+        Assert.Equal(0, engine.History.Count);
+
+        // 2.8.0 left such a line behind. It goes by itself, because nothing was changed.
+        var stuck = new BackupDocument();
+        stuck.History.Add(new ChangeEntry
+        {
+            TweakId = "widgets-off", Enabled = true, Time = DateTimeOffset.Now,
+            Before = [RegistryValueBackup.From(key, "AllowNewsAndInterests", null, false)],
+            After = [RegistryValueBackup.From(key, "AllowNewsAndInterests", Core.Abstractions.RegistryData.DWord(0))]
+        });
+        Assert.Equal(0, new ChangeJournal(_registry, Core.Abstractions.RegistryRoot.LocalMachine, stuck, _ => { }).Entries.Count);
+    }
+
+    [Test]
     public async Task A_change_cut_off_halfway_can_still_be_undone()
     {
         Write(Advanced, "HideFileExt", 1);

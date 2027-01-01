@@ -124,13 +124,17 @@ public sealed class SearchViewModel : ObservableObject
             });
         }
 
-        foreach (var tool in _shell.Repair.Groups.SelectMany(group => group.Tools))
+        foreach (var tool in RepairTools.All)
         {
-            yield return new SearchItem(tool.Icon, tool.Title, _shell.Repair.Title, tool.When, async () =>
+            yield return new SearchItem(tool.Icon, T[$"Repair.Tool.{tool.Id}.Title"], _shell.Repair.Title, T[$"Repair.Tool.{tool.Id}.When"], async () =>
             {
                 await _shell.NavigateAsync(_shell.Repair);
-                tool.IsOpen = true;
-                _shell.Point(tool);
+                _shell.Repair.ShowAll();
+                if (_shell.Repair.Groups.SelectMany(group => group.Tools).FirstOrDefault(item => item.Tool.Id == tool.Id) is { } found)
+                {
+                    found.IsOpen = true;
+                    _shell.Point(found);
+                }
             });
         }
 
@@ -140,6 +144,11 @@ public sealed class SearchViewModel : ObservableObject
             yield return new SearchItem(_shell.Network.Icon, T["Network." + name], _shell.Network.Title, body, async () =>
             {
                 await _shell.NavigateAsync(_shell.Network);
+                if (name == "Dns.Title")
+                {
+                    _shell.Network.ShowAll();
+                }
+
                 _shell.Point(name);
             });
         }
@@ -150,6 +159,11 @@ public sealed class SearchViewModel : ObservableObject
             {
                 _shell.Tweaks.Search = string.Empty;
                 await _shell.NavigateAsync(_shell.Tweaks);
+                if (tweak.IsExpert)
+                {
+                    _shell.Tweaks.ShowAll();
+                }
+
                 if (_shell.Tweaks.Sections.SelectMany(section => section.Items).FirstOrDefault(item => item.Definition.Id == tweak.Id) is { } found)
                 {
                     _shell.Point(found);
@@ -157,7 +171,7 @@ public sealed class SearchViewModel : ObservableObject
             });
         }
 
-        foreach (var name in new[] { "Theme", "Accent", "Animations", "Language", "StartWithWindows", "MinimizeToTray", "CloseToTray", "ConfirmChanges", "RestorePoint", "OnlineChecks", "UpdateMode", "NotifyCrashes" })
+        foreach (var name in new[] { "View", "Theme", "Accent", "Animations", "Language", "StartWithWindows", "MinimizeToTray", "CloseToTray", "ConfirmChanges", "RestorePoint", "OnlineChecks", "UpdateMode", "NotifyCrashes" })
         {
             var body = name is "Theme" or "Accent" or "Language" or "UpdateMode" ? string.Empty : T[$"Settings.{name}Body"];
             yield return new SearchItem("Settings24", T["Settings." + name], _shell.Settings.Title, body, () => _shell.NavigateAsync(_shell.Settings));

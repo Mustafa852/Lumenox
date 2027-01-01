@@ -15,8 +15,20 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="240" />
                         </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.View}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.ViewBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Views}" SelectedItem="{Binding View, Mode=TwoWay}"
+                                  VerticalAlignment="Center" AutomationProperties.Name="{app:T Settings.View}" />
+                    </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="240" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="{app:T Settings.Theme}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme, Mode=TwoWay}" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme, Mode=TwoWay}" AutomationProperties.Name="{app:T Settings.Theme}" />
                     </Grid>
                     <Grid Margin="0,8">
                         <Grid.ColumnDefinitions>
@@ -24,7 +36,7 @@
                             <ColumnDefinition Width="240" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{app:T Settings.Language}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}" AutomationProperties.Name="{app:T Settings.Language}" />
                     </Grid>
                     <Grid Margin="0,8">
                         <Grid.ColumnDefinitions>
@@ -46,6 +58,8 @@
                         <TextBlock Text="{app:T Settings.Accent}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
                         <views:AccentPicker Grid.Column="1" />
                     </Grid>
+                    <TextBlock Text="{app:T Settings.HighContrast}" Style="{StaticResource Text.Muted}" Margin="0,0,0,8"
+                               Visibility="{Binding IsHighContrast, Converter={StaticResource Visible}}" />
                 </StackPanel>
             </Border>
 
@@ -148,7 +162,7 @@
                             <ColumnDefinition Width="240" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{app:T Settings.UpdateMode}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding UpdateModeOptions}" SelectedItem="{Binding UpdateMode, Mode=TwoWay}" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding UpdateModeOptions}" SelectedItem="{Binding UpdateMode, Mode=TwoWay}" AutomationProperties.Name="{app:T Settings.UpdateMode}" />
                     </Grid>
                     <DockPanel Margin="0,10,0,0">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -169,6 +183,22 @@
                         <Button Content="{app:T Update.OpenPage}" Command="{Binding Updates.OpenReleaseCommand}" HorizontalAlignment="Left"
                                 Style="{StaticResource Button.Ghost}" Foreground="{DynamicResource App.Accent}" Margin="0,6,0,0" />
                     </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="{app:T Settings.Keys}" Style="{StaticResource Text.Heading}" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Shortcuts}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,4">
+                                    <TextBlock Text="{Binding Keys}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Width="200" />
+                                    <TextBlock Text="{Binding Text}" Style="{StaticResource Text.Body}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
 

@@ -6,6 +6,9 @@
     <SolidColorBrush x:Key="App.Card" Color="#FFFFFF" />
     <SolidColorBrush x:Key="App.CardRaised" Color="#EEF0FC" />
     <SolidColorBrush x:Key="App.Border" Color="#CCD1EC" />
+    <!-- Lines that only high contrast needs. -->
+    <SolidColorBrush x:Key="App.ButtonEdge" Color="Transparent" />
+    <Thickness x:Key="App.CardEdge">0</Thickness>
     <SolidColorBrush x:Key="App.Foreground" Color="#1C1F42" />
     <SolidColorBrush x:Key="App.Muted" Color="#575C87" />
     <SolidColorBrush x:Key="App.Track" Color="#DDE1F4" />

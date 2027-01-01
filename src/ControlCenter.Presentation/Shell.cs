@@ -163,9 +163,11 @@ public sealed class Shell : ObservableObject
     {
         if (!ReferenceEquals(page, Current))
         {
-            Current.IsSelected = false;
+            var left = Current;
+            left.IsSelected = false;
             page.IsSelected = true;
             Current = page;
+            left.Leave();
             Stage.Scene = Scene;
         }
 
@@ -232,6 +234,23 @@ public sealed class Shell : ObservableObject
         finally
         {
             _ticking = false;
+        }
+    }
+
+    /// <summary>The page before or after the open one, in the order of the sidebar.</summary>
+    public PageViewModel Neighbour(int by)
+    {
+        var all = Pages.Append(Settings).ToArray();
+        return all[(Array.IndexOf(all, Current) + by + all.Length) % all.Length];
+    }
+
+    /// <param name="view">One of <see cref="Core.Settings.ViewModes"/>.</param>
+    public void SetView(string view)
+    {
+        Services.Settings.Current.View = view;
+        foreach (var page in Pages)
+        {
+            page.OnViewChanged();
         }
     }
 

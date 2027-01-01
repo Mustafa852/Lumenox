@@ -95,7 +95,7 @@ public static class TweakCatalog
         new("snap-flyout-off", TweakCategory.Explorer, "Grid24",
         [
             Number(Advanced, "EnableSnapAssistFlyout", 0, 1)
-        ]) { MinimumBuild = Windows11 },
+        ]) { IsExpert = true, MinimumBuild = Windows11 },
         new("privacy-ad-id", TweakCategory.Privacy, "ShieldCheckmark24",
         [
             Number(@"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", 0, 1)
@@ -124,11 +124,11 @@ public static class TweakCatalog
         [
             new(Policies + "System", "PublishUserActivities", RegistryData.DWord(0), null),
             new(Policies + "System", "UploadUserActivities", RegistryData.DWord(0), null)
-        ]) { RequiresAdministrator = true, NotifiesShell = false },
+        ]) { IsExpert = true, RequiresAdministrator = true, NotifiesShell = false },
         new("recall-off", TweakCategory.Privacy, "CameraOff24",
         [
             new(Policies + "WindowsAI", "DisableAIDataAnalysis", RegistryData.DWord(1), null)
-        ]) { RequiresAdministrator = true, NotifiesShell = false, MinimumBuild = Windows11Version24H2, Risk = TweakRisk.Medium, DeletesData = true },
+        ]) { IsExpert = true, RequiresAdministrator = true, NotifiesShell = false, MinimumBuild = Windows11Version24H2, Risk = TweakRisk.Medium, DeletesData = true },
         new(GameModeId, TweakCategory.Gaming, "Games24",
         [
             // Game Mode is on by default, so a missing value means it is already active.
@@ -143,11 +143,11 @@ public static class TweakCatalog
         new(GpuSchedulingId, TweakCategory.Gaming, "DeveloperBoard24",
         [
             Number(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2, 1)
-        ]) { RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true, MinimumBuild = 19041, Risk = TweakRisk.Medium },
+        ]) { IsExpert = true, RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true, MinimumBuild = 19041, Risk = TweakRisk.Medium },
         new("power-throttling-off", TweakCategory.Gaming, "TopSpeed24",
         [
             new(@"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", RegistryData.DWord(1), null)
-        ]) { RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true, MinimumBuild = 16299, Risk = TweakRisk.Medium },
+        ]) { IsExpert = true, RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true, MinimumBuild = 16299, Risk = TweakRisk.Medium },
         new("mouse-precision-off", TweakCategory.Input, "CursorClick24",
         [
             Text(Mouse, "MouseSpeed", "0", "1"),
@@ -165,16 +165,16 @@ public static class TweakCatalog
         new("fast-startup-off", TweakCategory.System, "Power24",
         [
             Number(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0, 1)
-        ]) { RequiresAdministrator = true, NotifiesShell = false },
+        ]) { IsExpert = true, RequiresAdministrator = true, NotifiesShell = false },
         // The service that writes crashes down. Some "optimizers" switch it off; 3 starts it only when something crashes.
         new(CrashRecordsId, TweakCategory.System, "Bug24",
         [
             Number(@"SYSTEM\CurrentControlSet\Services\WerSvc", "Start", 3, 3)
-        ]) { RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true },
+        ]) { IsExpert = true, RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true },
         new("background-apps-off", TweakCategory.System, "AppsList24",
         [
             new(Policies + "AppPrivacy", "LetAppsRunInBackground", RegistryData.DWord(2), null)
-        ]) { RequiresAdministrator = true, NotifiesShell = false, NeedsSignOut = true, MinimumBuild = 16299, Risk = TweakRisk.Medium }
+        ]) { IsExpert = true, RequiresAdministrator = true, NotifiesShell = false, NeedsSignOut = true, MinimumBuild = 16299, Risk = TweakRisk.Medium }
     ];
 
     public static TweakDefinition? Find(string id) =>

@@ -112,6 +112,7 @@ public sealed class TweaksViewModel : PageViewModel
 
         Services.Tweaks.Refresh();
         ReflectState();
+        BuildSections();
         await LoadPowerPlansAsync();
         if (Shell.Computer.KnownFacts is null)
         {
@@ -135,6 +136,7 @@ public sealed class TweaksViewModel : PageViewModel
         _all.Clear();
         Build();
         ReflectState();
+        BuildSections();
         base.OnLanguageChanged();
     }
 
@@ -152,13 +154,23 @@ public sealed class TweaksViewModel : PageViewModel
 
     private void BuildSections()
     {
-        var matching = _all.Where(item => Search.Length == 0
-            || item.Title.Contains(Search, StringComparison.CurrentCultureIgnoreCase)
-            || item.Description.Contains(Search, StringComparison.CurrentCultureIgnoreCase));
+        // A search looks through everything, and what was changed can always be changed back.
+        var matching = Search.Trim().Length > 0
+            ? _all.Where(item => SearchText.Score(Search, item.Title, item.Description) > 0)
+            : _all.Where(item => ShowsAll || !item.Definition.IsExpert || item.IsOn || item.HasBackup);
         Replace(Sections, matching
             .GroupBy(item => item.Definition.Category)
             .OrderBy(group => group.Key)
             .Select(group => new TweakSection(T["Category." + group.Key], group.ToArray())));
+        Raise(nameof(HiddenText));
+    }
+
+    protected override int HiddenCount => Search.Trim().Length > 0 ? 0 : _all.Count - Sections.Sum(section => section.Items.Count);
+
+    public override void OnViewChanged()
+    {
+        BuildSections();
+        base.OnViewChanged();
     }
 
     private void ReflectState()

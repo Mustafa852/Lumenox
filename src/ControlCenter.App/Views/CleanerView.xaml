@@ -34,7 +34,7 @@
                                         </CheckBox>
                                         <Button DockPanel.Dock="Right" Command="{Binding ToggleCommand}" Style="{StaticResource Button.Ghost}" Padding="9" Margin="8,0,-6,0"
                                                 VerticalAlignment="Center" AutomationProperties.Name="{Binding OpenHint}" ToolTip="{Binding OpenHint}"
-                                                IsEnabled="{Binding HasFiles}">
+                                                IsEnabled="{Binding HasFiles}" app:Spoken.Open="{Binding IsOpen}">
                                             <ui:SymbolIcon Symbol="ChevronDown24" FontSize="18" app:Motion.Turned="{Binding IsOpen}" />
                                         </Button>
                                         <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">

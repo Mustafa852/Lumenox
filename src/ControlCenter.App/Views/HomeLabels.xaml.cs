@@ -59,6 +59,8 @@ public partial class HomeLabels : System.Windows.Controls.UserControl
 
         Opacity = 0;
         IsHitTestVisible = false;
+        // Neither the keyboard nor a screen reader may find them on another page.
+        Area.Visibility = Visibility.Hidden;
         stage.Placed += Place;
         stage.IsVisibleChanged += (_, _) => Place();
     }
@@ -70,10 +72,7 @@ public partial class HomeLabels : System.Windows.Controls.UserControl
         {
             IsHitTestVisible = shown;
             Motion.To(this, OpacityProperty, shown ? 1 : 0, shown ? 320 : 120);
-            foreach (var (label, _, _) in _labels)
-            {
-                label.IsTabStop = shown;
-            }
+            Area.Visibility = shown ? Visibility.Visible : Visibility.Hidden;
         }
 
         if (!shown)

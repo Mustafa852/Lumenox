@@ -45,8 +45,21 @@
                                         <Run Text="·" Foreground="{DynamicResource App.Muted}" />
                                         <Run Text="{Binding Time, Mode=OneWay}" Foreground="{DynamicResource App.Muted}" />
                                     </TextBlock>
-                                    <ItemsControl ItemsSource="{Binding Details}" Focusable="False" Margin="0,6,0,0"
-                                                  Visibility="{Binding HasDetails, Converter={StaticResource Visible}}">
+                                    <ItemsControl ItemsSource="{Binding Details}" Focusable="False" Margin="0,6,0,0">
+                                        <ItemsControl.Style>
+                                            <Style TargetType="ItemsControl" BasedOn="{StaticResource {x:Type ItemsControl}}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding HasDetails}" Value="True" />
+                                                            <Condition Binding="{Binding DataContext.ShowsAll, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ItemsControl.Style>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding Text}" ToolTip="{Binding Path}" Style="{StaticResource Text.Muted}"
@@ -75,6 +88,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HiddenNote}" Focusable="False" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

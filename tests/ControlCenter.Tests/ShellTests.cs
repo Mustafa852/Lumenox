@@ -39,6 +39,7 @@ internal sealed class ShellTests : IDisposable
     {
         public (string Theme, string Accent) Applied { get; private set; }
         public bool IsWindowHidden { get; set; }
+        public bool IsHighContrast { get; set; }
         public bool IsDark => Applied.Theme != "light";
         public bool IsWindowsStill { get; set; }
         public string Animations { get; private set; } = string.Empty;
@@ -122,6 +123,7 @@ internal sealed class ShellTests : IDisposable
         _registry.Write(Core.Abstractions.RegistryRoot.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Run",
             "Chat", Core.Abstractions.RegistryData.Text("chat.exe"));
         var shell = Build();
+        shell.SetView(ViewModes.Expert);
         foreach (var language in new[] { "tr", "en", "tr" })
         {
             shell.SetLanguage(language);
@@ -717,6 +719,7 @@ internal sealed class ShellTests : IDisposable
     public async Task Every_repair_tool_asks_first_and_reaches_only_its_own_helper()
     {
         var shell = Build();
+        shell.SetView(ViewModes.Expert);
         await shell.NavigateAsync(shell.Repair);
         var tools = shell.Repair.Groups.SelectMany(group => group.Tools).ToArray();
         Assert.Equal(RepairTools.All.Count, tools.Length);
@@ -881,10 +884,13 @@ internal sealed class ShellTests : IDisposable
         half.Current.WelcomeDone = false;
         half.Save();
         Assert.Equal<bool?>(false, new SettingsStore(folder).Current.WelcomeDone);
+        Assert.Equal("simple", new SettingsStore(folder).Current.View);
 
         // Settings written by 2.2.0 and older know no welcome.
         File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "Theme": "dark", "Language": "en", "LastSeenVersion": "2.2.0" }""");
         Assert.Equal<bool?>(true, new SettingsStore(folder).Current.WelcomeDone);
+        // Nothing may vanish with an update.
+        Assert.Equal("expert", new SettingsStore(folder).Current.View);
     }
 
     [Test]
@@ -980,9 +986,50 @@ internal sealed class ShellTests : IDisposable
     }
 
     [Test]
+    public async Task The_simple_view_names_what_it_leaves_out_and_loses_nothing()
+    {
+        var shell = Build();
+        Assert.Equal("simple", shell.Settings.View!.Value);
+        await shell.NavigateAsync(shell.Tweaks);
+        string[] Shown() => shell.Tweaks.Sections.SelectMany(section => section.Items).Select(item => item.Definition.Id).ToArray();
+        var hidden = shell.Services.Tweaks.Available.Count(tweak => tweak.IsExpert);
+        Assert.True(hidden > 0 && !Shown().Contains("fast-startup-off"));
+        Assert.Equal(shell.Services.Text.Format("View.Hidden.Tweaks", hidden), shell.Tweaks.HiddenText);
+
+        // The search on the page looks through everything.
+        shell.Tweaks.Search = shell.Services.Text["Tweak.fast-startup-off.Title"];
+        Assert.True(Shown().Contains("fast-startup-off"));
+        shell.Tweaks.Search = string.Empty;
+
+        // Opened for this visit only.
+        shell.Tweaks.ShowAllCommand.Execute(null);
+        Assert.Equal(shell.Services.Tweaks.Available.Count, Shown().Length);
+        Assert.Equal(string.Empty, shell.Tweaks.HiddenText);
+        await shell.NavigateAsync(shell.Repair);
+        Assert.False(shell.Repair.Groups.SelectMany(group => group.Tools).Any(tool => tool.Tool.IsExpert));
+        Assert.Equal(shell.Services.Text.Format("View.Hidden.Repair", 2), shell.Repair.HiddenText);
+
+        // The general search opens what it finds.
+        shell.Search.OpenCommand.Execute(null);
+        shell.Search.Typed = shell.Services.Text[$"Repair.Tool.{RepairTools.MemoryTest}.Title"];
+        await ((AsyncCommand)shell.Search.RunCommand).ExecuteAsync(shell.Search.Results[0]);
+        Assert.True(shell.Repair.Groups.SelectMany(group => group.Tools).Single(tool => tool.Tool.Id == RepairTools.MemoryTest).IsOpen);
+
+        // What was changed stays in sight, so it can be changed back.
+        await shell.Services.Tweaks.SetAsync("fast-startup-off", true);
+        await shell.NavigateAsync(shell.Tweaks);
+        Assert.True(Shown().Contains("fast-startup-off"));
+
+        shell.Settings.View = shell.Settings.Views.Single(option => option.Value == ViewModes.Expert);
+        Assert.Equal(shell.Services.Tweaks.Available.Count, Shown().Length);
+        Assert.Equal("expert", new SettingsStore(Path.Combine(_folder.Path, "data")).Current.View);
+    }
+
+    [Test]
     public async Task Settings_say_what_they_cost_and_whether_they_suit_this_computer()
     {
         var shell = Build();
+        shell.SetView(ViewModes.Expert);
         await shell.NavigateAsync(shell.Tweaks);
         TweakItem Item(string id) => shell.Tweaks.Sections.SelectMany(section => section.Items).Single(item => item.Definition.Id == id);
         Assert.Equal("Yan etkisi: Bilgisayarın açılışı biraz uzayabilir.", Item("fast-startup-off").Notes!.SideEffect);

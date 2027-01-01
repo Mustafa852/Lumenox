@@ -31,7 +31,10 @@ public enum MachineResult
     Busy = 26,
 
     /// <summary>The network was reset except for a part Windows kept locked.</summary>
-    Partly = 27
+    Partly = 27,
+
+    /// <summary>Windows protects the value, also from administrators.</summary>
+    Blocked = 28
 }
 
 public enum MachineAction

@@ -10,10 +10,11 @@
                  WindowBackdropType="None" TextOptions.TextFormattingMode="Display"
                  Background="{DynamicResource App.Window}" Foreground="{DynamicResource App.Foreground}">
     <ui:FluentWindow.Resources>
+        <!-- Tab goes to the page that is open, the arrow keys to the others. -->
         <DataTemplate x:Key="NavItem">
             <Button Style="{StaticResource Button.Nav}" CommandParameter="{Binding}"
                     Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                    AutomationProperties.Name="{Binding Title}">
+                    AutomationProperties.Name="{Binding Title}" app:Spoken.Chosen="{Binding IsSelected}" IsTabStop="{Binding IsSelected}">
                 <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon Symbol="{Binding Icon, Converter={StaticResource Icon}}" FontSize="18" Margin="0,0,12,0" />
                     <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
@@ -40,7 +41,7 @@
         </Border>
         <views:HomeLabels x:Name="Labels" Grid.RowSpan="2" />
 
-        <Grid Grid.RowSpan="2" IsEnabled="{Binding IsContentEnabled}">
+        <Grid x:Name="Body" Grid.RowSpan="2" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0" IsEnabled="{Binding IsContentEnabled}">
             <Grid.Style>
                 <Style TargetType="Grid">
                     <Style.Triggers>
@@ -64,7 +65,7 @@
                 </StackPanel>
 
                 <Button DockPanel.Dock="Top" Command="{Binding Search.OpenCommand}" Style="{StaticResource Button.Base}" HorizontalContentAlignment="Stretch" Padding="11,8"
-                        Margin="0,0,0,12" AutomationProperties.Name="{app:T Common.Search}">
+                        Margin="0,0,0,12" AutomationProperties.Name="{app:T Common.Search}" AutomationProperties.AcceleratorKey="Ctrl+K">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Text="Ctrl K" Style="{StaticResource Text.Muted}" FontSize="12" VerticalAlignment="Center" />
                         <ui:SymbolIcon Symbol="Search24" FontSize="17" Margin="0,0,12,0" />
@@ -74,7 +75,7 @@
 
                 <DockPanel DockPanel.Dock="Bottom" Margin="11,8,0,0">
                     <Button DockPanel.Dock="Right" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
-                            Style="{StaticResource Button.Ghost}" Foreground="{DynamicResource App.Muted}" Margin="0" AutomationProperties.Name="Language" />
+                            Style="{StaticResource Button.Ghost}" Foreground="{DynamicResource App.Muted}" Margin="0" AutomationProperties.Name="{app:T Settings.Language}" />
                     <TextBlock Text="{Binding Updates.CurrentVersionText}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
                 </DockPanel>
 
@@ -121,7 +122,7 @@
                             IsEnabled="{Binding Current.CanRunMain}" Style="{StaticResource Button.Primary}" Padding="20,11" Margin="20,2,0,0"
                             VerticalAlignment="Top" Visibility="{Binding Current.MainText, Converter={StaticResource Visible}}" />
                     <StackPanel x:Name="HeaderText" HorizontalAlignment="Left">
-                        <TextBlock x:Name="Heading" Text="{Binding Current.Heading}" Style="{StaticResource Text.Title}"
+                        <TextBlock x:Name="Heading" Text="{Binding Current.Heading}" app:Spoken.Text="{Binding Current.Heading}" Style="{StaticResource Text.Title}"
                                    AutomationProperties.HeadingLevel="Level1" />
                         <TextBlock Text="{Binding Current.Lead}" Style="{StaticResource Text.Muted}" FontSize="15" Margin="0,6,0,0" MaxWidth="560"
                                    HorizontalAlignment="Left" />
@@ -139,7 +140,7 @@
                                     Style="{StaticResource Button.Ghost}" Margin="0" />
                             <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ArrowDownload24" FontSize="20" Margin="0,0,12,0"
                                            Foreground="{DynamicResource App.Accent}" />
-                            <TextBlock Text="{Binding Updates.StatusText}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Updates.StatusText}" app:Spoken.Text="{Binding Updates.StatusText}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
                         </DockPanel>
                         <ProgressBar Value="{Binding Updates.ProgressPercent, Mode=OneWay}" Style="{StaticResource UsageBar}" Margin="0,8,0,0"
                                      Visibility="{Binding Updates.IsDownloading, Converter={StaticResource Visible}}" />
@@ -202,7 +203,7 @@
         <views:SearchView Grid.RowSpan="2" DataContext="{Binding Search}" Visibility="{Binding IsOpen, Converter={StaticResource Visible}}" />
 
         <!-- Start-up update countdown -->
-        <Grid Grid.RowSpan="2" Background="{DynamicResource App.Overlay}"
+        <Grid Grid.RowSpan="2" Background="{DynamicResource App.Overlay}" KeyboardNavigation.TabNavigation="Cycle"
               Visibility="{Binding Updates.IsCountingDown, Converter={StaticResource Visible}}">
             <Border app:Motion.Enter="True" Style="{StaticResource Card}" Width="460" Margin="24" Padding="24" VerticalAlignment="Center">
                 <StackPanel>
@@ -212,7 +213,7 @@
                         <TextBlock Text="{Binding Updates.ReleaseNotes}" Style="{StaticResource Text.Muted}" />
                     </ScrollViewer>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-                        <Button Content="{app:T Update.Later}" Command="{Binding Updates.PostponeCommand}" Style="{StaticResource Button.Base}" />
+                        <Button x:Name="LaterButton" IsCancel="True" Content="{app:T Update.Later}" Command="{Binding Updates.PostponeCommand}" Style="{StaticResource Button.Base}" />
                         <Button Content="{app:T Update.InstallNow}" Command="{Binding Updates.InstallNowCommand}"
                                 Style="{StaticResource Button.Primary}" Margin="0" />
                     </StackPanel>
@@ -221,7 +222,7 @@
         </Grid>
 
         <!-- Confirmation dialog -->
-        <Grid Grid.RowSpan="2" Background="{DynamicResource App.Overlay}"
+        <Grid Grid.RowSpan="2" Background="{DynamicResource App.Overlay}" KeyboardNavigation.TabNavigation="Cycle"
               Visibility="{Binding Dialog.IsOpen, Converter={StaticResource Visible}}">
             <Border app:Motion.Enter="True" Style="{StaticResource Card}" Width="460" Margin="24" Padding="24" VerticalAlignment="Center">
                 <StackPanel>

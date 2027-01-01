@@ -3,6 +3,7 @@ using System.Globalization;
 using ControlCenter.Core;
 using ControlCenter.Core.Computer;
 using ControlCenter.Core.Localization;
+using ControlCenter.Core.Settings;
 
 namespace ControlCenter.Presentation;
 
@@ -13,6 +14,7 @@ public abstract class PageViewModel : ObservableObject
         Shell = shell;
         Key = key;
         Icon = icon;
+        ShowAllCommand = new RelayCommand(ShowAll);
     }
 
     protected Shell Shell { get; }
@@ -58,6 +60,45 @@ public abstract class PageViewModel : ObservableObject
     {
         get => _isSelected;
         set => Set(ref _isSelected, value);
+    }
+
+    private bool _isOpened;
+
+    /// <summary>False in the simple view, until the user opens the rest of this page.</summary>
+    public bool ShowsAll => _isOpened || Services.Settings.Current.View == ViewModes.Expert;
+
+    public RelayCommand ShowAllCommand { get; }
+
+    /// <summary>How many things the simple view leaves out here.</summary>
+    protected virtual int HiddenCount => 0;
+
+    /// <summary>Names what is left out, so nobody takes the simple view for everything there is.</summary>
+    public string HiddenText => ShowsAll || HiddenCount == 0 ? string.Empty : T.Format("View.Hidden." + Key, HiddenCount);
+
+    /// <summary>Shows everything until the user leaves the page.</summary>
+    public void ShowAll()
+    {
+        if (!ShowsAll)
+        {
+            _isOpened = true;
+            OnViewChanged();
+        }
+    }
+
+    public void Leave()
+    {
+        if (_isOpened)
+        {
+            _isOpened = false;
+            OnViewChanged();
+        }
+    }
+
+    /// <summary>The page shows more or less than before.</summary>
+    public virtual void OnViewChanged()
+    {
+        Raise(nameof(ShowsAll));
+        Raise(nameof(HiddenText));
     }
 
     /// <summary>Called each time the page becomes visible.</summary>

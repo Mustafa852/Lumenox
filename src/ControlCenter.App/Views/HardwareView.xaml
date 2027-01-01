@@ -113,7 +113,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
                                     <Slider Grid.Column="1" Minimum="{Binding Minimum, Mode=OneWay}" Maximum="{Binding Maximum, Mode=OneWay}"
-                                            Value="{Binding Percent, Mode=TwoWay, Delay=200}" VerticalAlignment="Center" />
+                                            Value="{Binding Percent, Mode=TwoWay, Delay=200}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" />
                                     <TextBlock Grid.Column="2" Text="{Binding Percent, StringFormat={}{0:0}%}" Style="{StaticResource Text.Body}"
                                                HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     <Border Grid.Column="3" Style="{StaticResource Chip}" HorizontalAlignment="Right"
@@ -146,6 +146,9 @@
                 </StackPanel>
             </Border>
 
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HiddenNote}" Focusable="False" />
+
+            <StackPanel Visibility="{Binding ShowsAll, Converter={StaticResource Visible}}">
             <DockPanel Margin="0,4,0,10">
                 <Button DockPanel.Dock="Right" Content="{app:T Hardware.Export}" Command="{Binding ExportCommand}"
                         Style="{StaticResource Button.Base}" Margin="0" />
@@ -179,6 +182,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

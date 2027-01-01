@@ -73,7 +73,7 @@
                 <ui:ProgressRing DockPanel.Dock="Left" Width="18" Height="18" IsIndeterminate="True" Margin="0,0,10,0"
                                  Visibility="{Binding IsChecking, Converter={StaticResource Visible}}" />
                 <TextBlock Text="{Binding StatusText}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center"
-                           AutomationProperties.LiveSetting="Polite" />
+                           app:Spoken.Text="{Binding StatusText}" />
             </DockPanel>
 
             <Border Style="{StaticResource Card.Accent}" Visibility="{Binding NeedsConsent, Converter={StaticResource Visible}}">

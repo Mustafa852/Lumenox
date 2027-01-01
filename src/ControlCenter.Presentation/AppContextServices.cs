@@ -23,6 +23,9 @@ public interface IAppearanceHost
     /// <summary>Animations are switched off in Windows.</summary>
     bool IsWindowsStill { get; }
 
+    /// <summary>Windows is in high contrast, where its own colours count and ours do not.</summary>
+    bool IsHighContrast { get; }
+
     bool IsWindowHidden { get; }
 }
 

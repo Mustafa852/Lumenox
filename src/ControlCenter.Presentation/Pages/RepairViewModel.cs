@@ -267,7 +267,17 @@ public sealed class RepairViewModel : PageViewModel
         return new CheckItem(finding.State, T[$"Repair.Check.{finding.Check}.Title"], text, action, command);
     }
 
-    private void BuildTools() => Groups = RepairTools.All.GroupBy(tool => tool.Group).Select(group => new RepairToolGroup(
+    protected override int HiddenCount => RepairTools.All.Count - Groups.Sum(group => group.Tools.Count);
+
+    public override void OnViewChanged()
+    {
+        BuildTools();
+        ShowTools();
+        Raise(nameof(Groups));
+        base.OnViewChanged();
+    }
+
+    private void BuildTools() => Groups = RepairTools.All.Where(tool => ShowsAll || !tool.IsExpert || _ended.ContainsKey(tool.Id)).GroupBy(tool => tool.Group).Select(group => new RepairToolGroup(
         T["Repair.Group." + group.Key],
         group.Select(tool => new RepairToolItem
         {

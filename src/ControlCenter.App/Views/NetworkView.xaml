@@ -136,7 +136,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Tag="Dns.Title" Style="{StaticResource Card}">
+            <Border Tag="Dns.Title" Style="{StaticResource Card}" Visibility="{Binding ShowsAll, Converter={StaticResource Visible}}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Margin="14,0,0,0">
@@ -200,7 +200,9 @@
                 </StackPanel>
             </Border>
 
-            <ItemsControl ItemsSource="{Binding Adapters}" Focusable="False">
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HiddenNote}" Focusable="False" />
+
+            <ItemsControl ItemsSource="{Binding Adapters}" Focusable="False" Visibility="{Binding ShowsAll, Converter={StaticResource Visible}}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource Card}">

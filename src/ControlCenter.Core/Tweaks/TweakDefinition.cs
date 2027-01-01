@@ -52,6 +52,9 @@ public sealed record TweakDefinition(
     public int MinimumBuild { get; init; }
     public int MaximumBuild { get; init; } = int.MaxValue;
     public TweakRisk Risk { get; init; }
+
+    /// <summary>Left out of the simple view: few people need it, or it costs something they might not expect.</summary>
+    public bool IsExpert { get; init; }
     public bool NotifiesShell { get; init; } = true;
     public bool NeedsSignOut { get; init; }
     public bool NeedsRestart { get; init; }

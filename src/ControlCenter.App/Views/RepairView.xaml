@@ -38,7 +38,7 @@
             </Border>
             <Border Style="{StaticResource Card}" Padding="20,10" app:Motion.Open="{Binding HasFine}" Visibility="Collapsed">
                 <StackPanel>
-                    <Button Command="{Binding ShowFineCommand}" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="-10,0" Padding="10,7">
+                    <Button Command="{Binding ShowFineCommand}" AutomationProperties.Name="{Binding FineText}" app:Spoken.Open="{Binding ShowsFine}" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="-10,0" Padding="10,7">
                         <DockPanel>
                             <ui:SymbolIcon DockPanel.Dock="Right" Symbol="ChevronDown24" FontSize="16" app:Motion.Turned="{Binding ShowsFine}" />
                             <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,12,0" Foreground="{DynamicResource App.Success}" />
@@ -76,7 +76,7 @@
                                                         <Button Grid.Column="2" Content="{app:T Repair.Run}" Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}" Style="{StaticResource Button.Base}"
                                                                 Margin="14,0,0,0" VerticalAlignment="Center" AutomationProperties.HelpText="{Binding Title}" />
                                                         <Button Grid.Column="3" Command="{Binding ToggleCommand}" Style="{StaticResource Button.Ghost}" Padding="7" Margin="4,0,-4,0" VerticalAlignment="Center"
-                                                                ToolTip="{app:T Repair.Details}" AutomationProperties.Name="{app:T Repair.Details}" AutomationProperties.HelpText="{Binding Title}">
+                                                                ToolTip="{app:T Repair.Details}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{app:T Repair.Details}" app:Spoken.Open="{Binding IsOpen}">
                                                             <ui:SymbolIcon Symbol="ChevronDown24" FontSize="16" app:Motion.Turned="{Binding IsOpen}" />
                                                         </Button>
                                                     </Grid>
@@ -90,7 +90,7 @@
                                                                    Visibility="{Binding NeedsPermission, Converter={StaticResource Visible}}" />
                                                     </StackPanel>
                                                     <StackPanel Margin="36,8,0,0" Visibility="{Binding State, Converter={StaticResource Visible}}">
-                                                        <TextBlock x:Name="Outcome" Text="{Binding State}" Style="{StaticResource Text.Muted}" AutomationProperties.LiveSetting="Polite" />
+                                                        <TextBlock x:Name="Outcome" Text="{Binding State}" Style="{StaticResource Text.Muted}" app:Spoken.Text="{Binding State}" />
                                                         <ProgressBar app:Motion.Fill="{Binding Percent}" Style="{StaticResource UsageBar}" Margin="0,8,0,0"
                                                                      Visibility="{Binding HasPercent, Converter={StaticResource Visible}}" />
                                                     </StackPanel>
@@ -115,6 +115,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HiddenNote}" Focusable="False" />
             <Button Content="{app:T Repair.Network.OpenNotes}" Command="{Binding OpenNotesCommand}" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Left"
                     Visibility="{Binding HasNotes, Converter={StaticResource Visible}}" />
         </StackPanel>

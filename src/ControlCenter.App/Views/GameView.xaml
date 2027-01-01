@@ -18,7 +18,7 @@
                     <ui:ProgressRing DockPanel.Dock="Left" Width="18" Height="18" IsIndeterminate="True" Margin="0,0,10,0"
                                      Visibility="{Binding IsScanning, Converter={StaticResource Visible}}" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Heading}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Heading}" app:Spoken.Text="{Binding Summary}" />
                         <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Muted}" />
                     </StackPanel>
                 </DockPanel>
@@ -76,7 +76,7 @@
                                 </StackPanel>
                                 <Button Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}" HorizontalContentAlignment="Left" VerticalContentAlignment="Top" Margin="0"
-                                        AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Body}">
+                                        AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Body}" app:Spoken.Chosen="{Binding IsSelected}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource Button.Base}">
                                             <Setter Property="Padding" Value="16,14" />
@@ -170,7 +170,7 @@
                     <ui:ProgressRing DockPanel.Dock="Left" Width="18" Height="18" IsIndeterminate="True" Margin="0,0,10,0"
                                      Visibility="{Binding IsScanning, Converter={StaticResource Visible}}" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Heading}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Heading}" app:Spoken.Text="{Binding Summary}" />
                         <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Muted}" />
                     </StackPanel>
                 </DockPanel>
@@ -345,7 +345,7 @@
                     <StackPanel Orientation="Horizontal">
                         <ui:ProgressRing Width="20" Height="20" IsIndeterminate="True" Margin="0,0,12,0" />
                         <TextBlock Text="{Binding MeasuringText}" Style="{StaticResource Text.Heading}" VerticalAlignment="Center"
-                                   AutomationProperties.LiveSetting="Assertive" />
+                                   app:Spoken.Text="{Binding MeasuringText}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
@@ -406,6 +406,7 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Button Style="{StaticResource Button.Nav}" CommandParameter="{Binding}" Margin="0,0,6,0" Padding="12,8"
+                            AutomationProperties.Name="{Binding Title}" app:Spoken.Chosen="{Binding IsSelected}"
                             Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="{Binding Icon, Converter={StaticResource Icon}}" FontSize="17" Margin="0,0,8,0" />
