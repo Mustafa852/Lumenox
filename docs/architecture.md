@@ -62,6 +62,10 @@ Known limit: Lumenox installs per user, so a program already running as that use
 
 Start-up time is the gap between the first process of the kernel and `services.exe`. The exact boot log of Windows needs an administrator. Two measurements of the same start are not compared.
 
+## Advice
+
+`TweakAdvice` is pure: a setting and the facts of this computer in, "recommended", "optional" or "not recommended" with a reason out. Without the fact it returns nothing. Packages tick what the advice suggests until the user changes a tick; a setting that deletes data is never ticked. A side effect is the text `Tweak.<id>.SideEffect`, and a test requires one for every setting with a raised risk.
+
 ## Updates
 
 `UpdatePlan` is pure: it turns the answers of winget and Windows Update into a list and marks what should not be ticked from the start. `UpdateRunner` installs the choice one after the other. Programs registered for the whole computer and drivers go to the elevated helper in one request; programs of the user are updated without elevation.

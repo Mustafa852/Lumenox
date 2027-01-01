@@ -45,16 +45,6 @@
         </Style.Triggers>
     </Style>
 
-    <!-- What a setting costs, and whether it suits this computer. -->
-    <DataTemplate x:Key="TweakNotes">
-        <StackPanel>
-            <TextBlock Text="{Binding SideEffect}" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource App.Warning}" Margin="0,4,0,0"
-                       Visibility="{Binding SideEffect, Converter={StaticResource Visible}}" />
-            <TextBlock Text="{Binding Advice}" Style="{StaticResource Text.State}" Margin="0,4,0,0"
-                       Visibility="{Binding Advice, Converter={StaticResource Visible}}" />
-        </StackPanel>
-    </DataTemplate>
-
     <!-- Surfaces -->
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource App.Card}" />
