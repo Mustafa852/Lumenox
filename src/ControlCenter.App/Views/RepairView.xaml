@@ -3,68 +3,120 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:app="clr-namespace:ControlCenter.App.Platform">
+    <UserControl.Resources>
+        <DataTemplate x:Key="Check">
+            <Grid Margin="0,8" app:Motion.Row="True">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:SymbolIcon x:Name="State" Symbol="CheckmarkCircle24" FontSize="20" Margin="0,1,12,0" VerticalAlignment="Top" Foreground="{DynamicResource App.Success}" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Text}" Style="{StaticResource Text.Muted}" />
+                </StackPanel>
+                <Button Grid.Column="2" Content="{Binding ActionText}" Command="{Binding ActionCommand}" Style="{StaticResource Button.Base}" Margin="14,0,0,0"
+                        VerticalAlignment="Center" Visibility="{Binding HasAction, Converter={StaticResource Visible}}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Problem">
+                    <Setter TargetName="State" Property="Symbol" Value="ErrorCircle24" />
+                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource App.Warning}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Unknown">
+                    <Setter TargetName="State" Property="Symbol" Value="QuestionCircle24" />
+                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource App.Muted}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
     <ScrollViewer Style="{StaticResource PageScroller}">
         <StackPanel>
-            <Border Style="{StaticResource Card}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource IconBadge}" VerticalAlignment="Top">
-                        <ui:SymbolIcon Symbol="Wrench24" FontSize="19" Foreground="{DynamicResource App.Accent}" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                        <TextBlock Text="{app:T Repair.Files.Title}" Style="{StaticResource Text.Heading}" />
-                        <TextBlock Text="{app:T Repair.Files.Body}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" />
-                        <TextBlock Text="{app:T Repair.Files.Note}" Style="{StaticResource Text.Muted}" Margin="0,6,0,12" />
-                        <Button Content="{app:T Repair.Files.Start}" Command="{Binding RepairCommand}" IsEnabled="{Binding CanRepair}"
-                                Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Margin="0" />
+            <Border Style="{StaticResource Card}" Padding="20,10" app:Motion.Open="{Binding HasFindings}" Visibility="Collapsed">
+                <ItemsControl ItemsSource="{Binding Findings}" ItemTemplate="{StaticResource Check}" Focusable="False" />
+            </Border>
+            <Border Style="{StaticResource Card}" Padding="20,10" app:Motion.Open="{Binding HasFine}" Visibility="Collapsed">
+                <StackPanel>
+                    <Button Command="{Binding ShowFineCommand}" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="-10,0" Padding="10,7">
+                        <DockPanel>
+                            <ui:SymbolIcon DockPanel.Dock="Right" Symbol="ChevronDown24" FontSize="16" app:Motion.Turned="{Binding ShowsFine}" />
+                            <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="20" Margin="0,0,12,0" Foreground="{DynamicResource App.Success}" />
+                            <TextBlock Text="{Binding FineText}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding Fine}" ItemTemplate="{StaticResource Check}" Focusable="False" app:Motion.Open="{Binding ShowsFine}" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
 
-                        <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" Margin="0,16,0,0">
-                            <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Text.Body}" Margin="0,0,0,8"
-                                       AutomationProperties.LiveSetting="Polite" />
-                            <ProgressBar Value="{Binding Percent, Mode=OneWay}" Style="{StaticResource UsageBar}"
-                                         AutomationProperties.Name="{app:T Repair.Files.Title}" />
-                            <TextBlock Text="{app:T Repair.KeepsRunning}" Style="{StaticResource Text.Muted}" Margin="0,8,0,0" />
+            <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" Margin="4,10,0,10" />
+                            <Border Style="{StaticResource Card}" Padding="12,8">
+                                <ItemsControl ItemsSource="{Binding Tools}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border x:Name="Row" CornerRadius="12" Padding="10,10" Background="Transparent">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <ui:SymbolIcon Symbol="{Binding Icon, Converter={StaticResource Icon}}" FontSize="22" Margin="0,1,14,0" VerticalAlignment="Top"
+                                                                       Foreground="{DynamicResource App.Accent}" />
+                                                        <StackPanel Grid.Column="1">
+                                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding When}" Style="{StaticResource Text.Muted}" />
+                                                        </StackPanel>
+                                                        <Button Grid.Column="2" Content="{app:T Repair.Run}" Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}" Style="{StaticResource Button.Base}"
+                                                                Margin="14,0,0,0" VerticalAlignment="Center" AutomationProperties.HelpText="{Binding Title}" />
+                                                        <Button Grid.Column="3" Command="{Binding ToggleCommand}" Style="{StaticResource Button.Ghost}" Padding="7" Margin="4,0,-4,0" VerticalAlignment="Center"
+                                                                ToolTip="{app:T Repair.Details}" AutomationProperties.Name="{app:T Repair.Details}" AutomationProperties.HelpText="{Binding Title}">
+                                                            <ui:SymbolIcon Symbol="ChevronDown24" FontSize="16" app:Motion.Turned="{Binding IsOpen}" />
+                                                        </Button>
+                                                    </Grid>
+                                                    <StackPanel Margin="36,8,0,0" app:Motion.Open="{Binding IsOpen}" Visibility="Collapsed">
+                                                        <TextBlock Text="{Binding What}" Style="{StaticResource Text.Body}" />
+                                                        <TextBlock Text="{Binding Effect}" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
+                                                        <TextBlock Style="{StaticResource Text.Muted}" Margin="0,6,0,0">
+                                                            <Run Text="{app:T Repair.Duration}" /><Run Text=" " /><Run Text="{Binding Time, Mode=OneTime}" />
+                                                        </TextBlock>
+                                                        <TextBlock Text="{app:T Repair.Permission}" Style="{StaticResource Text.Muted}"
+                                                                   Visibility="{Binding NeedsPermission, Converter={StaticResource Visible}}" />
+                                                    </StackPanel>
+                                                    <StackPanel Margin="36,8,0,0" Visibility="{Binding State, Converter={StaticResource Visible}}">
+                                                        <TextBlock x:Name="Outcome" Text="{Binding State}" Style="{StaticResource Text.Muted}" AutomationProperties.LiveSetting="Polite" />
+                                                        <ProgressBar app:Motion.Fill="{Binding Percent}" Style="{StaticResource UsageBar}" Margin="0,8,0,0"
+                                                                     Visibility="{Binding HasPercent, Converter={StaticResource Visible}}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource App.Hover}" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding StateColor}" Value="Success">
+                                                    <Setter TargetName="Outcome" Property="Foreground" Value="{DynamicResource App.Success}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding StateColor}" Value="Warning">
+                                                    <Setter TargetName="Outcome" Property="Foreground" Value="{DynamicResource App.Warning}" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
                         </StackPanel>
-
-                        <Border Visibility="{Binding HasResult, Converter={StaticResource Visible}}" Background="{DynamicResource App.CardRaised}"
-                                CornerRadius="10" Padding="14,12" Margin="0,16,0,0">
-                            <StackPanel>
-                                <TextBlock Text="{Binding ResultTitle}" Style="{StaticResource Text.State}" />
-                                <TextBlock Text="{Binding StoreResult}" Style="{StaticResource Text.Body}" Margin="0,6,0,0"
-                                           Visibility="{Binding StoreResult, Converter={StaticResource Visible}}" />
-                                <TextBlock Text="{Binding FilesResult}" Style="{StaticResource Text.Body}" Margin="0,4,0,0"
-                                           Visibility="{Binding FilesResult, Converter={StaticResource Visible}}" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <Border Style="{StaticResource Card}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource IconBadge}" VerticalAlignment="Top">
-                        <ui:SymbolIcon Symbol="Router24" FontSize="19" Foreground="{DynamicResource App.Accent}" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Margin="14,0,0,0">
-                        <TextBlock Text="{app:T Repair.Network.Title}" Style="{StaticResource Text.Heading}" />
-                        <TextBlock Text="{app:T Repair.Network.Body}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" />
-                        <TextBlock Text="{app:T Repair.Network.Note}" Style="{StaticResource Text.Muted}" Foreground="{DynamicResource App.Warning}"
-                                   Margin="0,6,0,12" />
-                        <WrapPanel>
-                            <Button Content="{app:T Repair.Network.Start}" Command="{Binding ResetNetworkCommand}" Style="{StaticResource Button.Base}" />
-                            <Button Content="{app:T Repair.Network.OpenNotes}" Command="{Binding OpenNotesCommand}" Style="{StaticResource Button.Ghost}"
-                                    Visibility="{Binding HasNotes, Converter={StaticResource Visible}}" />
-                        </WrapPanel>
-                    </StackPanel>
-                </Grid>
-            </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="{app:T Repair.Network.OpenNotes}" Command="{Binding OpenNotesCommand}" Style="{StaticResource Button.Ghost}" HorizontalAlignment="Left"
+                    Visibility="{Binding HasNotes, Converter={StaticResource Visible}}" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

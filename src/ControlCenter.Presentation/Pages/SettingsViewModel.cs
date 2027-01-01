@@ -12,13 +12,14 @@ public sealed record AccentOption(string Id, string Name, string Color, bool IsS
 
 public sealed class SettingsViewModel : PageViewModel
 {
-    public static IReadOnlyList<(string Id, string Color)> Accents { get; } =
+    /// <summary>A bright colour for the dark theme and a deep one that stays readable on white.</summary>
+    public static IReadOnlyList<(string Id, string Color, string Light)> Accents { get; } =
     [
-        ("aurora", "#22D3EE"),
-        ("violet", "#8B7CFF"),
-        ("emerald", "#34D399"),
-        ("rose", "#FB7185"),
-        ("amber", "#FBBF24")
+        ("aurora", "#FFDF6B", "#3A3FC4"),
+        ("violet", "#B7A6FF", "#6A3FCB"),
+        ("emerald", "#7BE3B4", "#0B7B52"),
+        ("rose", "#FF9FB0", "#C02650"),
+        ("amber", "#FFB070", "#A64B00")
     ];
 
     public SettingsViewModel(Shell shell) : base(shell, "Settings", "Settings24")
@@ -43,6 +44,8 @@ public sealed class SettingsViewModel : PageViewModel
 
     public ObservableCollection<Option> Themes { get; } = new();
 
+    public ObservableCollection<Option> AnimationOptions { get; } = new();
+
     public ObservableCollection<Option> Languages { get; } = new();
 
     public ObservableCollection<Option> UpdateModeOptions { get; } = new();
@@ -58,9 +61,34 @@ public sealed class SettingsViewModel : PageViewModel
             {
                 Settings.Theme = value.Value;
                 Services.Appearance.Apply(Settings.Theme, Settings.Accent);
+                Shell.RaiseTheme();
                 Persist();
+                // The colours to choose from differ between light and dark.
+                BuildAccents();
+                Raise();
             }
         }
+    }
+
+    public Option? Animations
+    {
+        get => AnimationOptions.FirstOrDefault(option => option.Value == Settings.Animations);
+        set
+        {
+            if (value is not null && value.Value != Settings.Animations)
+            {
+                SetAnimations(value.Value);
+            }
+        }
+    }
+
+    internal void SetAnimations(string mode)
+    {
+        Settings.Animations = mode;
+        Settings.AnimationsAsked = true;
+        Services.Appearance.SetAnimations(mode);
+        Persist();
+        Raise(nameof(Animations));
     }
 
     public Option? Language
@@ -190,6 +218,12 @@ public sealed class SettingsViewModel : PageViewModel
             new Option("light", T["Settings.Theme.Light"]),
             new Option("dark", T["Settings.Theme.Dark"])
         ]);
+        Replace(AnimationOptions,
+        [
+            new Option(AnimationModes.On, T["Settings.Animations.On"]),
+            new Option(AnimationModes.System, T["Settings.Animations.System"]),
+            new Option(AnimationModes.Off, T["Settings.Animations.Off"])
+        ]);
         Replace(UpdateModeOptions,
         [
             new Option(UpdateModes.Automatic, T["Settings.Update.Auto"]),
@@ -202,7 +236,7 @@ public sealed class SettingsViewModel : PageViewModel
     private void BuildAccents() => Replace(AccentOptions, Accents.Select(accent => new AccentOption(
         accent.Id,
         T["Settings.Accent." + accent.Id],
-        accent.Color,
+        Services.Appearance.IsDark ? accent.Color : accent.Light,
         accent.Id == Settings.Accent,
         new RelayCommand(() =>
         {

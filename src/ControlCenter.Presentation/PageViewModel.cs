@@ -29,6 +29,29 @@ public abstract class PageViewModel : ObservableObject
 
     public string Subtitle => T["Subtitle." + Key];
 
+    /// <summary>The large line above the page. Some pages say there what they found.</summary>
+    public virtual string Heading => Title;
+
+    public virtual string Lead => Subtitle;
+
+    /// <summary>The one thing most people come to this page for, or null.</summary>
+    public virtual string? MainText => null;
+
+    public virtual AsyncCommand? MainCommand => null;
+
+    public virtual bool CanRunMain => true;
+
+    /// <summary>What the computer behind the page shows.</summary>
+    public virtual StageScene Scene => StageScene.None;
+
+    protected void RaiseHeader()
+    {
+        Raise(nameof(Heading));
+        Raise(nameof(Lead));
+        Raise(nameof(MainText));
+        Raise(nameof(CanRunMain));
+    }
+
     private bool _isSelected;
 
     public bool IsSelected

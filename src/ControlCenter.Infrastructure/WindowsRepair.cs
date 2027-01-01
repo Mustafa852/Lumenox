@@ -15,14 +15,21 @@ public sealed class RepairService(MachineTweakClient helper, IRegistryStore regi
 
     public bool IsRunning(RepairStatus status)
     {
-        if (status.FinishedAt is not null)
-        {
-            return false;
-        }
+        return status.FinishedAt is null && IsHelper(status.ProcessId);
+    }
 
+    public Task<MachineResult> RunAsync(string toolId, CancellationToken cancellationToken = default) =>
+        RepairTools.IsHelperTool(toolId) ? helper.RunAsync(MachineRequest.Tool(toolId), cancellationToken) : UserRepairs.RunAsync(toolId);
+
+    /// <summary>One that was cut off counts as never done.</summary>
+    public DiskScanStatus? ReadDiskScan() =>
+        StatusFile.Read<DiskScanStatus>(RepairToolRunner.DiskScanPath) is { } scan && (scan.FinishedAt is not null || IsHelper(scan.ProcessId)) ? scan : null;
+
+    private static bool IsHelper(int processId)
+    {
         try
         {
-            using var process = Process.GetProcessById(status.ProcessId);
+            using var process = Process.GetProcessById(processId);
             return process.ProcessName.Equals("Lumenox", StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or Win32Exception)
@@ -156,7 +163,7 @@ internal static class RepairRunner
         }
     }
 
-    private static int Run(string program, string[] arguments, Action<int>? onPercent = null)
+    public static int Run(string program, string[] arguments, Action<int>? onPercent = null)
     {
         var start = new ProcessStartInfo(Path.Combine(System32, program))
         {

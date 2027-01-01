@@ -1,0 +1,28 @@
+<UserControl x:Class="ControlCenter.App.Views.HomeLabels"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+    <UserControl.Resources>
+        <Style x:Key="Figure" TargetType="TextBlock" BasedOn="{StaticResource Text.Metric}">
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="0,0,0,-2" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Attention">
+                    <Setter Property="Foreground" Value="{DynamicResource App.Warning}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Critical">
+                    <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="Label">
+            <StackPanel>
+                <TextBlock Text="{Binding Value}" Style="{StaticResource Figure}" />
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Body}" />
+                <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Muted}" TextWrapping="NoWrap" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Canvas x:Name="Area" />
+</UserControl>

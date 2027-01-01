@@ -87,7 +87,7 @@ public static class MachineTweakHelper
             return MachineResult.StorageNotTrusted;
         }
 
-        if (request.Action is MachineAction.Repair or MachineAction.ResetNetwork or MachineAction.Update)
+        if (request.Action is MachineAction.Repair or MachineAction.ResetNetwork or MachineAction.Tool or MachineAction.Update)
         {
             try
             {
@@ -95,6 +95,7 @@ public static class MachineTweakHelper
                 {
                     MachineAction.Repair => RepairRunner.Repair(),
                     MachineAction.ResetNetwork => RepairRunner.ResetNetwork(),
+                    MachineAction.Tool => RepairToolRunner.Run(request.Ids[0]),
                     _ => UpdateHost.Run(request.Ids, request.CreateRestorePoint, CreateRestorePoint)
                 };
             }
@@ -123,7 +124,8 @@ public static class MachineTweakHelper
                 ? MachineTweakHost.Run(
                     request,
                     ChangeJournal.Open(new WindowsRegistryStore(), RegistryRoot.LocalMachine, HistoryPath),
-                    CreateRestorePoint)
+                    CreateRestorePoint,
+                    (adapter, isIPv6, servers) => DnsApply.Now(new(adapter, isIPv6, servers)))
                 : MachineResult.Failed;
         }
         catch (Exception exception)

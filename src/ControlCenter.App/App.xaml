@@ -17,10 +17,11 @@
 
             <app:IconConverter x:Key="Icon" />
             <app:VisibleConverter x:Key="Visible" />
+            <app:VisibleConverter x:Key="Hidden" Invert="True" />
             <app:ColorBrushConverter x:Key="ColorBrush" />
-            <SolidColorBrush x:Key="App.Accent" Color="#22D3EE" />
-            <SolidColorBrush x:Key="App.AccentSoft" Color="#2622D3EE" />
-            <SolidColorBrush x:Key="App.OnAccent" Color="#061018" />
+            <SolidColorBrush x:Key="App.Accent" Color="#FFDF6B" />
+            <SolidColorBrush x:Key="App.AccentSoft" Color="#26FFDF6B" />
+            <SolidColorBrush x:Key="App.OnAccent" Color="#1E1B0A" />
 
             <!-- What a setting costs, and whether it suits this computer. -->
             <DataTemplate x:Key="TweakNotes">

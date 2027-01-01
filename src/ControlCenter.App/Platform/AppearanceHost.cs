@@ -20,17 +20,18 @@ public sealed class AppearanceHost(IRegistryStore registry) : IAppearanceHost
 
     public bool IsWindowHidden => Window is null || !Window.IsVisible || Window.WindowState == WindowState.Minimized;
 
+    public bool IsDark { get; private set; } = true;
+
+    public bool IsWindowsStill => !SystemParameters.ClientAreaAnimation;
+
+    public void SetAnimations(string mode) => Motion.Mode = mode;
+
     public void Apply(string theme, string accent)
     {
-        var dark = theme == "dark" || (theme != "light" && SystemPrefersDark());
+        var dark = IsDark = theme == "dark" || (theme != "light" && SystemPrefersDark());
         var applicationTheme = dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
-        var match = SettingsViewModel.Accents.FirstOrDefault(item => item.Id == accent);
-        var color = (Color)ColorConverter.ConvertFromString(match.Color ?? SettingsViewModel.Accents[0].Color);
-        if (!dark)
-        {
-            // Bright accents need to be deeper to stay readable on white.
-            color = Color.FromRgb((byte)(color.R * 0.66), (byte)(color.G * 0.66), (byte)(color.B * 0.66));
-        }
+        var match = SettingsViewModel.Accents.FirstOrDefault(item => item.Id == accent, SettingsViewModel.Accents[0]);
+        var color = (Color)ColorConverter.ConvertFromString(dark ? match.Color : match.Light);
 
         // The library's brushes read the accent once, when its theme loads, so the accent goes first.
         ApplicationAccentColorManager.Apply(color, applicationTheme);
@@ -54,7 +55,7 @@ public sealed class AppearanceHost(IRegistryStore registry) : IAppearanceHost
 
         resources["App.Accent"] = Brush(color);
         resources["App.AccentSoft"] = Brush(Color.FromArgb(dark ? (byte)0x26 : (byte)0x1C, color.R, color.G, color.B));
-        resources["App.OnAccent"] = Brush(dark ? Color.FromRgb(0x06, 0x10, 0x18) : Colors.White);
+        resources["App.OnAccent"] = Brush(dark ? Color.FromRgb(0x1E, 0x1B, 0x0A) : Colors.White);
     }
 
     private bool SystemPrefersDark() =>

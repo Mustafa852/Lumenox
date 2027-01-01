@@ -47,6 +47,7 @@ public partial class App : Application
         var smokeFolder = Argument(e.Args, "--smoke-test");
         _smokeTest = smokeFolder is not null;
         Motion.Disabled = _smokeTest;
+        Motion.WatchButtons();
         _dataDirectory = smokeFolder is not null
             ? Path.GetFullPath(smokeFolder)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumenox");
@@ -76,7 +77,7 @@ public partial class App : Application
 
             if (smokeFolder is not null)
             {
-                await RunSmokeTestAsync(_dataDirectory);
+                await RunSmokeTestAsync(_dataDirectory, Argument(e.Args, "--pages")?.Split(','));
                 return;
             }
 
@@ -191,6 +192,7 @@ public partial class App : Application
                     Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)),
                 recycleBin),
             Network = new NetworkMonitor(),
+            Probe = new NetworkProbe(http),
             System = SystemInformation.Read(registry, build),
             Updates = updates,
             Computer = new WindowsComputerInspector(registry, build),
@@ -201,6 +203,7 @@ public partial class App : Application
             Measurer = new Measurer(NetworkMonitor.PingAsync, new MouseMeter(), new StartupClock(registry),
                 TimeSpan.FromMilliseconds(250), Path.Combine(_dataDirectory, "measurements.json")),
             Repair = new RepairService(helper, registry),
+            Checker = new SystemChecker(http),
             Installer = new SoftwareInstaller(helper),
             Crashes = new CrashReader(registry, localData),
             GameSettings = new GameSettingsFolder(localData),
@@ -214,6 +217,8 @@ public partial class App : Application
         MainWindow = _window;
         _appearance.Window = _window;
         _appearance.Apply(settings.Current.Theme, settings.Current.Accent);
+        _appearance.SetAnimations(settings.Current.Animations);
+        _shell.RaiseTheme();
     }
 
     private async Task StartServicesAsync()
@@ -327,6 +332,7 @@ public partial class App : Application
             if (_shell?.Services.Settings.Current is { Theme: "system" } settings)
             {
                 _appearance!.Apply(settings.Theme, settings.Accent);
+                _shell.RaiseTheme();
             }
         });
     }
@@ -427,6 +433,50 @@ public partial class App : Application
         Capture(Path.Combine(folder, $"{theme}-Game.Crashes.End.png"));
     }
 
+    /// <summary>A few moments of the moving drawing, and what it costs while nothing else happens.</summary>
+    private async Task CaptureMotionAsync(string folder)
+    {
+        var shell = _shell!;
+        Controls.Stage.MovesInBackground = true;
+        Motion.Mode = Core.Settings.AnimationModes.On;
+        await shell.NavigateAsync(shell.Startup);
+        Motion.Disabled = false;
+        async Task Shoot(string name, int wait)
+        {
+            await Task.Delay(wait);
+            Capture(Path.Combine(folder, $"motion-{name}.png"));
+        }
+
+        await shell.NavigateAsync(shell.Dashboard);
+        await Shoot("1-home", 1200);
+        await shell.NavigateAsync(shell.Cleaner);
+        await Shoot("2-on-the-way", 250);
+        await Shoot("3-drive", 1000);
+        // Nothing is deleted; only the drawing is told so.
+        shell.Stage.Cleared = shell.Stage.Blocks.Count(block => block.IsSelected) / 2;
+        await Shoot("4-blocks", 500);
+        shell.Stage.Cleared = 0;
+        await shell.NavigateAsync(shell.Dashboard);
+        await Task.Delay(1500);
+
+        using var process = Process.GetCurrentProcess();
+        async Task<double> Cost()
+        {
+            process.Refresh();
+            var (before, clock) = (process.TotalProcessorTime, Stopwatch.StartNew());
+            await Task.Delay(4000);
+            process.Refresh();
+            return (process.TotalProcessorTime - before) / clock.Elapsed / Environment.ProcessorCount * 100;
+        }
+
+        var moving = await Cost();
+        Motion.Disabled = true;
+        var still = await Cost();
+        Controls.Stage.MovesInBackground = false;
+        await File.WriteAllTextAsync(Path.Combine(folder, "motion.txt"),
+            string.Create(CultureInfo.InvariantCulture, $"Moving: {moving:0.00} % processor\nStill: {still:0.00} % processor\n"));
+    }
+
     /// <summary>Writes down what Lumenox costs while it only sits in the tray, after every page was open.</summary>
     private async Task MeasureBackgroundAsync(string path)
     {
@@ -456,7 +506,8 @@ public partial class App : Application
     /// Opens every page and saves a picture of it. XAML mistakes only surface when a view is built,
     /// so CI runs this on Windows. No update check is made and no setting is changed.
     /// </summary>
-    private async Task RunSmokeTestAsync(string folder)
+    /// <param name="only">The keys of a few pages, for a quick look while working on them.</param>
+    private async Task RunSmokeTestAsync(string folder, string[]? only)
     {
         PresentationTraceSources.Refresh();
         PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
@@ -464,11 +515,12 @@ public partial class App : Application
         PresentationTraceSources.DataBindingSource.Listeners.Add(bindingLog);
 
         var shell = _shell!;
-        var pages = shell.Pages.Append(shell.Settings).ToArray();
+        var pages = shell.Pages.Append(shell.Settings).Where(page => only is null || only.Contains(page.Key)).ToArray();
         foreach (var (theme, language) in new[] { ("dark", "tr"), ("light", "en") })
         {
             shell.SetLanguage(language);
             _appearance!.Apply(theme, "aurora");
+            shell.RaiseTheme();
             CheckTheme(theme);
             foreach (var page in pages)
             {
@@ -505,6 +557,35 @@ public partial class App : Application
                     await CaptureUpdatesAsync(folder, theme);
                 }
 
+                if (page == shell.Repair && !shell.Repair.HasFine)
+                {
+                    await shell.Repair.CheckCommand.ExecuteAsync();
+                    await Task.Delay(300);
+                }
+
+                if (page == shell.Network && !shell.Network.HasStations)
+                {
+                    await shell.Network.CheckCommand.ExecuteAsync();
+                    await shell.Network.MeasureDnsCommand.ExecuteAsync();
+                    await Task.Delay(300);
+                }
+
+                if (page == shell.Processes && shell.Processes.Items.FirstOrDefault(item => item.CanClose) is { } program)
+                {
+                    program.ToggleCommand.Execute(null);
+                    await Task.Delay(300);
+                    Capture(Path.Combine(folder, $"{theme}-{page.Key}-open.png"));
+                    program.ToggleCommand.Execute(null);
+                }
+
+                if (page == shell.Cleaner && shell.Cleaner.Items.FirstOrDefault(item => item.HasFiles) is { } category)
+                {
+                    category.IsOpen = true;
+                    await Task.Delay(300);
+                    Capture(Path.Combine(folder, $"{theme}-{page.Key}-open.png"));
+                    category.IsOpen = false;
+                }
+
                 if (page == shell.Tweaks)
                 {
                     // Far down the page, so it is searched for.
@@ -514,6 +595,13 @@ public partial class App : Application
                     shell.Tweaks.Search = string.Empty;
                 }
             }
+        }
+
+        await CaptureMotionAsync(folder);
+        if (only is not null)
+        {
+            Finish();
+            return;
         }
 
         // The smallest window, where the sidebar has to scroll to the last page.
@@ -542,11 +630,16 @@ public partial class App : Application
         }
 
         await MeasureBackgroundAsync(Path.Combine(folder, "background.txt"));
-        bindingLog.Flush();
-        PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingLog);
-        // Shutdown keeps an earlier failure code if a handler already set one.
-        _window!.AllowClose();
-        Shutdown(0);
+        Finish();
+
+        void Finish()
+        {
+            bindingLog.Flush();
+            PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingLog);
+            // Shutdown keeps an earlier failure code if a handler already set one.
+            _window!.AllowClose();
+            Shutdown(0);
+        }
     }
 
     /// <summary>The one that holds the page; the sidebar has its own.</summary>

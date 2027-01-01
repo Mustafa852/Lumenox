@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
 
 namespace ControlCenter.Presentation.Pages;
@@ -54,6 +55,7 @@ public sealed class HistoryViewModel : PageViewModel
 
     public string TitleOf(string tweakId) =>
         tweakId == TweakCatalog.PowerPlanId ? T["Power.Title"]
+        : tweakId == DnsServers.ChangeId ? T["Network.Dns.Title"]
         : TweakCatalog.Find(tweakId) is { } tweak ? T[$"Tweak.{tweak.Id}.Title"]
         : tweakId;
 
@@ -164,10 +166,11 @@ public sealed class HistoryViewModel : PageViewModel
         var root = record.IsMachineWide ? "HKLM" : "HKCU";
         return new HistoryItem(
             entry.TweakId,
-            entry.Power is null ? TweakCatalog.Find(entry.TweakId)?.Icon ?? "Options24" : "Flash24",
+            entry.TweakId == DnsServers.ChangeId ? "Globe24" : entry.Power is null ? TweakCatalog.Find(entry.TweakId)?.Icon ?? "Options24" : "Flash24",
             TitleOf(entry.TweakId),
             entry.Power is { } power
                 ? $"{power.BeforeName ?? T["History.Unknown"]} → {power.AfterName ?? T["History.Unknown"]}"
+                : entry.TweakId == DnsServers.ChangeId ? $"{Server(entry.Before)} → {Server(entry.After)}"
                 : T[entry.Enabled ? "History.SwitchedOn" : "History.SwitchedOff"],
             entry.Time is { } time ? Moment(time) : T["History.OlderVersion"],
             entry.UndoneAt is { } undone ? T.Format("History.UndoneAt", Moment(undone))
@@ -180,6 +183,9 @@ public sealed class HistoryViewModel : PageViewModel
             entry.Before.Select(before => Detail(before, entry, root)).ToArray(),
             Command(() => UndoAsync(entry)));
     }
+
+    private string Server(IReadOnlyList<RegistryValueBackup> values) =>
+        DnsServers.NameOf(values[0].ToData()?.Data as string) ?? T["Network.Dns.Automatic"];
 
     private ChangeDetail Detail(RegistryValueBackup before, ChangeEntry entry, string root)
     {

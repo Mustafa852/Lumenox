@@ -57,6 +57,9 @@ public interface IShellService
 
     void Open(string target);
 
+    /// <summary>Opens the folder of a file with the file marked.</summary>
+    void ShowInFolder(string path);
+
     /// <summary>Restarts Lumenox elevated. Returns false when the user declines the UAC prompt.</summary>
     bool RestartAsAdministrator();
 
@@ -87,11 +90,44 @@ public interface IProcessService
 
     /// <summary>Ends the given processes and returns how many actually ended.</summary>
     Task<int> EndAsync(IReadOnlyList<int> processIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Asks the programs to close, so they can ask about unsaved work. Returns how many have a window to close.</summary>
+    Task<int> CloseAsync(IReadOnlyList<int> processIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Lets other programs go first, or takes that back. Lasts until the program is closed.</summary>
+    Task<int> SlowDownAsync(IReadOnlyList<int> processIds, bool slow, CancellationToken cancellationToken = default);
 }
 
 /// <param name="InSession">Whether any of the processes belongs to the signed-in user; only those can be ended.</param>
 public sealed record ProcessGroup(string Name, IReadOnlyList<int> ProcessIds, long MemoryBytes, double CpuPercent,
-    bool InSession = true);
+    bool InSession = true)
+{
+    /// <summary>The file it was started from, when Windows tells.</summary>
+    public string? Path { get; init; }
+
+    /// <summary>What its maker calls it.</summary>
+    public string? Title { get; init; }
+
+    public string? Maker { get; init; }
+
+    public ProcessKind Kind { get; init; } = ProcessKind.App;
+
+    public double GpuPercent { get; init; }
+
+    /// <summary>Everything it reads and writes: files for the most part, but also the network.</summary>
+    public double TransferPerSecond { get; init; }
+
+    /// <summary>The user gave it less processor time here.</summary>
+    public bool IsSlowed { get; init; }
+}
+
+public enum ProcessKind
+{
+    /// <summary>Has a window the user can see.</summary>
+    App,
+    Background,
+    Windows
+}
 
 public interface ISensorControlService
 {

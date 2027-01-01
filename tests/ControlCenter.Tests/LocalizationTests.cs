@@ -18,7 +18,7 @@ internal sealed class LocalizationTests
     private static readonly Regex Markup = new(@"\{app:T ([A-Za-z0-9.]+)\}", RegexOptions.Compiled);
 
     /// <summary>These are WPF resource names, not text keys.</summary>
-    private static readonly string[] NotText = ["App.Accent", "App.AccentSoft", "App.OnAccent", "App.Window"];
+    private static readonly string[] NotText = ["App.Accent", "App.AccentSoft", "App.OnAccent", "App.Window", "App.Leader"];
 
     [Test]
     public void Both_languages_have_the_same_keys_and_placeholders()
@@ -74,6 +74,18 @@ internal sealed class LocalizationTests
             keys.Add($"Cleaner.{kind}.Body");
         }
 
+        keys.AddRange(RepairTools.All.SelectMany(tool => new[] { "Title", "When", "What", "Time", "Effect", "Start" }.Select(part => $"Repair.Tool.{tool.Id}.{part}")));
+        keys.AddRange(RepairTools.All.Where(tool => tool.Id is not (RepairTools.SystemFiles or RepairTools.Network)).Select(tool => $"Repair.Tool.{tool.Id}.Done"));
+        keys.AddRange(Enum.GetNames<RepairGroup>().Select(name => "Repair.Group." + name));
+        keys.AddRange(Enum.GetNames<StagePart>().Select(name => "Repair.Looking." + name));
+        keys.AddRange(Enum.GetNames<SystemCheck>().SelectMany(name => new[] { "Title", "Fine", "Problem" }.Select(part => $"Repair.Check.{name}.{part}")));
+        keys.AddRange(Enum.GetNames<NetworkVerdict>().SelectMany(name => new[] { $"Network.Verdict.{name}.Title", $"Network.Verdict.{name}.Body" }));
+        keys.AddRange(DnsServers.All.Select(provider => provider.Id).Append(DnsServers.Automatic).Select(id => "Network.Dns.About." + id));
+        keys.AddRange(new[] { "Modem", "Provider", "Internet" }.SelectMany(name => new[] { "Network.Station." + name, $"Network.Station.{name}Body" }));
+        keys.AddRange(Enum.GetNames<CleanupSkip>().SelectMany(name => new[] { "Cleaner.Outcome." + name, "Cleaner.Reason." + name }));
+        keys.AddRange(KnownPrograms.AllKinds.Select(name => "Processes.About." + name));
+        keys.AddRange(Enum.GetNames<Core.Abstractions.ProcessKind>().Select(name => "Processes.Kind." + name));
+        keys.AddRange(new[] { "Great", "Good", "Attention" }.Select(name => "Dashboard.Heading." + name));
         keys.AddRange(Enum.GetNames<ComputerPart>().Select(name => "Computer.Part." + name));
         keys.AddRange(Enum.GetNames<PartState>().Select(name => "Computer.State." + name));
         keys.AddRange(Enum.GetNames<DiskKind>().Select(name => "Computer.DiskKind." + name));

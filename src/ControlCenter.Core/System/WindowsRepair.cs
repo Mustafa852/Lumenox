@@ -53,6 +53,12 @@ public interface IRepairService
 
     Task<MachineResult> ResetNetworkAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>One of <see cref="RepairTools"/> that has no method of its own here.</summary>
+    Task<MachineResult> RunAsync(string toolId, CancellationToken cancellationToken = default);
+
+    /// <summary>The last look over the drive, or null.</summary>
+    DiskScanStatus? ReadDiskScan();
+
     /// <summary>What a reset would throw away, so it can be written down first.</summary>
     IReadOnlyList<AdapterNote> ReadNetwork();
 }

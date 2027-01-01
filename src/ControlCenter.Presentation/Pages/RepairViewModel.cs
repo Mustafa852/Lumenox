@@ -1,11 +1,71 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
+using ControlCenter.Core;
 using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
 
 namespace ControlCenter.Presentation.Pages;
 
-/// <summary>Windows' own repair tools. They cannot be undone, so each one is always asked about first.</summary>
+/// <summary>One repair: when it helps, what it does, how long it takes and what it costs.</summary>
+public sealed class RepairToolItem : ObservableObject
+{
+    private bool _isOpen;
+
+    public required RepairTool Tool { get; init; }
+    public required string Title { get; init; }
+    public required string When { get; init; }
+    public required string What { get; init; }
+    public required string Time { get; init; }
+
+    /// <summary>The side effect, and whether it can be undone.</summary>
+    public required string Effect { get; init; }
+    public required AsyncCommand RunCommand { get; init; }
+    public RelayCommand ToggleCommand => new(() => IsOpen = !IsOpen);
+
+    public string Icon => Tool.Icon;
+
+    public bool NeedsPermission => Tool.RequiresAdministrator;
+
+    public bool IsOpen
+    {
+        get => _isOpen;
+        set => Set(ref _isOpen, value);
+    }
+
+    public bool IsRunning { get; private set; }
+
+    public bool CanRun => !IsRunning;
+
+    /// <summary>0 while the tool does not say how far it is.</summary>
+    public int Percent { get; private set; }
+
+    public bool HasPercent => IsRunning && Percent > 0;
+
+    /// <summary>What it is doing now, or how it ended.</summary>
+    public string State { get; private set; } = string.Empty;
+
+    public string StateColor { get; private set; } = "Muted";
+
+    internal void Show(bool isRunning, string state, string color, int percent = 0)
+    {
+        if ((isRunning, state, color, percent) != (IsRunning, State, StateColor, Percent))
+        {
+            (IsRunning, State, StateColor, Percent) = (isRunning, state, color, percent);
+            RaiseAll();
+        }
+    }
+}
+
+public sealed record RepairToolGroup(string Title, IReadOnlyList<RepairToolItem> Tools);
+
+/// <summary>What the check found out about one thing.</summary>
+public sealed record CheckItem(FindingState State, string Title, string Text, string ActionText, AsyncCommand? ActionCommand)
+{
+    public bool HasAction => ActionCommand is not null;
+}
+
+/// <summary>Windows' own repair tools. Each one is always asked about first.</summary>
 public sealed class RepairViewModel : PageViewModel
 {
     private const string NotesPrefix = "network-before-reset-";
@@ -13,6 +73,22 @@ public sealed class RepairViewModel : PageViewModel
     private bool _isWaiting;
     private bool _isRunning;
     private string? _notes;
+    private readonly Dictionary<string, (string Text, string Color)> _ended = [];
+    private readonly HashSet<string> _working = [];
+    private IReadOnlyList<CheckFinding>? _findings;
+    private StagePart? _looking;
+    private bool _showsFine;
+
+    /// <summary>In the order the light passes over the computer.</summary>
+    private static readonly IReadOnlyDictionary<StagePart, SystemCheck[]> Plan = new Dictionary<StagePart, SystemCheck[]>
+    {
+        [StagePart.Ports] = [SystemCheck.Internet, SystemCheck.Audio, SystemCheck.PrintQueue],
+        [StagePart.Processor] = [SystemCheck.HardwareErrors],
+        [StagePart.Graphics] = [SystemCheck.GraphicsResets],
+        [StagePart.Board] = [SystemCheck.Devices, SystemCheck.Services, SystemCheck.Clock],
+        [StagePart.Memory] = [SystemCheck.MemoryExhausted],
+        [StagePart.Disk] = [SystemCheck.DiskHealth, SystemCheck.DiskErrors, SystemCheck.DiskSpace]
+    };
 
     public RepairViewModel(Shell shell) : base(shell, "Repair", "Wrench24")
     {
@@ -25,7 +101,56 @@ public sealed class RepairViewModel : PageViewModel
                 Services.Shell.Open(_notes);
             }
         });
+        CheckCommand = Command(CheckAsync);
+        ShowFineCommand = new RelayCommand(() =>
+        {
+            _showsFine = !_showsFine;
+            Raise(nameof(ShowsFine));
+        });
+        BuildTools();
     }
+
+    /// <summary>Looks at everything and changes nothing.</summary>
+    public AsyncCommand CheckCommand { get; }
+
+    public RelayCommand ShowFineCommand { get; }
+
+    /// <summary>The light stays on a part for at least this long, so the eye can follow.</summary>
+    public TimeSpan Pause { get; set; } = TimeSpan.FromMilliseconds(450);
+
+    public IReadOnlyList<RepairToolGroup> Groups { get; private set; } = [];
+
+    /// <summary>What needs attention, and what could not be found out.</summary>
+    public ObservableCollection<CheckItem> Findings { get; } = new();
+
+    public ObservableCollection<CheckItem> Fine { get; } = new();
+
+    public bool HasFindings => Findings.Count > 0;
+
+    public bool HasFine => Fine.Count > 0;
+
+    public bool ShowsFine => _showsFine;
+
+    public string FineText => T.Format("Repair.FineCount", Fine.Count);
+
+    public override StageScene Scene => StageScene.Repair;
+
+    public override string Heading => _looking is { } part ? T["Repair.Looking." + part]
+        : _findings is not { } findings ? T["Repair.Heading"]
+        : findings.Count(finding => finding.State == FindingState.Problem) is > 0 and var count ? T.Format(count == 1 ? "Repair.FoundOne" : "Repair.Found", count)
+        : T["Repair.AllFine"];
+
+    public override string Lead => _looking is not null ? T["Repair.LookingBody"]
+        : _findings is null ? T["Repair.Lead"]
+        : Findings.Count == 0 ? T["Repair.AllFineBody"]
+        : Findings.All(item => item.State == FindingState.Unknown) ? T["Repair.SomeUnknownBody"]
+        : T["Repair.FoundBody"];
+
+    public override string MainText => T[_findings is null ? "Repair.Check" : "Repair.CheckAgain"];
+
+    public override AsyncCommand MainCommand => CheckCommand;
+
+    public override bool CanRunMain => _looking is null;
 
     public AsyncCommand RepairCommand { get; }
 
@@ -80,8 +205,177 @@ public sealed class RepairViewModel : PageViewModel
         return Task.CompletedTask;
     }
 
+    public override void OnLanguageChanged()
+    {
+        BuildTools();
+        ShowFindings();
+        ShowTools();
+        base.OnLanguageChanged();
+    }
+
+    private async Task CheckAsync()
+    {
+        var found = new List<CheckFinding>();
+        var marks = new Dictionary<StagePart, bool>();
+        _findings = null;
+        ShowFindings();
+        Shell.Stage.Marks = marks;
+        try
+        {
+            foreach (var (part, checks) in Plan)
+            {
+                _looking = part;
+                Shell.Stage.Scan = part;
+                RaiseHeader();
+                var results = Task.WhenAll(checks.Select(check => Services.Checker.RunAsync(check)));
+                await Task.WhenAll(results, Task.Delay(Pause));
+                found.AddRange(await results);
+                // Something nobody could look at gets no tick.
+                if (!found.TakeLast(checks.Length).All(finding => finding.State == FindingState.Unknown))
+                {
+                    marks = new Dictionary<StagePart, bool>(marks) { [part] = found.TakeLast(checks.Length).All(finding => finding.State != FindingState.Problem) };
+                    Shell.Stage.Marks = marks;
+                }
+            }
+
+            _findings = found;
+        }
+        finally
+        {
+            _looking = null;
+            Shell.Stage.Scan = null;
+            ShowFindings();
+        }
+    }
+
+    private void ShowFindings()
+    {
+        var items = (_findings ?? []).OrderBy(finding => finding.State == FindingState.Unknown).Select(finding => (finding.State, Item: Show(finding))).ToArray();
+        Replace(Findings, items.Where(entry => entry.State != FindingState.Fine).Select(entry => entry.Item));
+        Replace(Fine, items.Where(entry => entry.State == FindingState.Fine).Select(entry => entry.Item));
+        RaiseAll();
+    }
+
+    private CheckItem Show(CheckFinding finding)
+    {
+        var text = finding.State == FindingState.Unknown ? T["Repair.CheckUnknown"]
+            : T.Format($"Repair.Check.{finding.Check}.{finding.State}", finding.Detail, SystemChecks.Days);
+        var (action, command) = finding.State != FindingState.Problem ? (string.Empty, null)
+            : SystemChecks.ToolFor(finding.Check) is { } tool ? (T[$"Repair.Tool.{tool}.Start"], Command(() => RunAsync(tool)))
+            : SystemChecks.PageFor(finding.Check) is { } page ? (T.Format("Repair.OpenPage", T["Nav." + page]), Command(() => OpenAsync(new Core.Computer.PartLink(page, "page:" + page))))
+            : (string.Empty, (AsyncCommand?)null);
+        return new CheckItem(finding.State, T[$"Repair.Check.{finding.Check}.Title"], text, action, command);
+    }
+
+    private void BuildTools() => Groups = RepairTools.All.GroupBy(tool => tool.Group).Select(group => new RepairToolGroup(
+        T["Repair.Group." + group.Key],
+        group.Select(tool => new RepairToolItem
+        {
+            Tool = tool,
+            Title = T[$"Repair.Tool.{tool.Id}.Title"],
+            When = T[$"Repair.Tool.{tool.Id}.When"],
+            What = T[$"Repair.Tool.{tool.Id}.What"],
+            Time = T[$"Repair.Tool.{tool.Id}.Time"],
+            Effect = T[$"Repair.Tool.{tool.Id}.Effect"],
+            RunCommand = Command(() => RunAsync(tool.Id))
+        }).ToArray())).ToArray();
+
+    private void ShowTools()
+    {
+        var scan = Services.Repair.ReadDiskScan();
+        foreach (var item in Groups.SelectMany(group => group.Tools))
+        {
+            var (text, color) = _ended.GetValueOrDefault(item.Tool.Id, (string.Empty, "Muted"));
+            switch (item.Tool.Id)
+            {
+                case RepairTools.SystemFiles:
+                    item.Show(IsRunning || _isWaiting, IsRunning ? ProgressText + "\n" + T["Repair.KeepsRunning"]
+                        : string.Join('\n', new[] { ResultTitle, StoreResult, FilesResult }.Where(line => line.Length > 0)), HasResult ? StateColor : "Muted", Percent);
+                    break;
+
+                case RepairTools.DiskScan when scan is not null:
+                    item.Show(scan.FinishedAt is null, scan.FinishedAt is { } finished
+                            ? T.Format(scan.Code == 0 ? "Repair.DiskFine" : "Repair.DiskTrouble", Shell.History.Moment(finished))
+                            : T.Format("Repair.DiskScanning", scan.Percent),
+                        scan.FinishedAt is null ? "Muted" : scan.Code == 0 ? "Success" : "Warning", scan.Percent);
+                    break;
+
+                default:
+                    var works = _working.Contains(item.Tool.Id);
+                    item.Show(works, works ? T["Repair.Working"] : text, color);
+                    break;
+            }
+        }
+    }
+
+    private Task RunAsync(string id) => id switch
+    {
+        RepairTools.SystemFiles => RepairAsync(),
+        RepairTools.Network => ResetNetworkAsync(),
+        _ => RunToolAsync(id)
+    };
+
+    private async Task RunToolAsync(string id)
+    {
+        string Text(string part) => T[$"Repair.Tool.{id}.{part}"];
+        if (_working.Contains(id) || !await Shell.Dialog.ConfirmAsync(Text("Title"), $"{Text("What")}\n\n{Text("Effect")}", Text("Start")))
+        {
+            return;
+        }
+
+        _working.Add(id);
+        ShowTools();
+        MachineResult result;
+        try
+        {
+            result = id != RepairTools.Runtime ? await Services.Repair.RunAsync(id)
+                : await Shell.Game.Crashes.UpdateRuntimeAsync() ? MachineResult.Done : MachineResult.Partly;
+        }
+        catch
+        {
+            _ended[id] = (T["Repair.Failed"], "Warning");
+            throw;
+        }
+        finally
+        {
+            _working.Remove(id);
+            ShowTools();
+        }
+
+        switch (result)
+        {
+            case MachineResult.Done:
+                _ended[id] = (T.Format("Repair.DoneAt", Shell.History.Moment(DateTimeOffset.Now)), "Success");
+                Shell.Toasts.Success(Text("Done"));
+                break;
+            case MachineResult.Partly:
+                // The update of the runtime has already said itself why nothing was installed.
+                break;
+            case MachineResult.Declined:
+                Shell.Toasts.Info(T["Error.MachineDeclined"]);
+                break;
+            case MachineResult.Busy:
+                Shell.Toasts.Info(T["Repair.Busy"]);
+                break;
+            case MachineResult.Invalid:
+                Shell.Toasts.Info(T["Repair.NotHere"]);
+                break;
+            default:
+                _ended[id] = (T["Repair.Failed"], "Warning");
+                Shell.Toasts.Error(T["Repair.Failed"]);
+                break;
+        }
+
+        ShowTools();
+    }
+
     public override Task TickAsync()
     {
+        if (_working.Contains(RepairTools.DiskScan))
+        {
+            ShowTools();
+        }
+
         if (IsRunning || _isWaiting)
         {
             ReadStatus();
@@ -95,12 +389,13 @@ public sealed class RepairViewModel : PageViewModel
         // Unreadable for a moment while the helper replaces the file; the last known state is better than none.
         _status = Services.Repair.Read() ?? _status;
         IsRunning = _status is not null && Services.Repair.IsRunning(_status);
+        ShowTools();
         RaiseAll();
     }
 
     private async Task RepairAsync()
     {
-        if (!CanRepair || !await Shell.Dialog.ConfirmAsync(T["Repair.Files.Title"], T["Repair.Files.Confirm"], T["Repair.Files.Start"]))
+        if (!CanRepair || !await Shell.Dialog.ConfirmAsync(T["Repair.Tool.system-files.Title"], $"{T["Repair.Tool.system-files.What"]}\n\n{T["Repair.Tool.system-files.Effect"]}", T["Repair.Tool.system-files.Start"]))
         {
             return;
         }
@@ -145,7 +440,7 @@ public sealed class RepairViewModel : PageViewModel
             message += "\n\n" + T.Format("Repair.Network.Manual", string.Join('\n', manual));
         }
 
-        if (!await Shell.Dialog.ConfirmAsync(T["Repair.Network.Title"], message, T["Repair.Network.Start"], isDanger: true))
+        if (!await Shell.Dialog.ConfirmAsync(T["Repair.Tool.network.Title"], message, T["Repair.Tool.network.Start"], isDanger: true))
         {
             return;
         }
@@ -160,6 +455,8 @@ public sealed class RepairViewModel : PageViewModel
         {
             case MachineResult.Done or MachineResult.Partly:
                 _notes = notes;
+                _ended[RepairTools.Network] = (T.Format("Repair.DoneAt", Shell.History.Moment(DateTimeOffset.Now)), "Success");
+                ShowTools();
                 Raise(nameof(HasNotes));
                 Shell.Toasts.Success(T[result == MachineResult.Done ? "Repair.Network.Done" : "Repair.Network.Partly"]);
                 break;

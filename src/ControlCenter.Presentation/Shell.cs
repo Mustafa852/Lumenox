@@ -30,26 +30,34 @@ public sealed class Shell : ObservableObject
         Dashboard = new DashboardViewModel(this);
         Game = new GameViewModel(this);
         Repair = new RepairViewModel(this);
+        Processes = new ProcessesViewModel(this);
+        Network = new NetworkViewModel(this);
         Welcome = new WelcomeViewModel(this);
         Welcome.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
 
         Groups =
         [
             new PageGroup(T, "Status", Dashboard, Computer, Hardware),
-            new PageGroup(T, "Performance", Game, new ProcessesViewModel(this), Startup),
-            new PageGroup(T, "Care", Cleaner, new NetworkViewModel(this), Repair, History),
+            new PageGroup(T, "Performance", Game, Processes, Startup),
+            new PageGroup(T, "Care", Cleaner, Network, Repair, History),
             new PageGroup(T, "Personal", Monitors, Tweaks)
         ];
         Pages = Groups.SelectMany(group => group.Pages).ToArray();
 
         _current = Dashboard;
         _current.IsSelected = true;
+        Stage.Scene = _current.Scene;
         NavigateCommand = new RelayCommand(parameter =>
         {
             if (parameter is PageViewModel page)
             {
                 _ = NavigateAsync(page);
             }
+        });
+        ToggleThemeCommand = new RelayCommand(() =>
+        {
+            Settings.Theme = Settings.Themes.Single(option => option.Value == (Services.Appearance.IsDark ? "light" : "dark"));
+            RaiseTheme();
         });
         ToggleLanguageCommand = new RelayCommand(() => SetLanguage(T.Language == "tr" ? "en" : "tr"));
     }
@@ -89,6 +97,13 @@ public sealed class Shell : ObservableObject
 
     public RepairViewModel Repair { get; }
 
+    public ProcessesViewModel Processes { get; }
+
+    public NetworkViewModel Network { get; }
+
+    /// <summary>What the computer drawn behind the pages shows.</summary>
+    public StageState Stage { get; } = new();
+
     public HistoryViewModel History { get; }
 
     public SettingsViewModel Settings { get; }
@@ -102,6 +117,19 @@ public sealed class Shell : ObservableObject
     public RelayCommand NavigateCommand { get; }
 
     public RelayCommand ToggleLanguageCommand { get; }
+
+    public RelayCommand ToggleThemeCommand { get; }
+
+    /// <summary>The theme the button leads to.</summary>
+    public string ThemeButtonText => T[Services.Appearance.IsDark ? "App.Day" : "App.Night"];
+
+    public string ThemeButtonIcon => Services.Appearance.IsDark ? "WeatherSunny24" : "WeatherMoon24";
+
+    public void RaiseTheme()
+    {
+        Raise(nameof(ThemeButtonText));
+        Raise(nameof(ThemeButtonIcon));
+    }
 
     public string LanguageButtonText => T.Language == "tr" ? "EN" : "TR";
 
@@ -118,6 +146,7 @@ public sealed class Shell : ObservableObject
             Current.IsSelected = false;
             page.IsSelected = true;
             Current = page;
+            Stage.Scene = page.Scene;
         }
 
         await ActivateCurrentAsync();
@@ -205,5 +234,6 @@ public sealed class Shell : ObservableObject
         Welcome.OnLanguageChanged();
         Updates.Refresh();
         Raise(nameof(LanguageButtonText));
+        RaiseTheme();
     }
 }

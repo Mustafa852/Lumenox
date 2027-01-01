@@ -293,7 +293,8 @@ public sealed class CrashesViewModel : GameSection
         }
     }
 
-    private async Task<bool> UpdateRuntimeAsync()
+    /// <summary>Also offered on the repair page.</summary>
+    internal async Task<bool> UpdateRuntimeAsync()
     {
         if (Shell.Computer.Updates.IsRunning)
         {

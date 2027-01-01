@@ -3,13 +3,16 @@ using System.Net.Sockets;
 
 namespace ControlCenter.Core.SystemTools;
 
+/// <param name="Id">How Windows calls the card, a GUID in braces.</param>
 public sealed record AdapterInfo(
+    string Id,
     string Name,
     string Description,
     long LinkSpeedBitsPerSecond,
     string? IPv4,
     string? Gateway,
-    IReadOnlyList<string> DnsServers);
+    IReadOnlyList<string> DnsServers,
+    bool IsWireless = false);
 
 public sealed record NetworkSample(double DownloadBytesPerSecond, double UploadBytesPerSecond, long TotalReceived, long TotalSent);
 
@@ -49,10 +52,11 @@ public sealed class NetworkMonitor
         return new NetworkSample(down, up, received, sent);
     }
 
-    public IReadOnlyList<AdapterInfo> Adapters() => ActiveAdapters().Select(adapter =>
+    public static IReadOnlyList<AdapterInfo> Adapters() => ActiveAdapters().Select(adapter =>
     {
         var properties = adapter.GetIPProperties();
         return new AdapterInfo(
+            adapter.Id,
             adapter.Name,
             adapter.Description,
             Safe(() => adapter.Speed, 0),
@@ -60,7 +64,8 @@ public sealed class NetworkMonitor
                 .FirstOrDefault(address => address.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString(),
             properties.GatewayAddresses
                 .FirstOrDefault(address => address.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString(),
-            Safe<IReadOnlyList<string>>(() => properties.DnsAddresses.Select(address => address.ToString()).ToArray(), []));
+            Safe<IReadOnlyList<string>>(() => properties.DnsAddresses.Select(address => address.ToString()).ToArray(), []),
+            adapter.NetworkInterfaceType == NetworkInterfaceType.Wireless80211);
     }).ToArray();
 
     public static async Task<PingResult> PingAsync(string host)

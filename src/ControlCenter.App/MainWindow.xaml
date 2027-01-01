@@ -4,6 +4,7 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:app="clr-namespace:ControlCenter.App.Platform"
                  xmlns:views="clr-namespace:ControlCenter.App.Views"
+                 xmlns:c="clr-namespace:ControlCenter.App.Controls"
                  Title="Lumenox" Width="1240" Height="820" MinWidth="1000" MinHeight="640"
                  WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="None" TextOptions.TextFormattingMode="Display"
@@ -20,77 +21,94 @@
             </Button>
         </DataTemplate>
     </ui:FluentWindow.Resources>
-    <Grid x:Name="Root" Background="{DynamicResource App.Window}">
+    <Grid x:Name="Root" Background="{DynamicResource App.Backdrop}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="Lumenox" />
+        <!-- The computer behind the pages -->
+        <c:Stage x:Name="Scene" Grid.RowSpan="2" State="{Binding Stage}" Ground="{DynamicResource App.Window}" Lamp="{DynamicResource App.Accent}" />
+        <!-- Keeps it from running under the text. -->
+        <Border x:Name="Veil" Grid.RowSpan="2" HorizontalAlignment="Left" IsHitTestVisible="False">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Offset="0.86" Color="{DynamicResource App.WindowColor}" />
+                    <GradientStop Offset="1" Color="{DynamicResource App.WindowFade}" />
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+        <views:HomeLabels x:Name="Labels" Grid.RowSpan="2" />
 
-        <Grid Grid.Row="1" IsEnabled="{Binding IsContentEnabled}">
+        <Grid Grid.RowSpan="2" IsEnabled="{Binding IsContentEnabled}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="228" />
+                <ColumnDefinition Width="204" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
             <!-- Sidebar -->
-            <Border Background="{DynamicResource App.Sidebar}" BorderBrush="{DynamicResource App.Border}"
-                    BorderThickness="0,1,1,0" CornerRadius="0,14,0,0">
-                <DockPanel Margin="14,16,14,12">
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,18">
-                        <Image Width="36" Height="36" Source="pack://application:,,,/Lumenox;component/Resources/Brand/Lumenox-icon.png"
-                               AutomationProperties.Name="Lumenox" />
-                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Lumenox" Style="{StaticResource Text.Heading}" FontSize="17" />
-                            <TextBlock Text="{app:T App.Tagline}" Style="{StaticResource Text.Muted}" FontSize="11" />
-                        </StackPanel>
-                    </StackPanel>
+            <DockPanel Margin="16,16,8,12">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,4,0,18">
+                    <Image Width="32" Height="32" Source="pack://application:,,,/Lumenox;component/Resources/Brand/Lumenox-icon.png"
+                           RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Lumenox" />
+                    <TextBlock Text="Lumenox" Style="{StaticResource Text.Heading}" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
 
-                    <StackPanel DockPanel.Dock="Bottom">
-                        <Border Height="1" Background="{DynamicResource App.Border}" Margin="4,6,4,10" />
-                        <Button DataContext="{Binding Settings}" Style="{StaticResource Button.Nav}" CommandParameter="{Binding}"
-                                Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Settings24" FontSize="18" Margin="0,0,12,0" />
-                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <DockPanel Margin="10,6,0,0">
-                            <Button DockPanel.Dock="Right" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
-                                    Style="{StaticResource Button.Ghost}" Margin="0" AutomationProperties.Name="Language" />
-                            <TextBlock Text="{Binding Updates.CurrentVersionText}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
-                        </DockPanel>
-                    </StackPanel>
+                <DockPanel DockPanel.Dock="Bottom" Margin="11,8,0,0">
+                    <Button DockPanel.Dock="Right" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
+                            Style="{StaticResource Button.Ghost}" Foreground="{DynamicResource App.Muted}" Margin="0" AutomationProperties.Name="Language" />
+                    <TextBlock Text="{Binding Updates.CurrentVersionText}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+                </DockPanel>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                        <ItemsControl x:Name="Sidebar" ItemsSource="{Binding Groups}" Focusable="False">
+                <ScrollViewer x:Name="NavScroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <!-- At least as tall as the sidebar, so the last entries sit at the bottom. -->
+                    <Grid x:Name="NavArea" MinHeight="{Binding ViewportHeight, ElementName=NavScroller}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <!-- Slides to the page that is open. -->
+                        <Border x:Name="Marker" Grid.RowSpan="2" Background="{DynamicResource App.Hover}" CornerRadius="11"
+                                VerticalAlignment="Top" Height="0">
+                            <Border.RenderTransform>
+                                <TranslateTransform x:Name="MarkerPlace" />
+                            </Border.RenderTransform>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" VerticalAlignment="Top">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel>
-                                        <TextBlock x:Name="Heading" Text="{Binding Title}" Style="{StaticResource Text.Muted}" FontSize="11"
-                                                   FontWeight="SemiBold" Margin="12,10,0,4" />
-                                        <ItemsControl ItemsSource="{Binding Pages}" ItemTemplate="{StaticResource NavItem}" Focusable="False"
-                                                      AutomationProperties.Name="{Binding Title}" />
-                                    </StackPanel>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}">
-                                            <Setter TargetName="Heading" Property="Margin" Value="12,0,0,4" />
-                                        </DataTrigger>
-                                    </DataTemplate.Triggers>
+                                    <ItemsControl ItemsSource="{Binding Pages}" ItemTemplate="{StaticResource NavItem}" Focusable="False"
+                                                  Margin="0,0,0,10" AutomationProperties.Name="{Binding Title}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
+                        <StackPanel Grid.Row="1">
+                            <Button Style="{StaticResource Button.Nav}" Command="{Binding ToggleThemeCommand}"
+                                    AutomationProperties.Name="{Binding ThemeButtonText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="{Binding ThemeButtonIcon, Converter={StaticResource Icon}}" FontSize="18" Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding ThemeButtonText}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <ContentPresenter Content="{Binding Settings}" ContentTemplate="{StaticResource NavItem}" />
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </DockPanel>
 
             <!-- Page -->
-            <DockPanel Grid.Column="1">
-                <StackPanel DockPanel.Dock="Top" Margin="28,4,28,16">
-                    <TextBlock Text="{Binding Current.Title}" Style="{StaticResource Text.Title}" />
-                    <TextBlock Text="{Binding Current.Subtitle}" Style="{StaticResource Text.Muted}" FontSize="13" />
-                </StackPanel>
+            <DockPanel x:Name="PageColumn" Grid.Column="1" Margin="0,54,0,0">
+                <DockPanel x:Name="Header" DockPanel.Dock="Top" Margin="28,0,28,18">
+                    <Button DockPanel.Dock="Right" Content="{Binding Current.MainText}" Command="{Binding Current.MainCommand}"
+                            IsEnabled="{Binding Current.CanRunMain}" Style="{StaticResource Button.Primary}" Padding="20,11" Margin="20,2,0,0"
+                            VerticalAlignment="Top" Visibility="{Binding Current.MainText, Converter={StaticResource Visible}}" />
+                    <StackPanel x:Name="HeaderText" HorizontalAlignment="Left">
+                        <TextBlock x:Name="Heading" Text="{Binding Current.Heading}" Style="{StaticResource Text.Title}"
+                                   AutomationProperties.HeadingLevel="Level1" />
+                        <TextBlock Text="{Binding Current.Lead}" Style="{StaticResource Text.Muted}" FontSize="15" Margin="0,6,0,0" MaxWidth="560"
+                                   HorizontalAlignment="Left" />
+                    </StackPanel>
+                </DockPanel>
 
                 <Border DockPanel.Dock="Top" Style="{StaticResource Card.Accent}" Margin="28,0,28,14" Padding="14,10"
                         Visibility="{Binding Updates.IsBannerVisible, Converter={StaticResource Visible}}">
@@ -113,6 +131,8 @@
                 <ContentControl x:Name="PageHost" Content="{Binding Current}" Focusable="False" />
             </DockPanel>
         </Grid>
+
+        <ui:TitleBar Grid.Row="0" Title="" />
 
         <!-- First start. The title bar stays usable. -->
         <views:WelcomeView Grid.Row="1" DataContext="{Binding Welcome}"
@@ -199,7 +219,7 @@
                                         <DataTrigger Binding="{Binding Dialog.IsDanger}" Value="True">
                                             <Setter Property="Background" Value="{DynamicResource App.Danger}" />
                                             <Setter Property="BorderBrush" Value="{DynamicResource App.Danger}" />
-                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="Foreground" Value="{DynamicResource App.OnDanger}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

@@ -9,11 +9,25 @@ public static class UpdateModes
     public const string Off = "off";
 }
 
+public static class AnimationModes
+{
+    public const string On = "on";
+    public const string System = "system";
+    public const string Off = "off";
+}
+
 public sealed class AppSettings
 {
     public string Theme { get; set; } = "system";
     public string Language { get; set; } = "tr";
     public string Accent { get; set; } = "aurora";
+
+    /// <summary>Whether things on screen move. Follows Windows until the user decides here.</summary>
+    public string Animations { get; set; } = AnimationModes.System;
+
+    /// <summary>The user was told once that Windows keeps Lumenox still, and chose.</summary>
+    public bool AnimationsAsked { get; set; }
+
     public bool MinimizeToTray { get; set; }
     public bool CloseToTray { get; set; }
     public bool ConfirmChanges { get; set; } = true;
@@ -82,6 +96,7 @@ public sealed class SettingsStore
             settings.Theme = settings.Theme is "dark" or "light" ? settings.Theme : "system";
             settings.Language = string.Equals(settings.Language, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "tr";
             settings.Accent ??= "aurora";
+            settings.Animations = settings.Animations is AnimationModes.On or AnimationModes.Off ? settings.Animations : AnimationModes.System;
             settings.UpdateMode = settings.UpdateMode is UpdateModes.Notify or UpdateModes.Off
                 ? settings.UpdateMode
                 : UpdateModes.Automatic;

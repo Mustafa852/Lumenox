@@ -9,7 +9,14 @@ public partial class ProcessesView : System.Windows.Controls.UserControl
 
     private void OnListEntered(object sender, MouseEventArgs e) => Hold(true);
 
-    private void OnListLeft(object sender, MouseEventArgs e) => Hold(false);
+    private void OnListLeft(object sender, MouseEventArgs e)
+    {
+        Hold(false);
+        (DataContext as ProcessesViewModel)?.PointAt(null);
+    }
+
+    private void OnRowEntered(object sender, MouseEventArgs e) =>
+        (DataContext as ProcessesViewModel)?.PointAt((sender as System.Windows.FrameworkElement)?.DataContext as ProcessItem);
 
     private void Hold(bool hold)
     {
