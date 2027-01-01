@@ -2,8 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Text.Json;
-using ControlCenter.Core;
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
@@ -13,24 +11,7 @@ namespace ControlCenter.Infrastructure;
 /// <summary>The window's side of a repair: starts the elevated helper and reads what it reports.</summary>
 public sealed class RepairService(MachineTweakClient helper, IRegistryStore registry) : IRepairService
 {
-    public RepairStatus? Read()
-    {
-        try
-        {
-            if (!File.Exists(RepairRunner.StatusPath))
-            {
-                return null;
-            }
-
-            // The helper replaces this file while it is being read.
-            using var stream = new FileStream(RepairRunner.StatusPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return JsonSerializer.Deserialize<RepairStatus>(stream);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
-        {
-            return null;
-        }
-    }
+    public RepairStatus? Read() => StatusFile.Read<RepairStatus>(RepairRunner.StatusPath);
 
     public bool IsRunning(RepairStatus status)
     {
@@ -163,7 +144,7 @@ internal static class RepairRunner
         return address == 0 ? MachineResult.Done : MachineResult.Partly;
     }
 
-    private static bool Acquire(Mutex mutex)
+    public static bool Acquire(Mutex mutex)
     {
         try
         {
@@ -230,31 +211,5 @@ internal static class RepairRunner
         }
     }
 
-    private static void Write(RepairStatus status)
-    {
-        var text = JsonSerializer.Serialize(status);
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                AtomicFile.WriteAllText(StatusPath, text);
-                return;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The window may be reading it right now. A lost percentage does not matter, the result does.
-                if (attempt == 10)
-                {
-                    if (status.FinishedAt is not null)
-                    {
-                        throw;
-                    }
-
-                    return;
-                }
-
-                Thread.Sleep(100);
-            }
-        }
-    }
+    private static void Write(RepairStatus status) => StatusFile.Write(StatusPath, status, status.FinishedAt is not null);
 }

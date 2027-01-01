@@ -27,6 +27,7 @@ internal sealed class ShellTests : IDisposable
     private readonly FakePrograms _programs = new();
     private readonly FakeMeters _meters = new();
     private readonly FakeRepair _repair = new();
+    private readonly FakeInstaller _installer = new();
     private FakeMachine? _machine;
 
     private sealed class FakeAppearance : IAppearanceHost
@@ -62,6 +63,7 @@ internal sealed class ShellTests : IDisposable
             Programs = _programs,
             Measurer = new Measurer(_meters.PingAsync, _meters, _meters, TimeSpan.Zero, Path.Combine(_folder.Path, "measurements.json")),
             Repair = _repair,
+            Installer = _installer,
             Scheduling = new GpuScheduling(true, false),
             Startup = new StartupManager(_registry, Path.Combine(_folder.Path, "startup"), string.Empty),
             Autostart = new AutostartSetting(_registry, "Lumenox.exe"),
@@ -716,6 +718,77 @@ internal sealed class ShellTests : IDisposable
             await shell.NavigateAsync(page);
             Assert.Equal(page, shell.Pages.Append(shell.Settings).Single(item => item.IsSelected));
         }
+    }
+
+    [Test]
+    public async Task Updates_are_chosen_confirmed_installed_and_checked()
+    {
+        _computer.Programs.Clear();
+        _computer.Programs.AddRange(
+        [
+            new ProgramUpdate("7-Zip", "7zip.7zip", "26.06", "26.07") { MachineWide = true },
+            new ProgramUpdate("Chat", "Chat.Chat", "1.0", "1.1") { MachineWide = false },
+            new ProgramUpdate("Liar", "Liar.Liar", "1.0", "1.1") { MachineWide = false },
+            new ProgramUpdate("Studio", "Big.Studio", "3.0", "4.0") { MachineWide = false }
+        ]);
+        _installer.Open.Add("Chat.Chat");
+        var shell = Build();
+        await shell.NavigateAsync(shell.Computer);
+        await shell.Computer.AllowCommand.ExecuteAsync();
+        Assert.True(shell.Computer.Items.Single(item => item.Card.Part == ComputerPart.Programs).CanInstall);
+
+        var updates = shell.Computer.Updates;
+        await updates.OpenCommand.ExecuteAsync();
+        Assert.True(updates.IsShown);
+        // An open program and a big jump are left for the user to decide.
+        Assert.Sequence(["7-Zip", "Liar"], updates.Lines.Where(line => line.IsSelected).Select(line => line.Title));
+
+        // No to the question: nothing happens.
+        _accept = false;
+        await updates.InstallCommand.ExecuteAsync();
+        Assert.Equal(0, _installer.AsUser.Count + _installer.AsAdministrator.Count);
+
+        // Ticks survive a second look at the list.
+        updates.Lines.Single(line => line.Title == "Studio").IsSelected = true;
+        await updates.RefreshCommand.ExecuteAsync();
+        Assert.Equal(3, updates.Lines.Count(line => line.IsSelected));
+
+        _accept = true;
+        _installer.Before = () =>
+        {
+            _computer.Programs.RemoveAll(program => program.Name is "7-Zip" or "Studio");
+            // Lumenox must not restart itself in the middle of this.
+            Assert.True(updates.IsRunning);
+        };
+        await updates.InstallCommand.ExecuteAsync();
+        Assert.Sequence(["7zip.7zip"], _installer.AsAdministrator);
+        Assert.Sequence(["Liar.Liar", "Big.Studio"], _installer.AsUser);
+        Assert.Equal<bool?>(true, _installer.RestorePoint);
+        Assert.Equal("Güncellendi", updates.Lines.Single(line => line.Title == "7-Zip").State);
+        // It said "done" but the old version is still listed.
+        Assert.Equal(UpdateOutcome.Unchanged, updates.Lines.Single(line => line.Title == "Liar").Result!.Outcome);
+        Assert.Equal("2 güncelleme kuruldu, 1 tanesi kurulmadı.", updates.Summary);
+        Assert.True(updates.IsIdle && !updates.CanInstall);
+        // What did not work can be tried again, what is done cannot; another language keeps the results.
+        shell.SetLanguage("en");
+        Assert.Equal("Updated", updates.Lines.Single(line => line.Title == "7-Zip").State);
+        shell.SetLanguage("tr");
+        foreach (var line in updates.Lines)
+        {
+            line.IsSelected = true;
+        }
+
+        Assert.Sequence(["Chat", "Liar"], updates.Lines.Where(line => line.IsSelected).Select(line => line.Title).Order());
+        NoErrors(shell);
+
+        // A failed restore point leaves everything as it was, ready to try again.
+        await updates.RefreshCommand.ExecuteAsync();
+        updates.Show([new UpdateChoice("x.x", "X", "1", "1.1", true, UpdateCaution.None)], new HashSet<string>());
+        _installer.Answer = MachineResult.RestorePointFailed;
+        _installer.Before = null;
+        await updates.InstallCommand.ExecuteAsync();
+        Assert.True(updates.Lines.Single() is { Result: null, IsSelected: true });
+        Assert.Equal(1, shell.Toasts.Items.Count(toast => toast.Kind == ToastKind.Error));
     }
 
     public void Dispose() => _folder.Dispose();

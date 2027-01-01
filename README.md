@@ -10,6 +10,7 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 | --- | --- |
 | **Overview** | A health score that explains every lost point, CPU, memory, GPU and disk gauges, system information and one-click actions. |
 | **My PC** | One card per part: graphics card, chipset, BIOS, processor, memory, drives, network and sound drivers, security, devices with problems, and programs. Looks up newer versions once you allow it, and says so when something could not be checked. |
+| **Updates** | Installs newer versions of the programs and drivers you tick, through winget and Windows Update, with one permission prompt and a restore point first. Big version jumps, open programs and drivers start unticked. Firmware is never installed. |
 | **Gaming** | Finds what really holds games back (memory profile, single memory module, refresh rate, Windows on a hard disk, core limit, full disk). Three packages of settings that list every change first. Closes the programs you pick before a game and opens them again. Measures ping, packet loss, mouse rate and start-up time before and after. |
 | **Displays** | Brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR. Game, Night, Standard and your own profile, and brightness matching across screens. |
 | **Hardware** | Temperatures, loads, clocks, power and fan speeds, drive usage and a saveable text report. Optional manual fan control that returns to automatic when the PC gets hot. |
@@ -109,6 +110,7 @@ Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöne
 - **Karşılama:** ilk açılışta dil ve görünümü seçersin, Lumenox bilgisayarı tarar (yalnızca okur, internete çıkmaz) ve en önemli üç şeyi gösterir. Geçilebilir, Ayarlar'dan yeniden açılır.
 - **Genel bakış:** kaybedilen her puanı açıklayan sağlık puanı, işlemci/bellek/ekran kartı/disk göstergeleri, sistem bilgisi ve tek tıkla işlemler.
 - **Bilgisayarım:** her parça için bir kart; ekran kartı ve yonga seti sürücüsü, BIOS, bellek hızı, disk sağlığı, sorunlu aygıtlar ve güncellenecek programlar. İnternetten bakmak için önce izin ister.
+- **Güncellemeler:** seçtiğin programları ve sürücüleri tek izinle, sırayla günceller; önce geri yükleme noktası oluşturur. Büyük sürüm değişiklikleri, açık programlar ve sürücüler işaretsiz gelir. BIOS'a dokunmaz, bilgisayarı kendiliğinden yeniden başlatmaz.
 - **Oyun:** oyunları gerçekten yavaşlatan şeyleri bulur, değişecek her satırı önceden gösteren üç ayar paketi sunar, oyundan önce seçtiğin programları kapatıp sonra yeniden açar, ping, paket kaybı, fare hızı ve açılış süresini önce/sonra karşılaştırır.
 - **Ekranlar:** parlaklık, kontrast, keskinlik, ses, renk ön ayarı, giriş kaynağı, yenileme hızı ve HDR; Oyun, Gece, Standart ve Özel profiller.
 - **Donanım:** sıcaklık, yük, saat hızı, güç ve fan değerleri, rapor kaydetme ve sıcaklık yükselince otomatiğe dönen elle fan kontrolü.

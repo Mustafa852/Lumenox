@@ -134,7 +134,7 @@ public sealed class ProgramService : IProgramService
         }
     }
 
-    private static string? PathOf(int id)
+    internal static string? PathOf(int id)
     {
         var handle = OpenProcess(QueryLimitedInformation, false, id);
         if (handle == 0)

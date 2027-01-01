@@ -4,12 +4,20 @@ namespace ControlCenter.Core.Computer;
 public sealed record LatestDriver(string Version, DateOnly? Date, string Page);
 
 /// <summary>A driver Windows Update has ready for this computer.</summary>
-public sealed record OfferedDriver(string Title, string DeviceClass)
+/// <param name="Id">Null in answers saved by an older version.</param>
+public sealed record OfferedDriver(string Title, string DeviceClass, string? Id = null)
 {
+    /// <summary>A broken firmware update can leave a computer that no longer starts, so that is left to Windows and the maker.</summary>
+    public bool CanInstall => Id is not null && !IsFor("Firmware");
+
     public bool IsFor(string deviceClass) => DeviceClass.Equals(deviceClass, StringComparison.OrdinalIgnoreCase);
 }
 
-public sealed record ProgramUpdate(string Name, string Id, string Installed, string Available);
+public sealed record ProgramUpdate(string Name, string Id, string Installed, string Available)
+{
+    /// <summary>Installed for everyone, so updating needs an administrator. Null when winget did not say.</summary>
+    public bool? MachineWide { get; init; }
+}
 
 /// <summary>What the sources answered. A missing answer means the source could not be asked, not "up to date".</summary>
 public sealed class OnlineAnswers

@@ -1,4 +1,5 @@
 using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Computer;
 
 namespace ControlCenter.Core.Tweaks;
 
@@ -25,7 +26,7 @@ public enum MachineResult
     /// <summary>The user said no to the Windows permission prompt, so the helper never ran.</summary>
     Declined = 25,
 
-    /// <summary>Another repair is still going on.</summary>
+    /// <summary>Another repair or update is still going on.</summary>
     Busy = 26,
 
     /// <summary>The network was reset except for a part Windows kept locked.</summary>
@@ -42,12 +43,15 @@ public enum MachineAction
     Repair,
 
     /// <summary>Winsock and TCP/IP back to Windows defaults, with fixed arguments.</summary>
-    ResetNetwork
+    ResetNetwork,
+
+    /// <summary>Newer versions of installed programs and drivers from winget and Windows Update.</summary>
+    Update
 }
 
 /// <summary>
-/// Everything the helper can be asked to do. It takes ids from <see cref="TweakCatalog"/> and its own
-/// history, never registry paths, values or commands, so a program that starts it cannot make it do anything else.
+/// Everything the helper can be asked to do. It takes ids from <see cref="TweakCatalog"/>, its own
+/// history and the official update sources, never registry paths, values or commands, so a program that starts it cannot make it do anything else.
 /// </summary>
 public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> Ids, bool Enabled = false, bool CreateRestorePoint = false)
 {
@@ -64,6 +68,9 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
 
     public static MachineRequest ResetNetwork { get; } = new(MachineAction.ResetNetwork, []);
 
+    public static MachineRequest Update(IReadOnlyList<string> ids, bool createRestorePoint) =>
+        new(MachineAction.Update, ids, CreateRestorePoint: createRestorePoint);
+
     public static MachineRequest Restore(IReadOnlyList<string> tweakIds) => new(MachineAction.Restore, tweakIds);
 
     public IReadOnlyList<string> ToArguments()
@@ -75,6 +82,7 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
             MachineAction.Undo => ["undo", string.Join(',', Ids)],
             MachineAction.Repair => ["repair"],
             MachineAction.ResetNetwork => ["reset-network"],
+            MachineAction.Update => ["update", string.Join(',', Ids)],
             _ => new[] { "restore", string.Join(',', Ids) }
         });
         if (CreateRestorePoint)
@@ -101,6 +109,8 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
             ["undo", var list] when !restorePoint && list.Split(',') is var ids && ids.All(id => Guid.TryParseExact(id, "N", out _)) => Undo(ids),
             ["repair"] when !restorePoint => Repair,
             ["reset-network"] when !restorePoint => ResetNetwork,
+            ["update", var list] when list.Split(',') is { Length: <= UpdatePlan.MostAtOnce } ids
+                && ids.All(id => UpdatePlan.IsProgramId(id) || UpdatePlan.IsDriverId(id)) => Update(ids, restorePoint),
             ["restore", var list] when !restorePoint && list.Split(',') is var ids && ids.All(IsMachineTweak) => Restore(ids),
             _ => null
         };
@@ -172,7 +182,7 @@ public static class MachineTweakHost
                 return MachineResult.Done;
 
             default:
-                // Repairs run Windows tools and are handled before the history is opened.
+                // Repairs and updates run Windows tools and are handled before the history is opened.
                 return MachineResult.Invalid;
         }
     }

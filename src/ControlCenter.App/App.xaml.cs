@@ -197,6 +197,7 @@ public partial class App : Application
             Measurer = new Measurer(NetworkMonitor.PingAsync, new MouseMeter(), new StartupClock(registry),
                 TimeSpan.FromMilliseconds(250), Path.Combine(_dataDirectory, "measurements.json")),
             Repair = new RepairService(helper, registry),
+            Installer = new SoftwareInstaller(helper),
             Scheduling = scheduling,
             DataDirectory = _dataDirectory
         };
@@ -309,6 +310,31 @@ public partial class App : Application
         }
     }
 
+    /// <summary>The list of updates with made-up programs; nothing is asked for and nothing is installed.</summary>
+    private async Task CaptureUpdatesAsync(string folder, string theme)
+    {
+        var updates = _shell!.Computer.Updates;
+        updates.Show(
+        [
+            new UpdateChoice("a.a", "7-Zip 26.06 (x64)", "26.06", "26.07", true, UpdateCaution.None),
+            new UpdateChoice("b.b", "Git", "2.56.1", "2.56.1.2", true, UpdateCaution.None),
+            new UpdateChoice("c.c", "Telegram Desktop", "7.5.4", "7.6.0", false, UpdateCaution.None),
+            new UpdateChoice("d.d", "GitHub Desktop", "3.7.0", "4.0.1", false, UpdateCaution.MajorVersion),
+            new UpdateChoice("e.e", "Unity 6000.4.7f1", "6000.4.7f1", "6000.7.1f1", true, UpdateCaution.VersionBound),
+            new UpdateChoice("f.f", "Realtek - Net - 1168.31", "", "", true, UpdateCaution.Driver),
+            new UpdateChoice("g.g", "App Installer", "1.30.319.0", "1.30.320", false, UpdateCaution.NotHere)
+        ], new HashSet<string> { "c.c" });
+        await Task.Delay(600);
+        Capture(Path.Combine(folder, $"{theme}-Computer.Updates.png"));
+        updates.Report("a.a", new UpdateResult(UpdateOutcome.Done));
+        updates.Report("b.b", new UpdateResult(UpdateOutcome.InUse));
+        updates.Report("c.c", new UpdateResult(UpdateOutcome.Installing));
+        updates.Report("d.d", new UpdateResult(UpdateOutcome.Waiting));
+        await Task.Delay(400);
+        Capture(Path.Combine(folder, $"{theme}-Computer.Updates.Running.png"));
+        updates.CloseCommand.Execute(null);
+    }
+
     /// <summary>
     /// Opens every page and saves a picture of it. XAML mistakes only surface when a view is built,
     /// so CI runs this on Windows. No update check is made and no setting is changed.
@@ -353,6 +379,11 @@ public partial class App : Application
                     }
 
                     await shell.Game.SelectAsync(shell.Game.Sections[0]);
+                }
+
+                if (page == shell.Computer)
+                {
+                    await CaptureUpdatesAsync(folder, theme);
                 }
 
                 if (page == shell.Tweaks)

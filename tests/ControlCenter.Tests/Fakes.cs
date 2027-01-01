@@ -453,6 +453,54 @@ internal sealed class FakeRepair : IRepairService
         [new AdapterNote("Ethernet", ["192.168.1.50 / 255.255.255.0"], ["192.168.1.1"], ["9.9.9.9"], true, true)];
 }
 
+internal sealed class FakeInstaller : ISoftwareInstaller
+{
+    public HashSet<string> Open { get; } = new();
+    public Dictionary<string, UpdateOutcome> Outcomes { get; } = new();
+    public MachineResult Answer { get; set; } = MachineResult.Done;
+    public List<string> AsUser { get; } = new();
+    public List<string> AsAdministrator { get; } = new();
+    public bool? RestorePoint { get; private set; }
+    public bool Stopped { get; private set; }
+
+    /// <summary>Runs before each install by the user, for example to press stop.</summary>
+    public Action? Before { get; set; }
+
+    /// <summary>How many the helper gets through before it is stopped.</summary>
+    public int HelperLimit { get; set; } = int.MaxValue;
+
+    public UpdateProgress? Progress { get; set; }
+
+    private UpdateResult ResultOf(string id) => new(Outcomes.GetValueOrDefault(id, UpdateOutcome.Done));
+
+    public Task<IReadOnlySet<string>> FindOpenAsync(IReadOnlyList<UpdateChoice> choices, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlySet<string>>(Open);
+
+    public Task<UpdateResult> InstallAsUserAsync(string id)
+    {
+        Before?.Invoke();
+        AsUser.Add(id);
+        return Task.FromResult(ResultOf(id));
+    }
+
+    public Task<MachineResult> InstallAsAdministratorAsync(IReadOnlyList<string> ids, bool createRestorePoint)
+    {
+        Before?.Invoke();
+        RestorePoint = createRestorePoint;
+        AsAdministrator.AddRange(ids);
+        if (Answer == MachineResult.Done)
+        {
+            Progress = new UpdateProgress { StartedAt = DateTimeOffset.Now, Results = ids.Take(HelperLimit).ToDictionary(id => id, ResultOf) };
+        }
+
+        return Task.FromResult(Answer);
+    }
+
+    public UpdateProgress? ReadAdministratorProgress() => Progress;
+
+    public void StopAdministrator() => Stopped = true;
+}
+
 /// <summary>A desktop with an older NVIDIA driver, and every online source in one place.</summary>
 internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChipsetDrivers, IWindowsUpdateDrivers, IProgramUpdates
 {
@@ -498,8 +546,12 @@ internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChi
         Answer(new LatestDriver("8.11.26.148", new DateOnly(2026, 12, 3), AmdChipsetClient.PageFor(socket, chipset)));
 
     public Task<IReadOnlyList<OfferedDriver>> SearchAsync(CancellationToken cancellationToken = default) =>
-        Answer<IReadOnlyList<OfferedDriver>>([]);
+        Answer<IReadOnlyList<OfferedDriver>>(Offers.ToArray());
 
     public Task<IReadOnlyList<ProgramUpdate>> ListAsync(CancellationToken cancellationToken = default) =>
-        Answer<IReadOnlyList<ProgramUpdate>>([new ProgramUpdate("7-Zip", "7zip.7zip", "26.06", "26.07")]);
+        Answer<IReadOnlyList<ProgramUpdate>>(Programs.ToArray());
+
+    public List<OfferedDriver> Offers { get; } = new();
+
+    public List<ProgramUpdate> Programs { get; } = [new ProgramUpdate("7-Zip", "7zip.7zip", "26.06", "26.07")];
 }

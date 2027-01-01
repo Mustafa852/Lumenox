@@ -44,7 +44,7 @@ jobs:
           Get-ChildItem -LiteralPath $out -Filter *.log | ForEach-Object { "--- $($_.Name)"; Get-Content -LiteralPath $_.FullName }
           if ($app.ExitCode -ne 0) { throw "The smoke test failed with exit code $($app.ExitCode)." }
           $pictures = @(Get-ChildItem -LiteralPath $out -Filter *.png).Count
-          if ($pictures -ne 42) { throw "Expected 42 page pictures, got $pictures." }
+          if ($pictures -ne 46) { throw "Expected 46 page pictures, got $pictures." }
 
       # The runner is an administrator, so the elevated helper can be tried for real here.
       - name: Change and undo a setting of the whole computer
@@ -89,6 +89,36 @@ jobs:
 
           # Repairs take no arguments. They are not run here: they would last half an hour or cut the network.
           foreach ($bad in 'repair now', 'reset-network all') { if ((Helper $bad) -ne 20) { throw "The helper accepted: $bad" } }
+
+      # An old version is installed first, so there is something real to update.
+      - name: Update a program for the whole computer
+        shell: pwsh
+        run: |
+          $package = 'Notepad++.Notepad++'
+          function Installed { (Get-Item -LiteralPath "$env:ProgramFiles\Notepad++\notepad++.exe").VersionInfo.FileVersion }
+          function Helper([string]$arguments) {
+            $run = Start-Process -FilePath .\artifacts\publish\win-x64\Lumenox.exe -ArgumentList "--machine-helper $arguments" -PassThru
+            if (-not $run.WaitForExit(300000)) { $run.Kill(); throw "The helper did not finish: $arguments" }
+            $run.ExitCode
+          }
+          winget install --id $package --version 8.9.8 --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "The old version could not be installed: $LASTEXITCODE" }
+          $old = Installed
+
+          foreach ($bad in 'update', 'update --force', "update $package --force", "update $package,--override") {
+            if ((Helper $bad) -ne 20) { throw "The helper accepted: $bad" }
+          }
+          if ((Installed) -ne $old) { throw 'A refused request changed something.' }
+
+          # One that is not installed must not be installed by an update.
+          if ((Helper "update $package,Nobody.HasThisProgram") -ne 0) { throw 'The helper failed.' }
+          $status = Get-Content -Raw -LiteralPath (Join-Path $env:ProgramData 'Lumenox\updates.json')
+          $status
+          $results = ($status | ConvertFrom-Json).Results
+          "$old -> $(Installed)"
+          if ($results.$package.Outcome -ne 2) { throw 'The update was not reported as done.' }
+          if ((Installed) -eq $old) { throw 'The program was not updated.' }
+          if ($results.'Nobody.HasThisProgram'.Outcome -eq 2) { throw 'An unknown program was reported as done.' }
 
       - name: Build the installer
         shell: pwsh

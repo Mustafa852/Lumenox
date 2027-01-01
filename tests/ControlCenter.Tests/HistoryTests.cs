@@ -244,7 +244,9 @@ internal sealed class HistoryTests : IDisposable
             "set fast-startup-off on extra", "undo", "undo not-an-id", "restore dark-mode", "restore fast-startup-off,dark-mode",
             @"set HKLM\SOFTWARE on", "undo 0123456789abcdef0123456789abcdef --restore-point",
             "set fast-startup-off,dark-mode on", "set fast-startup-off, on", "undo 0123456789abcdef0123456789abcdef,x",
-            "repair now", "repair --restore-point", "repair /offwindir=D:", "reset-network all", "reset-network --restore-point"
+            "repair now", "repair --restore-point", "repair /offwindir=D:", "reset-network all", "reset-network --restore-point",
+            "update", "update 7zip", "update --force", "update 7zip.7zip --force", "update 7zip.7zip,--override", "update -e.x", "update 7zip.7zip,",
+            "update a.b&calc", "update 0123456789abcdef0123456789abcdef", "update ..\\evil.exe", "update Git.Git\n", "update " + string.Join(',', Enumerable.Repeat("Git.Git", 201))
         })
         {
             var arguments = new[] { MachineRequest.Switch }.Concat(bad.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray();
@@ -253,6 +255,8 @@ internal sealed class HistoryTests : IDisposable
 
         Assert.True(MachineRequest.Parse(["set", FastStartup, "on"]) is null, "accepted without the switch");
         Assert.True(MachineRequest.Parse(MachineRequest.Restore([FastStartup]).ToArguments()) is { Action: MachineAction.Restore });
+        var update = MachineRequest.Parse(MachineRequest.Update(["Notepad++.Notepad++", "yt-dlp.yt-dlp", "12345678-1234-1234-1234-123456789abc"], true).ToArguments());
+        Assert.True(update is { Action: MachineAction.Update, CreateRestorePoint: true, Ids.Count: 3 });
     }
 
     [Test]

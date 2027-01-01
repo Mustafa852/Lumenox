@@ -87,11 +87,16 @@ public static class MachineTweakHelper
             return MachineResult.StorageNotTrusted;
         }
 
-        if (request.Action is MachineAction.Repair or MachineAction.ResetNetwork)
+        if (request.Action is MachineAction.Repair or MachineAction.ResetNetwork or MachineAction.Update)
         {
             try
             {
-                return request.Action == MachineAction.Repair ? RepairRunner.Repair() : RepairRunner.ResetNetwork();
+                return request.Action switch
+                {
+                    MachineAction.Repair => RepairRunner.Repair(),
+                    MachineAction.ResetNetwork => RepairRunner.ResetNetwork(),
+                    _ => UpdateHost.Run(request.Ids, request.CreateRestorePoint, CreateRestorePoint)
+                };
             }
             catch (Exception exception)
             {
