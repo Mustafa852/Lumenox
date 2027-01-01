@@ -37,20 +37,44 @@ jobs:
 
       - name: Install, find and remove it with winget
         shell: pwsh
+        timeout-minutes: 8
         run: |
-          winget settings --enable LocalManifestFiles
-          winget install --manifest $env:FOLDER --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { throw "The installation ended with $LASTEXITCODE." }
           $app = Join-Path $env:LOCALAPPDATA 'Programs\Lumenox\Lumenox.exe'
+          function Winget([string]$what, [string[]]$arguments) {
+            $out = Join-Path $env:RUNNER_TEMP "winget-$what.txt"
+            $run = Start-Process winget -ArgumentList ($arguments + '--silent', '--disable-interactivity') -PassThru -NoNewWindow -RedirectStandardOutput $out
+            $null = $run.Handle
+            $done = $run.WaitForExit(120000)
+            Get-Content -LiteralPath $out | Where-Object { $_ -match '\w' -and $_ -notmatch '[█▒]' }
+            if (-not $done) {
+              "--- $what is stuck. Running now:"
+              Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'winget|lumenox|smartscreen|consent|unins|setup|\.tmp$' } |
+                ForEach-Object { "$($_.ProcessId) (from $($_.ParentProcessId)) $($_.Name): $($_.CommandLine)" }
+              '--- Windows with a title:'
+              Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.Id) $($_.ProcessName): $($_.MainWindowTitle)" }
+              '--- Downloaded files and where Windows thinks they come from:'
+              Get-ChildItem -LiteralPath (Join-Path $env:TEMP 'WinGet') -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+                "$($_.FullName): $((Get-Content -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue) -join ' ')" }
+              "--- Installed anyway: $(Test-Path -LiteralPath $app)"
+              $run.Kill($true)
+              throw "winget $what did not finish."
+            }
+            if ($run.ExitCode -ne 0) { throw "winget $what ended with $($run.ExitCode)." }
+          }
+
+          winget settings --enable LocalManifestFiles
+          Winget install 'install', '--manifest', $env:FOLDER, '--accept-package-agreements', '--accept-source-agreements'
           $installed = (Get-Item -LiteralPath $app).VersionInfo.ProductVersion
           "Installed: $installed"
           if ($installed -notlike "$env:VERSION*") { throw "Expected $env:VERSION, found $installed." }
           $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{FCBBCE4C-BC92-4858-AE16-E6C0F7913425}_is1'
           "Listed: $($entry.DisplayName), $($entry.DisplayVersion), $($entry.Publisher)"
           if ($entry.DisplayVersion -ne $env:VERSION) { throw 'Windows lists another version.' }
-          winget uninstall --manifest $env:FOLDER --silent --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { throw "The removal ended with $LASTEXITCODE." }
+          Winget uninstall 'uninstall', '--manifest', $env:FOLDER
+          # The uninstaller goes on for a moment after it has answered.
+          for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $app); $i++) { Start-Sleep -Seconds 1 }
           if (Test-Path -LiteralPath $app) { throw 'The app is still there after the removal.' }
+          'Removed.'
 
       - name: Keep the manifest
         uses: actions/upload-artifact@v4
