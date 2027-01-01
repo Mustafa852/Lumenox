@@ -99,6 +99,10 @@ In the tray `QuietMode` gives memory back and asks Windows for the efficient cor
 
 `StageState` holds what the computer behind the pages shows, and the view models set it from work that has happened: a block leaves the drive after its files are gone. `Stage` draws it without a 3D engine. It stops when the window is not in front, and nothing moves when animations are off in Windows unless the user chose them for Lumenox. The smoke test writes the cost to `motion.txt`.
 
+`PageViewModel.ShowsAll` is the simple and expert view. A page that leaves something out counts it in `HiddenCount`, and the `HiddenNote` template names it there with a button. Settings that were changed are never left out.
+
+`AppearanceHost` builds its palette from the colours of Windows when high contrast is on. `Spoken` reads results out to a screen reader. During the smoke run `AccessCheck` looks for controls without a name, without a keyboard mark or out of reach of Tab, and CI fails if it finds one.
+
 ## Network
 
 `NetworkCheck.Judge` is pure: the same measurement at the modem and at a server outside in, the place of the trouble out. A station that ignores pings while everything beyond it arrives is not a problem. A DNS change is a history entry (`network-dns`) like a setting: the request holds the id of a network card and the name of a provider from `DnsServers`, never an address.

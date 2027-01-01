@@ -29,12 +29,24 @@ internal sealed class FakeRegistry : IRegistryStore
     /// <summary>Lets this many writes through and then fails, like a value Windows protects.</summary>
     public int? WritesBeforeFailure { get; set; }
 
+    /// <summary>A key Windows lets nobody write to, not even to delete a value that is not there.</summary>
+    public string? ProtectedKey { get; set; }
+
     /// <summary>Everything in it, to compare two moments.</summary>
     public string Dump() => string.Join('\n', _keys.OrderBy(key => key.Key, StringComparer.Ordinal).Select(key =>
         $"{key.Key}: {string.Join(", ", key.Value.OrderBy(value => value.Key, StringComparer.Ordinal).Select(value => $"{value.Key}={value.Value.Data}"))}"));
 
+    private void Guard(string keyPath)
+    {
+        if (keyPath == ProtectedKey)
+        {
+            throw new UnauthorizedAccessException("protected key");
+        }
+    }
+
     public void Write(RegistryRoot root, string keyPath, string valueName, RegistryData data)
     {
+        Guard(keyPath);
         if (WritesBeforeFailure is { } left)
         {
             if (left == 0)
@@ -56,6 +68,7 @@ internal sealed class FakeRegistry : IRegistryStore
 
     public void DeleteValue(RegistryRoot root, string keyPath, string valueName)
     {
+        Guard(keyPath);
         if (_keys.TryGetValue(Path(root, keyPath), out var values))
         {
             values.Remove(valueName);
@@ -104,7 +117,7 @@ internal sealed class FakeMachine(FakeRegistry registry) : IMachineTweaks
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
         {
             // All the window ever sees of it is the exit code.
-            return Task.FromResult(MachineResult.Failed);
+            return Task.FromResult(exception is UnauthorizedAccessException ? MachineResult.Blocked : MachineResult.Failed);
         }
     }
 }

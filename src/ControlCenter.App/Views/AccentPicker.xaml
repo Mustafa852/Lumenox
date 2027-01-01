@@ -1,7 +1,8 @@
 <!-- The accent colours as round buttons. Its data context is the settings page. -->
 <UserControl x:Class="ControlCenter.App.Views.AccentPicker"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:ControlCenter.App.Platform">
     <ItemsControl Focusable="False" ItemsSource="{Binding AccentOptions}">
         <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -11,7 +12,8 @@
         <ItemsControl.ItemTemplate>
             <DataTemplate>
                 <Button Command="{Binding SelectCommand}" Width="34" Height="34" Margin="0,0,10,0" Cursor="Hand"
-                        ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                        ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}" app:Spoken.Chosen="{Binding IsSelected}"
+                        FocusVisualStyle="{StaticResource DefaultControlFocusVisualStyle}">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Grid Background="Transparent">
@@ -22,9 +24,6 @@
                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                     <Setter TargetName="Ring" Property="Opacity" Value="1" />
                                 </DataTrigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True">
-                                    <Setter TargetName="Ring" Property="Opacity" Value="0.6" />
-                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Button.Template>

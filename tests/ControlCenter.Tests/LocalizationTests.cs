@@ -12,13 +12,14 @@ namespace ControlCenter.Tests;
 internal sealed class LocalizationTests
 {
     private static readonly Regex Literal = new(
-        "\"((?:App|Welcome|Nav|Subtitle|Computer|Game|Repair|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error|Updates|Advice|SideEffect|Crash|Search)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
+        "\"((?:App|Welcome|Nav|Subtitle|Computer|Game|Repair|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error|Updates|Advice|SideEffect|Crash|Search|Spoken|View)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
         RegexOptions.Compiled);
 
     private static readonly Regex Markup = new(@"\{app:T ([A-Za-z0-9.]+)\}", RegexOptions.Compiled);
 
     /// <summary>These are WPF resource names, not text keys.</summary>
-    private static readonly string[] NotText = ["App.Accent", "App.AccentSoft", "App.OnAccent", "App.Window", "App.Leader"];
+    private static readonly string[] NotText = ["App.IsPalette", "App.Accent", "App.AccentSoft", "App.OnAccent", "App.Window", "App.Leader", "App.WindowColor", "App.WindowFade", "App.Card", "App.CardRaised",
+        "App.Border", "App.ButtonEdge", "App.CardEdge", "App.Foreground", "App.Muted", "App.Success", "App.Warning", "App.Danger", "App.OnDanger", "App.Track", "App.Hover", "App.Overlay", "App.Backdrop"];
 
     [Test]
     public void Both_languages_have_the_same_keys_and_placeholders()

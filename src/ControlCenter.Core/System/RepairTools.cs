@@ -10,7 +10,11 @@ public enum RepairGroup
 
 /// <summary>One thing that can be repaired. What it does is written in the code of the service, never passed on from here.</summary>
 /// <param name="RequiresAdministrator">Done by the elevated helper, so Windows asks first.</param>
-public sealed record RepairTool(string Id, RepairGroup Group, string Icon, bool RequiresAdministrator);
+public sealed record RepairTool(string Id, RepairGroup Group, string Icon, bool RequiresAdministrator)
+{
+    /// <summary>Left out of the simple view.</summary>
+    public bool IsExpert { get; init; }
+}
 
 public static class RepairTools
 {
@@ -40,13 +44,13 @@ public static class RepairTools
         new(Search, RepairGroup.Windows, "Search24", true),
         new(Store, RepairGroup.Windows, "StoreMicrosoft24", false),
         new(Clock, RepairGroup.Windows, "Clock24", true),
-        new(Network, RepairGroup.Windows, "Router24", true),
+        new(Network, RepairGroup.Windows, "Router24", true) { IsExpert = true },
         new(Audio, RepairGroup.Devices, "Speaker224", true),
         new(Bluetooth, RepairGroup.Devices, "Bluetooth24", true),
         new(PrintQueue, RepairGroup.Devices, "Print24", true),
         new(Display, RepairGroup.Devices, "Desktop24", false),
         new(DiskScan, RepairGroup.Disk, "HardDrive24", true),
-        new(MemoryTest, RepairGroup.Disk, "Ram20", false),
+        new(MemoryTest, RepairGroup.Disk, "Ram20", false) { IsExpert = true },
         new(Runtime, RepairGroup.Games, "PuzzlePiece24", true),
         new(Xbox, RepairGroup.Games, "XboxController24", true)
     ];

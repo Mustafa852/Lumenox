@@ -10,7 +10,7 @@
                 <Button DockPanel.Dock="Right" Content="{app:T Tweaks.RestoreAll}" Command="{Binding RestoreAllCommand}"
                         IsEnabled="{Binding HasAnyBackup}" Style="{StaticResource Button.Base}" Margin="0" />
                 <ui:TextBox Width="300" HorizontalAlignment="Left" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
-                            PlaceholderText="{app:T Common.Search}" Icon="{ui:SymbolIcon Search24}" />
+                            PlaceholderText="{app:T Common.Search}" AutomationProperties.Name="{app:T Common.Search}" Icon="{ui:SymbolIcon Search24}" />
             </DockPanel>
 
             <ItemsControl ItemsSource="{Binding Sections}">
@@ -57,6 +57,8 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource HiddenNote}" Focusable="False" />
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>

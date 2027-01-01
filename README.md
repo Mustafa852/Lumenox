@@ -24,6 +24,8 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 | **History** | Every tweak and power plan change with its date, old and new value, and an undo button for each. |
 | **Settings** | Theme, accent colour, motion, language, start with Windows, tray behaviour and update mode. |
 | **Search** | Ctrl+K finds every page, setting and repair. |
+| **Simple or expert** | The simple view shows what helps most people, names what it leaves out and opens it there. Search finds everything in both. |
+| **For everyone** | Works with the keyboard alone, names everything for a screen reader and follows the high contrast colours of Windows. |
 
 The first start takes three steps: pick language and look, let Lumenox scan the PC (read-only and offline), and see the three most important things it found. It can be skipped, and opened again from Settings.
 
@@ -121,6 +123,8 @@ Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöne
 - **Ağ:** sorunun modemde mi, sağlayıcıda mı, daha ötede mi olduğunu söyleyen kontrol, hız testi, geri alınabilen DNS değişikliği ve interneti kullanan programlar.
 - **Onarım:** hiçbir şeyi değiştirmeyen genel kontrol ve on altı onarım aracı. Her biri ne zaman işe yaradığını, ne yaptığını ve ne kadar sürdüğünü yazar. Geri alınamayanlar her seferinde sorulur.
 - **Arama:** Ctrl+K her sayfayı, ayarı ve aracı bulur.
+- **Basit ya da Uzman:** Basit görünüm en çok işe yarayanları gösterir, dışarıda kalanı yerinde söyler ve oradan açar. Arama ikisinde de her şeyi bulur.
+- **Herkes için:** Yalnız klavyeyle kullanılır, her şeyin ekran okuyucu için bir adı vardır ve Windows’un yüksek kontrast renklerine uyar.
 - **Özelleştirme:** 31 Windows ayarı ve güç planları. Her değişiklikten önce eski değer yedeklenir.
 - **Geçmiş:** yapılan her ayar ve güç planı değişikliği tarihi, eski ve yeni değeriyle listelenir; satır satır ya da topluca geri alınır.
 - **Otomatik güncelleme:** yeni sürüm yayınlanınca uygulama indirir, SHA-256 ile doğrular ve kendini günceller. Ayarlardan "Haber ver" veya "Denetleme" seçilebilir.

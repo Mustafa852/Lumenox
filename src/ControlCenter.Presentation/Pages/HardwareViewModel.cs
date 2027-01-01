@@ -120,6 +120,8 @@ public sealed class HardwareViewModel : PageViewModel
 
     public bool HasFans => Fans.Count > 0;
 
+    protected override int HiddenCount => 1;
+
     public bool HasNoSensors => Groups.Count == 0;
 
     public string ProcessorName { get; private set; } = "—";

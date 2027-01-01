@@ -1,10 +1,14 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using ControlCenter.App.Platform;
 using ControlCenter.Core.Settings;
 using ControlCenter.Presentation;
 using Wpf.Ui.Controls;
+using Button = System.Windows.Controls.Button;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace ControlCenter.App;
 
@@ -13,6 +17,7 @@ public partial class MainWindow : FluentWindow
     private readonly Shell _shell;
     private readonly AppSettings _settings;
     private bool _exiting;
+    private FrameworkElement? _focused;
 
     public MainWindow(Shell shell, AppSettings settings)
     {
@@ -28,16 +33,100 @@ public partial class MainWindow : FluentWindow
         SizeChanged += (_, _) => Arrange();
         NavArea.SizeChanged += (_, _) => MoveMarker(slide: false);
         Loaded += (_, _) => Arrange();
-        shell.Pointed += target => Dispatcher.BeginInvoke(() => Find(PageHost, target)?.BringIntoView(), System.Windows.Threading.DispatcherPriority.ContextIdle);
+        shell.Pointed += target => Dispatcher.BeginInvoke(() => PointAt(target), DispatcherPriority.ContextIdle);
+        Body.PreviewGotKeyboardFocus += (_, e) => _focused = e.NewFocus as FrameworkElement;
+        Body.IsEnabledChanged += (_, _) => Dispatcher.BeginInvoke(ReturnFocus, DispatcherPriority.Input);
+        shell.Toasts.Items.CollectionChanged += (_, e) =>
+        {
+            foreach (var toast in e.NewItems?.OfType<Toast>() ?? [])
+            {
+                Spoken.Say(this, toast.Message);
+            }
+        };
+        shell.Updates.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(UpdateViewModel.IsCountingDown) && shell.Updates.IsCountingDown)
+            {
+                Dispatcher.BeginInvoke(() => LaterButton.Focus(), DispatcherPriority.Input);
+            }
+        };
     }
 
-    protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+    private void PointAt(object target)
     {
-        if (e.Key == System.Windows.Input.Key.K && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+        if (Find(PageHost, target) is not { } found)
         {
-            (_shell.Search.IsOpen ? _shell.Search.CloseCommand : _shell.Search.OpenCommand).Execute(null);
-            e.Handled = true;
+            return;
         }
+
+        found.BringIntoView();
+        // The keyboard goes on from there.
+        found.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    /// <summary>After a question or the search the keyboard is back where it was.</summary>
+    private void ReturnFocus()
+    {
+        if (Body.IsEnabled && !Body.IsKeyboardFocusWithin)
+        {
+            var place = _focused is { IsVisible: true, IsEnabled: true } ? _focused : FindEntry(NavArea, _shell.Current);
+            place?.Focus();
+        }
+    }
+
+    /// <summary>Jumps between the list of pages and the page.</summary>
+    private void SwitchArea()
+    {
+        if (NavArea.IsKeyboardFocusWithin)
+        {
+            PageColumn.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
+        else
+        {
+            FindEntry(NavArea, _shell.Current)?.Focus();
+        }
+    }
+
+    private bool RunShortcut(Key key, ModifierKeys modifiers)
+    {
+        switch (key, modifiers)
+        {
+            case (Key.K, ModifierKeys.Control):
+                (_shell.Search.IsOpen ? _shell.Search.CloseCommand : _shell.Search.OpenCommand).Execute(null);
+                return true;
+            case (Key.OemComma, ModifierKeys.Control) when Body.IsEnabled:
+                _ = _shell.NavigateAsync(_shell.Settings);
+                return true;
+            case (Key.PageDown or Key.PageUp, ModifierKeys.Control) when Body.IsEnabled:
+                _ = _shell.NavigateAsync(_shell.Neighbour(key == Key.PageDown ? 1 : -1));
+                return true;
+            case (Key.F6, ModifierKeys.None) when Body.IsEnabled:
+                SwitchArea();
+                return true;
+            case (Key.Up or Key.Down, ModifierKeys.None) when NavArea.IsKeyboardFocusWithin:
+                var entries = Entries(NavArea).ToList();
+                entries[Math.Clamp(entries.IndexOf((Keyboard.FocusedElement as Button)!) + (key == Key.Down ? 1 : -1), 0, entries.Count - 1)].Focus();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static IEnumerable<Button> Entries(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            foreach (var entry in child is Button button ? [button] : Entries(child))
+            {
+                yield return entry;
+            }
+        }
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        e.Handled = RunShortcut(e.Key, Keyboard.Modifiers);
 
         base.OnPreviewKeyDown(e);
     }
@@ -195,7 +284,8 @@ public partial class MainWindow : FluentWindow
             Reveal();
         }
 
+        Spoken.Say(this, $"{_shell.Dialog.Title}. {_shell.Dialog.Message}");
         // Keyboard users start on the safe answer.
-        Dispatcher.BeginInvoke(() => DialogCancel.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        Dispatcher.BeginInvoke(() => DialogCancel.Focus(), DispatcherPriority.Input);
     }
 }

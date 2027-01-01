@@ -33,6 +33,19 @@
                 </StackPanel>
             </DataTemplate>
 
+            <!-- Says what the simple view leaves out, and opens it there. -->
+            <DataTemplate x:Key="HiddenNote">
+                <Border Background="{DynamicResource App.Track}" CornerRadius="14" Padding="16,8,8,8" Margin="0,0,0,14"
+                        Visibility="{Binding HiddenText, Converter={StaticResource Visible}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="{app:T View.Show}" Command="{Binding ShowAllCommand}" Style="{StaticResource Button.Ghost}"
+                                Foreground="{DynamicResource App.Accent}" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"
+                                AutomationProperties.HelpText="{Binding HiddenText}" />
+                        <TextBlock Text="{Binding HiddenText}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+            </DataTemplate>
+
             <DataTemplate DataType="{x:Type pages:DashboardViewModel}">
                 <views:DashboardView />
             </DataTemplate>

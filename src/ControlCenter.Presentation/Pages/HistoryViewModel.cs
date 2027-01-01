@@ -40,6 +40,8 @@ public sealed class HistoryViewModel : PageViewModel
 
     public bool IsEmpty => Items.Count == 0;
 
+    protected override int HiddenCount => Items.Count(item => item.HasDetails);
+
     public override Task ActivateAsync()
     {
         Services.Tweaks.Refresh();

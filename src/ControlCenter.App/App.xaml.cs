@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -48,6 +49,7 @@ public partial class App : Application
         _smokeTest = smokeFolder is not null;
         Motion.Disabled = _smokeTest;
         Motion.WatchButtons();
+        Spoken.WatchTextBoxes();
         _dataDirectory = smokeFolder is not null
             ? Path.GetFullPath(smokeFolder)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumenox");
@@ -320,17 +322,22 @@ public partial class App : Application
         Shutdown();
     });
 
+    private bool _wasHighContrast = System.Windows.SystemParameters.HighContrast;
+
     private void OnSystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (e.Category != UserPreferenceCategory.General)
+        if (e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Accessibility or UserPreferenceCategory.Color))
         {
             return;
         }
 
         Dispatcher.BeginInvoke(() =>
         {
-            if (_shell?.Services.Settings.Current is { Theme: "system" } settings)
+            // High contrast comes, goes or changes its colours whatever theme is chosen here.
+            if (_shell?.Services.Settings.Current is { } settings
+                && (settings.Theme == "system" || _appearance!.IsHighContrast || _wasHighContrast))
             {
+                _wasHighContrast = _appearance!.IsHighContrast;
                 _appearance!.Apply(settings.Theme, settings.Accent);
                 _shell.RaiseTheme();
             }
@@ -519,6 +526,7 @@ public partial class App : Application
         foreach (var (theme, language) in new[] { ("dark", "tr"), ("light", "en") })
         {
             shell.SetLanguage(language);
+            shell.SetView(theme == "dark" ? Core.Settings.ViewModes.Expert : Core.Settings.ViewModes.Simple);
             _appearance!.Apply(theme, "aurora");
             shell.RaiseTheme();
             CheckTheme(theme);
@@ -538,6 +546,13 @@ public partial class App : Application
                 }
 
                 Capture(Path.Combine(folder, $"{theme}-{page.Key}.png"));
+                if (theme == "light")
+                {
+                    var (stops, missed) = AccessCheck.TabOrder((UIElement)_window!.Content);
+                    File.AppendAllLines(Path.Combine(folder, "tab-order.txt"), stops.Prepend($"== {page.Key}"));
+                    File.AppendAllLines(Path.Combine(folder, "access-problems.log"), missed.Select(place => $"{page.Key}: Tab does not reach {place}"));
+                }
+
                 if (page == shell.Game)
                 {
                     foreach (var section in shell.Game.Sections.Skip(1))
@@ -606,6 +621,28 @@ public partial class App : Application
             }
         }
 
+        await CheckKeysAsync(folder);
+        // High contrast with two of the colour sets that come with Windows, without switching anything in Windows.
+        foreach (var (name, colors) in new[]
+        {
+            ("contrast", new ContrastColors(Colors.Black, Colors.White, Color.FromRgb(0xD6, 0xB4, 0xFD), Color.FromRgb(0x2B, 0x2B, 0x2B))),
+            ("desert", new ContrastColors(Color.FromRgb(0xFF, 0xFA, 0xEF), Color.FromRgb(0x3D, 0x3D, 0x3D), Color.FromRgb(0x90, 0x39, 0x09), Color.FromRgb(0xFF, 0xF5, 0xE3)))
+        })
+        {
+            _appearance!.Contrast = colors;
+            _appearance.Apply("system", "aurora");
+            shell.RaiseTheme();
+            foreach (var page in name == "contrast" ? pages : pages.Take(1))
+            {
+                await shell.NavigateAsync(page);
+                await Task.Delay(500);
+                Capture(Path.Combine(folder, $"{name}-{page.Key}.png"));
+            }
+        }
+
+        _appearance!.Contrast = null;
+        _appearance.Apply("light", "aurora");
+        shell.RaiseTheme();
         await CaptureMotionAsync(folder);
         if (only is not null)
         {
@@ -648,6 +685,47 @@ public partial class App : Application
             // Shutdown keeps an earlier failure code if a handler already set one.
             _window!.AllowClose();
             Shutdown(0);
+        }
+    }
+
+    /// <summary>The list of pages with the arrow keys, and a question that gives the keyboard back.</summary>
+    private async Task CheckKeysAsync(string folder)
+    {
+        var (shell, window) = (_shell!, _window!);
+        await shell.NavigateAsync(shell.Pages[0]);
+        string Place() => (Keyboard.FocusedElement as FrameworkElement) switch
+        {
+            null => string.Empty,
+            { DataContext: PageViewModel page } element and System.Windows.Controls.Button => page.Key,
+            var element => element.Name
+        };
+        var places = new List<string>();
+        AccessCheck.Press(window, Key.F6);
+        if (Keyboard.FocusedElement is null or Window)
+        {
+            return;
+        }
+
+        places.Add(Place());
+        AccessCheck.Press(window, Key.Down);
+        places.Add(Place());
+        var answer = shell.Dialog.ConfirmAsync("Lumenox", "?", "Ok");
+        await Task.Delay(300);
+        places.Add(Place());
+        shell.Dialog.CancelCommand.Execute(null);
+        await answer;
+        await Task.Delay(300);
+        places.Add(Place());
+        shell.Search.OpenCommand.Execute(null);
+        await Task.Delay(300);
+        places.Add(Place());
+        shell.Search.CloseCommand.Execute(null);
+        await Task.Delay(300);
+        places.Add(Place());
+        var expected = $"{shell.Pages[0].Key} {shell.Pages[1].Key} DialogCancel {shell.Pages[1].Key} Box {shell.Pages[1].Key}";
+        if (string.Join(' ', places) != expected)
+        {
+            File.AppendAllLines(Path.Combine(folder, "access-problems.log"), [$"keys: expected {expected} but was {string.Join(' ', places)}"]);
         }
     }
 
@@ -697,6 +775,8 @@ public partial class App : Application
     {
         var root = (FrameworkElement)_window!.Content;
         root.UpdateLayout();
+        File.AppendAllLines(Path.Combine(Path.GetDirectoryName(path)!, "access-problems.log"),
+            AccessCheck.Problems(root).Distinct().Select(problem => $"{Path.GetFileNameWithoutExtension(path)}: {problem}"));
         var bitmap = new RenderTargetBitmap(
             Math.Max(1, (int)root.ActualWidth), Math.Max(1, (int)root.ActualHeight), 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(root);

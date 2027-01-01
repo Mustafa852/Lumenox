@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
+using ControlCenter.App.Platform;
 using ControlCenter.Presentation;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using UserControl = System.Windows.Controls.UserControl;
@@ -9,8 +10,6 @@ namespace ControlCenter.App.Views;
 
 public partial class SearchView : UserControl
 {
-    private IInputElement? _before;
-
     public SearchView()
     {
         InitializeComponent();
@@ -18,12 +17,7 @@ public partial class SearchView : UserControl
         {
             if (IsVisible)
             {
-                _before = Keyboard.FocusedElement;
                 Dispatcher.BeginInvoke(() => Box.Focus(), DispatcherPriority.Input);
-            }
-            else
-            {
-                _before?.Focus();
             }
         };
     }
@@ -35,10 +29,10 @@ public partial class SearchView : UserControl
         switch (e.Key)
         {
             case Key.Down:
-                Model?.Move(1);
+                Move(1);
                 break;
             case Key.Up:
-                Model?.Move(-1);
+                Move(-1);
                 break;
             case Key.Enter:
                 Model?.RunCommand.Execute(null);
@@ -51,6 +45,16 @@ public partial class SearchView : UserControl
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>The keyboard stays in the box, so the choice is read out.</summary>
+    private void Move(int by)
+    {
+        Model?.Move(by);
+        if (Model?.Selected is { } item)
+        {
+            Spoken.Say(Box, $"{item.Title}, {item.Place}");
+        }
     }
 
     private void OnItemPressed(object sender, MouseButtonEventArgs e) => Model?.RunCommand.Execute((sender as FrameworkElement)?.DataContext);

@@ -33,7 +33,7 @@
                     <Style TargetType="ListBoxItem">
                         <Setter Property="Cursor" Value="Hand" />
                         <Setter Property="Margin" Value="0,0,10,0" />
-                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource DefaultControlFocusVisualStyle}" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
                         <Setter Property="Template">
                             <Setter.Value>
@@ -49,9 +49,6 @@
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="Tile" Property="Background" Value="{DynamicResource App.AccentSoft}" />
                                             <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource App.Accent}" />
-                                        </Trigger>
-                                        <Trigger Property="IsKeyboardFocused" Value="True">
-                                            <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource App.Foreground}" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -104,7 +101,7 @@
             </StackPanel>
         </DockPanel>
 
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
             <Button x:Name="NextButton" DockPanel.Dock="Right" Content="{Binding NextText}" Command="{Binding NextCommand}" IsDefault="True"
                     Style="{StaticResource Button.Primary}" Padding="22,10" Margin="0" AutomationProperties.HelpText="{Binding StepTitle}" />
             <Button DockPanel.Dock="Right" Content="{app:T Welcome.Back}" Command="{Binding BackCommand}" Style="{StaticResource Button.Base}"
@@ -114,12 +111,14 @@
         </DockPanel>
 
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-            <TextBlock Text="{Binding StepTitle}" Style="{StaticResource Text.Title}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding StepTitle}" Style="{StaticResource Text.Title}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1"
+                       app:Spoken.Text="{Binding StepTitle}" />
             <TextBlock Text="{Binding StepBody}" Style="{StaticResource Text.Muted}" FontSize="13" Margin="0,4,0,0" />
         </StackPanel>
 
         <!-- The bar gets its own strip beside the cards. -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-18,0" Padding="0,0,18,0">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-18,0" Padding="0,0,18,0"
+                      KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
             <Grid>
                 <!-- 1: language and look -->
                 <StackPanel app:Motion.Enter="True" Visibility="{Binding IsLook, Converter={StaticResource Visible}}">
@@ -128,6 +127,20 @@
                             <TextBlock Text="{app:T Settings.Language}" Style="{StaticResource Text.Heading}" Margin="0,0,0,10" />
                             <ListBox ItemsSource="{Binding Settings.Languages}" SelectedItem="{Binding Settings.Language, Mode=TwoWay}"
                                      Style="{StaticResource Tiles}" AutomationProperties.Name="{app:T Settings.Language}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{app:T Settings.View}" Style="{StaticResource Text.Heading}" />
+                            <TextBlock Text="{app:T Settings.ViewBody}" Style="{StaticResource Text.Muted}" Margin="0,2,0,10" />
+                            <ListBox ItemsSource="{Binding Settings.Views}" SelectedItem="{Binding Settings.View, Mode=TwoWay}"
+                                     Style="{StaticResource Tiles}" AutomationProperties.Name="{app:T Settings.View}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />

@@ -105,8 +105,8 @@ Yaparken alınan kararlar:
 - [x] 2.8.0 (kullanıcı istedi): arayüz ve ikon baştan, hareketli bilgisayar çizimi. Hareketler gerçek işe bağlıdır; Windows'ta animasyon kapalıysa sorulmadan oynamaz, pencere öndeyken dışında durur.
 - [x] Temizlik ne sildiğini satır satır gösterir. Süreçler programların ne işe yaradığını söyler. Ağ sorunun yerini bulur, DNS değişikliği geri alınır. Onarımda 16 araç ve salt okuyan genel kontrol var.
 - [x] Güncellemeler birkaçı aynı anda iner, tek tek kurulur. Hız farkı CI'da ölçülür.
-- [ ] Basit / Uzman görünümü
-- [ ] Klavye, ekran okuyucu ve yüksek kontrast kontrolü
+- [x] Basit / Uzman görünümü (2.9.0): dışarıda kalan yerinde yazar ve oradan açılır, arama her şeyi bulur, eski kullanıcılar Uzman görünümde kalır
+- [x] Klavye, ekran okuyucu ve yüksek kontrast kontrolü (2.9.0): her derlemede otomatik denetlenir
 
 ## Faz 5: Yayın
 

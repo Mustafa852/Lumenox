@@ -23,7 +23,12 @@ public sealed class ChangeJournal
         _document = document;
         _save = save;
         ImportOldBackups();
+        // Windows refused the change or it was cut off before the first value: there is nothing to undo.
+        _document.History.RemoveAll(entry => entry is { IsLive: true, IsComplete: false, Power: null, Taskbar: null, Before.Count: > 0 }
+            && entry.Before.All(IsAsSaved));
     }
+
+    private bool IsAsSaved(RegistryValueBackup value) => SameData(_registry.Read(_root, value.KeyPath, value.ValueName), value.ToData());
 
     public static ChangeJournal Open(IRegistryStore registry, RegistryRoot root, string path)
     {
@@ -291,6 +296,12 @@ public sealed class ChangeJournal
 
     private void Restore(RegistryValueBackup value)
     {
+        // Some values are protected by Windows, and even writing what is already there fails.
+        if (value.KeyExisted && IsAsSaved(value))
+        {
+            return;
+        }
+
         if (value.ValueExisted)
         {
             var data = value.ToData()
@@ -299,7 +310,11 @@ public sealed class ChangeJournal
             return;
         }
 
-        _registry.DeleteValue(_root, value.KeyPath, value.ValueName);
+        if (!IsAsSaved(value))
+        {
+            _registry.DeleteValue(_root, value.KeyPath, value.ValueName);
+        }
+
         if (!value.KeyExisted && _registry.KeyExists(_root, value.KeyPath)
             && _registry.ValueNames(_root, value.KeyPath).Count == 0)
         {
