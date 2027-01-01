@@ -293,6 +293,7 @@ jobs:
 
           ### What is in Lumenox
 
+          - **Welcome**: the first start sets language and look, scans the PC without going online, and shows the three things to look at first.
           - **Overview**: a health score that explains every lost point, live CPU, memory, GPU and disk gauges, and one-click actions.
           - **My PC**: one card per part with BIOS, drivers, memory speed, drive health and problem devices, and a look for newer versions once you allow it.
           - **Gaming**: finds what holds games back, offers three packages of settings that list every change first, closes the programs you pick, and measures before and after.
