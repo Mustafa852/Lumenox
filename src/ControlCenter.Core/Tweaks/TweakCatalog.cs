@@ -14,6 +14,7 @@ public static class TweakCatalog
     public const string ExplorerId = "explorer-visibility";
     public const string GameModeId = "game-mode";
     public const string PowerPlanId = "power-plan";
+    public const string GpuSchedulingId = "gpu-scheduling";
 
     private const string Advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
     private const string Personalize = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
@@ -22,7 +23,9 @@ public static class TweakCatalog
     private const string GameBar = @"Software\Microsoft\GameBar";
     private const string ClassicMenu = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
     private const string Mouse = @"Control Panel\Mouse";
+    private const string Policies = @"SOFTWARE\Policies\Microsoft\Windows\";
     private const int Windows11 = 22000;
+    private const int Windows11Version24H2 = 26100;
 
     public static IReadOnlyList<TweakDefinition> All { get; } =
     [
@@ -61,6 +64,16 @@ public static class TweakCatalog
         [
             new(Advanced + @"\TaskbarDeveloperSettings", "TaskbarEndTask", RegistryData.DWord(1), null)
         ]) { MinimumBuild = 22631 },
+        new("widgets-off", TweakCategory.Taskbar, "Board24",
+        [
+            // The value the Settings app uses is locked by Windows; this is the documented policy.
+            new(@"SOFTWARE\Policies\Microsoft\Dsh", "AllowNewsAndInterests", RegistryData.DWord(0), null)
+        ]) { RequiresAdministrator = true, NeedsSignOut = true, MinimumBuild = Windows11 },
+        new("copilot-button-off", TweakCategory.Taskbar, "Bot24",
+        [
+            Number(Advanced, "ShowCopilotButton", 0, 1)
+            // From 24H2 on Copilot is an ordinary app without this button.
+        ]) { MinimumBuild = 22621, MaximumBuild = Windows11Version24H2 - 1 },
         new(ContextMenuId, TweakCategory.Explorer, "AppsListDetail24",
         [
             new(ClassicMenu, string.Empty, RegistryData.Text(string.Empty), null)
@@ -101,6 +114,20 @@ public static class TweakCatalog
         [
             new(Search, "BingSearchEnabled", RegistryData.DWord(0), null)
         ]) { NeedsSignOut = true },
+        new("telemetry-minimum", TweakCategory.Privacy, "DataTrending24",
+        [
+            // 0 is honoured only by Enterprise and Education; there it is already less than this.
+            new(Policies + "DataCollection", "AllowTelemetry", RegistryData.DWord(1), null) { Stricter = RegistryData.DWord(0) }
+        ]) { RequiresAdministrator = true, NotifiesShell = false },
+        new("activity-history-off", TweakCategory.Privacy, "ClipboardTextLtr24",
+        [
+            new(Policies + "System", "PublishUserActivities", RegistryData.DWord(0), null),
+            new(Policies + "System", "UploadUserActivities", RegistryData.DWord(0), null)
+        ]) { RequiresAdministrator = true, NotifiesShell = false },
+        new("recall-off", TweakCategory.Privacy, "CameraOff24",
+        [
+            new(Policies + "WindowsAI", "DisableAIDataAnalysis", RegistryData.DWord(1), null)
+        ]) { RequiresAdministrator = true, NotifiesShell = false, MinimumBuild = Windows11Version24H2, Risk = TweakRisk.Medium, DeletesData = true },
         new(GameModeId, TweakCategory.Gaming, "Games24",
         [
             // Game Mode is on by default, so a missing value means it is already active.
@@ -112,6 +139,14 @@ public static class TweakCatalog
             Number(@"System\GameConfigStore", "GameDVR_Enabled", 0, 1),
             Number(@"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0, 1)
         ]) { NotifiesShell = false },
+        new(GpuSchedulingId, TweakCategory.Gaming, "DeveloperBoard24",
+        [
+            Number(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2, 1)
+        ]) { RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true, MinimumBuild = 19041, Risk = TweakRisk.Medium },
+        new("power-throttling-off", TweakCategory.Gaming, "TopSpeed24",
+        [
+            new(@"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", RegistryData.DWord(1), null)
+        ]) { RequiresAdministrator = true, NotifiesShell = false, NeedsRestart = true, MinimumBuild = 16299, Risk = TweakRisk.Medium },
         new("mouse-precision-off", TweakCategory.Input, "CursorClick24",
         [
             Text(Mouse, "MouseSpeed", "0", "1"),
@@ -129,7 +164,11 @@ public static class TweakCatalog
         new("fast-startup-off", TweakCategory.System, "Power24",
         [
             Number(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0, 1)
-        ]) { RequiresAdministrator = true, NotifiesShell = false }
+        ]) { RequiresAdministrator = true, NotifiesShell = false },
+        new("background-apps-off", TweakCategory.System, "AppsList24",
+        [
+            new(Policies + "AppPrivacy", "LetAppsRunInBackground", RegistryData.DWord(2), null)
+        ]) { RequiresAdministrator = true, NotifiesShell = false, NeedsSignOut = true, MinimumBuild = 16299, Risk = TweakRisk.Medium }
     ];
 
     public static TweakDefinition? Find(string id) =>

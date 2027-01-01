@@ -24,6 +24,10 @@ internal sealed class ShellTests : IDisposable
     private readonly FakeGitHub _github = new();
     private readonly FakeComputer _computer = new();
     private readonly List<string> _launched = new();
+    private readonly FakePrograms _programs = new();
+    private readonly FakeMeters _meters = new();
+    private readonly FakeRepair _repair = new();
+    private FakeMachine? _machine;
 
     private sealed class FakeAppearance : IAppearanceHost
     {
@@ -53,7 +57,12 @@ internal sealed class ShellTests : IDisposable
             Power = power,
             Shell = _windows,
             Appearance = _appearance,
-            Tweaks = new TweakEngine(_registry, new FakeTaskbar(), power, new FakeNotifier(), new FakeMachine(_registry), _folder.Path, 22631),
+            Tweaks = new TweakEngine(_registry, new FakeTaskbar(), power, new FakeNotifier(), _machine = new FakeMachine(_registry), _folder.Path, 22631,
+                new GpuScheduling(true, false)),
+            Programs = _programs,
+            Measurer = new Measurer(_meters.PingAsync, _meters, _meters, TimeSpan.Zero, Path.Combine(_folder.Path, "measurements.json")),
+            Repair = _repair,
+            Scheduling = new GpuScheduling(true, false),
             Startup = new StartupManager(_registry, Path.Combine(_folder.Path, "startup"), string.Empty),
             Autostart = new AutostartSetting(_registry, "Lumenox.exe"),
             Cleanup = new CleanupService(new CleanupFolders(
@@ -113,7 +122,9 @@ internal sealed class ShellTests : IDisposable
         NoErrors(shell);
         Assert.True(shell.Dashboard.SystemLines.Count == 8);
         Assert.Equal(2, shell.Monitors.Displays.Count);
-        Assert.True(shell.Tweaks.Sections.Sum(section => section.Items.Count) == TweakCatalog.All.Count);
+        // Recall exists only from 24H2 on; this computer is on 23H2.
+        Assert.Sequence(["recall-off"], TweakCatalog.All.Select(tweak => tweak.Id)
+            .Except(shell.Tweaks.Sections.SelectMany(section => section.Items).Select(item => item.Definition.Id)));
     }
 
     [Test]
@@ -450,6 +461,139 @@ internal sealed class ShellTests : IDisposable
         }
 
         Assert.True(condition(), "condition never became true");
+    }
+
+    [Test]
+    public async Task A_package_lists_everything_applies_what_is_ticked_and_comes_back()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Game);
+        var packages = shell.Game.Packages;
+        await shell.Game.SelectAsync(packages);
+        var before = _registry.Dump();
+
+        packages.Select(PackageKind.Game);
+        Assert.Equal(before, _registry.Dump());
+        // Settings with a side effect are offered but never ticked for the user.
+        Assert.Sequence(["power-throttling-off", "background-apps-off"],
+            packages.Lines.Where(line => line.CanSelect && !line.IsSelected).Select(line => line.Definition.Id));
+        // Game Mode is already on in Windows, so it is shown and left alone.
+        Assert.True(packages.Lines.Single(line => line.Definition.Id == TweakCatalog.GameModeId).IsActive);
+        Assert.True(packages.Lines.All(line => line.Details.Count == (line.IsActive ? 0 : line.Definition.Changes.Count)));
+
+        packages.Lines.Single(line => line.Definition.Id == "mouse-precision-off").IsSelected = false;
+        await packages.ApplyCommand.ExecuteAsync();
+        NoErrors(shell);
+        Assert.Equal(1, _machine!.Prompts);
+        var made = shell.Services.Tweaks.History.Select(record => record.Entry.TweakId).Order().ToArray();
+        Assert.Sequence(["game-dvr-off", "gpu-scheduling", "sticky-keys-prompt-off", "widgets-off"], made);
+
+        // Coming back later, the card still knows how to undo it.
+        await shell.ActivateCurrentAsync();
+        var card = packages.Cards.Single(item => item.Kind == PackageKind.Game);
+        Assert.True(card.Applied.Length > 0);
+        await card.UndoCommand.ExecuteAsync();
+        NoErrors(shell);
+        Assert.Equal(before, _registry.Dump());
+        Assert.Equal(2, _machine.Prompts);
+        Assert.Equal(string.Empty, packages.Cards.Single(item => item.Kind == PackageKind.Game).Applied);
+    }
+
+    [Test]
+    public async Task Only_picked_programs_are_closed_and_can_be_opened_again()
+    {
+        var shell = Build();
+        var prepare = shell.Game.Prepare;
+        await shell.Game.SelectAsync(prepare);
+        Assert.Sequence(["Chat", "Player", "Sync"], prepare.Items.Select(item => item.Title));
+        Assert.False(prepare.CanClose, "nothing may be picked beforehand");
+        await prepare.CloseCommand.ExecuteAsync();
+        Assert.Equal(0, _programs.Closed.Count);
+
+        _programs.Outcomes["player"] = CloseOutcome.StillOpen;
+        prepare.Items[0].IsSelected = prepare.Items[1].IsSelected = true;
+        _accept = false;
+        await prepare.CloseCommand.ExecuteAsync();
+        Assert.Equal(0, _programs.Closed.Count);
+        _accept = true;
+        await prepare.CloseCommand.ExecuteAsync();
+        Assert.Sequence(["chat", "player"], _programs.Closed);
+
+        Assert.True(prepare.CanReopen);
+        await prepare.ReopenCommand.ExecuteAsync();
+        Assert.Sequence([@"C:\Apps\chat.exe"], _windows.Opened);
+        Assert.False(prepare.CanReopen);
+    }
+
+    [Test]
+    public async Task Repairs_are_always_asked_about_and_the_network_is_written_down_first()
+    {
+        var shell = Build();
+        shell.Services.Settings.Current.ConfirmChanges = false;
+        await shell.NavigateAsync(shell.Repair);
+        _accept = false;
+        await shell.Repair.RepairCommand.ExecuteAsync();
+        await shell.Repair.ResetNetworkCommand.ExecuteAsync();
+        Assert.Equal(0, _repair.Repairs + _repair.Resets);
+
+        _accept = true;
+        _repair.Answer = MachineResult.Declined;
+        await shell.Repair.ResetNetworkCommand.ExecuteAsync();
+        Assert.Equal(0, Directory.GetFiles(_folder.Path, "network-before-reset-*").Length);
+        Assert.False(shell.Repair.HasNotes);
+
+        _repair.Answer = MachineResult.Partly;
+        await shell.Repair.ResetNetworkCommand.ExecuteAsync();
+        NoErrors(shell);
+        var notes = await File.ReadAllTextAsync(Directory.GetFiles(_folder.Path, "network-before-reset-*").Single());
+        Assert.True(notes.Contains("192.168.1.50") && notes.Contains("9.9.9.9") && notes.Contains("192.168.1.1"), notes);
+        Assert.True(shell.Repair.HasNotes);
+    }
+
+    [Test]
+    public async Task A_repair_is_shown_as_running_healthy_or_interrupted()
+    {
+        var shell = Build();
+        var status = new RepairStatus { ProcessId = 1, StartedAt = DateTimeOffset.Now, Step = RepairStep.SystemFiles, Percent = 40, ComponentStoreCode = 0 };
+        (_repair.Status, _repair.Running) = (status, true);
+        await shell.NavigateAsync(shell.Repair);
+        Assert.True(shell.Repair is { IsRunning: true, CanRepair: false, HasResult: false, Percent: 40 });
+
+        _repair.Running = false;
+        await shell.TickAsync();
+        Assert.True(shell.Repair is { IsRunning: false, CanRepair: true, HasResult: true, StateColor: "Warning", FilesResult: "" });
+
+        _repair.Status = status with { FinishedAt = DateTimeOffset.Now, SystemFiles = SystemFileResult.Healthy };
+        await shell.NavigateAsync(shell.Repair);
+        Assert.Equal("Success", shell.Repair.StateColor);
+        _repair.Status = _repair.Status with { SystemFiles = SystemFileResult.Unknown };
+        await shell.NavigateAsync(shell.Repair);
+        Assert.Equal("Warning", shell.Repair.StateColor);
+    }
+
+    [Test]
+    public async Task Measurements_survive_a_restart_and_are_compared()
+    {
+        var shell = Build();
+        var measure = shell.Game.Measure;
+        await shell.Game.SelectAsync(measure);
+        Assert.False(measure.CanMeasureAfter);
+        await measure.BeforeCommand.ExecuteAsync();
+
+        _meters.Ping = 40;
+        _meters.Startup = new StartupTimes(13, 9, _meters.Startup.StartedAt!.Value.AddHours(1));
+        shell = Build();
+        measure = shell.Game.Measure;
+        await shell.Game.SelectAsync(measure);
+        Assert.True(measure.CanMeasureAfter);
+        await measure.AfterCommand.ExecuteAsync();
+        NoErrors(shell);
+        string Color(MeasureKind kind) => measure.Items.Single(item => item.Kind == kind).StateColor;
+        Assert.Equal("Warning", Color(MeasureKind.Ping));
+        Assert.Equal("Muted", Color(MeasureKind.MouseRate));
+        Assert.Equal("Success", Color(MeasureKind.WindowsStart));
+        await measure.ClearCommand.ExecuteAsync();
+        Assert.False(measure.HasBefore);
     }
 
     public void Dispose() => _folder.Dispose();

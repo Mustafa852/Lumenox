@@ -29,6 +29,22 @@
         <Setter Property="Foreground" Value="{DynamicResource App.Foreground}" />
     </Style>
 
+    <!-- Coloured by the StateColor of what it shows. The words carry the meaning, not the colour. -->
+    <Style x:Key="Text.State" TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding StateColor}" Value="Danger">
+                <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StateColor}" Value="Warning">
+                <Setter Property="Foreground" Value="{DynamicResource App.Warning}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StateColor}" Value="Success">
+                <Setter Property="Foreground" Value="{DynamicResource App.Success}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Surfaces -->
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource App.Card}" />

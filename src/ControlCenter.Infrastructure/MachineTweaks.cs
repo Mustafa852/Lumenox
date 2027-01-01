@@ -58,7 +58,7 @@ public sealed class MachineTweakClient(string executable) : IMachineTweaks
 /// <summary>What the elevated copy does: one request, then it exits. It never opens a window.</summary>
 public static class MachineTweakHelper
 {
-    private static string Folder => Path.Combine(
+    internal static string Folder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Lumenox");
 
     public static string HistoryPath => Path.Combine(Folder, "machine-tweaks.json");
@@ -87,6 +87,19 @@ public static class MachineTweakHelper
             return MachineResult.StorageNotTrusted;
         }
 
+        if (request.Action is MachineAction.Repair or MachineAction.ResetNetwork)
+        {
+            try
+            {
+                return request.Action == MachineAction.Repair ? RepairRunner.Repair() : RepairRunner.ResetNetwork();
+            }
+            catch (Exception exception)
+            {
+                Report(exception);
+                return MachineResult.Failed;
+            }
+        }
+
         // Two signed-in users must not write the history at the same time.
         using var mutex = new Mutex(false, @"Global\Lumenox.MachineTweaks");
         var owned = false;
@@ -110,7 +123,7 @@ public static class MachineTweakHelper
         }
         catch (Exception exception)
         {
-            File.WriteAllText(Path.Combine(Folder, "last-error.txt"), $"{DateTime.Now:s} {exception}");
+            Report(exception);
             return MachineResult.Failed;
         }
         finally
@@ -121,6 +134,9 @@ public static class MachineTweakHelper
             }
         }
     }
+
+    private static void Report(Exception exception) =>
+        File.WriteAllText(Path.Combine(Folder, "last-error.txt"), $"{DateTime.Now:s} {exception}");
 
     private static bool CreateRestorePoint()
     {

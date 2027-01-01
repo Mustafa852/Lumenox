@@ -49,7 +49,11 @@ public enum DiskHealth
     Failing
 }
 
-public sealed record DiskFacts(string Name, DiskKind Kind, DiskHealth Health, long Bytes);
+public sealed record DiskFacts(string Name, DiskKind Kind, DiskHealth Health, long Bytes)
+{
+    /// <summary>False on every disk when Windows did not say, for example with storage spaces.</summary>
+    public bool HoldsWindows { get; init; }
+}
 
 public sealed record VolumeFacts(string Name, long FreeBytes, long TotalBytes)
 {

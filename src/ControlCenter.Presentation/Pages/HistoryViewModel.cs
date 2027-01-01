@@ -98,9 +98,7 @@ public sealed class HistoryViewModel : PageViewModel
         {
             await Services.Tweaks.UndoAsync(change.Id);
             var message = T.Format("History.Undone", TitleOf(change.TweakId));
-            Shell.Toasts.Success(TweakCatalog.Find(change.TweakId) is { NeedsSignOut: true }
-                ? message + " " + T["Tweaks.SignOutNeeded"]
-                : message);
+            Shell.Toasts.Success(WithFollowUp(message, TweakCatalog.Find(change.TweakId)));
         }
         catch (ElevationDeclinedException exception)
         {
@@ -109,6 +107,19 @@ public sealed class HistoryViewModel : PageViewModel
 
         await Shell.ActivateCurrentAsync();
     }
+
+    /// <summary>Adds what the user still has to do for the change to take full effect.</summary>
+    public string WithFollowUp(string message, TweakDefinition? tweak) => tweak switch
+    {
+        { NeedsRestart: true } => message + " " + T["Tweaks.RestartNeeded"],
+        { NeedsSignOut: true } => message + " " + T["Tweaks.SignOutNeeded"],
+        _ => message
+    };
+
+    public ChangeDetail Detail(ValuePreview value) => new(
+        $"{Name(value.Name)}: {value.Now ?? T["History.Missing"]} → {value.Next ?? T["History.Missing"]}", value.Path);
+
+    private string Name(string valueName) => valueName.Length == 0 ? T["History.DefaultValue"] : valueName;
 
     public async Task RestoreAllAsync()
     {
@@ -172,16 +183,15 @@ public sealed class HistoryViewModel : PageViewModel
 
     private ChangeDetail Detail(RegistryValueBackup before, ChangeEntry entry, string root)
     {
-        var name = before.ValueName.Length == 0 ? T["History.DefaultValue"] : before.ValueName;
         var after = entry.After.FirstOrDefault(value => value.IsSameValue(before.KeyPath, before.ValueName));
         return new ChangeDetail(
-            $"{name}: {before.Display() ?? T["History.Missing"]} → {after?.Display() ?? T["History.Missing"]}",
+            $"{Name(before.ValueName)}: {before.Display() ?? T["History.Missing"]} → {after?.Display() ?? T["History.Missing"]}",
             $@"{root}\{before.KeyPath}");
     }
 
-    private string Moment(DateTimeOffset time)
+    public string Moment(DateTimeOffset time)
     {
-        var culture = CultureInfo.GetCultureInfo(T.Language);
+        var culture = Culture;
         var local = time.ToLocalTime();
         var clock = local.ToString("HH:mm", culture);
         return local.Date == DateTime.Today

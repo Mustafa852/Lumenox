@@ -131,13 +131,11 @@ public sealed class ComputerViewModel : PageViewModel
             ? T.Format("Computer.LastCheck", time.ToLocalTime().ToString("d MMMM HH:mm", Culture))
             : T["Computer.NeverChecked"];
 
-    private CultureInfo Culture => CultureInfo.GetCultureInfo(T.Language);
-
     public override async Task ActivateAsync()
     {
         Raise(nameof(NeedsConsent));
         Raise(nameof(CanCheck));
-        if (_facts is null || DateTimeOffset.Now - _readAt > FactsLifetime)
+        if (NeedsReading)
         {
             await ReadAsync();
         }
@@ -157,6 +155,19 @@ public sealed class ComputerViewModel : PageViewModel
     {
         Build();
         base.OnLanguageChanged();
+    }
+
+    private bool NeedsReading => _facts is null || DateTimeOffset.Now - _readAt > FactsLifetime;
+
+    /// <summary>For other pages that need the same facts, so they are not read twice.</summary>
+    public async Task<ComputerFacts> GetFactsAsync(bool readAgain)
+    {
+        if (readAgain || NeedsReading)
+        {
+            await ReadAsync();
+        }
+
+        return _facts!;
     }
 
     private async Task AllowAsync()
@@ -250,29 +261,4 @@ public sealed class ComputerViewModel : PageViewModel
             T["Computer.ShowLess"],
             isOpen);
     }
-
-    private async Task OpenAsync(PartLink? link)
-    {
-        const string page = "page:";
-        if (link is null)
-        {
-            return;
-        }
-
-        if (link.Address.StartsWith(page, StringComparison.Ordinal))
-        {
-            await Shell.NavigateAsync(Shell.Pages.Single(item => item.Key == link.Address[page.Length..]));
-        }
-        else
-        {
-            Services.Shell.Open(link.Address);
-        }
-    }
-
-    private string Write(Phrase phrase) => T.Format(phrase.Key, phrase.Arguments.Select(argument => argument switch
-    {
-        Phrase inner => Write(inner),
-        DateOnly date => date.ToString("d MMMM yyyy", Culture),
-        _ => argument
-    }).ToArray()).TrimEnd(' ', '·');
 }

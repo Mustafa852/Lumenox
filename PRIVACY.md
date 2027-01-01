@@ -13,12 +13,18 @@ Lumenox reads hardware, display, process, network adapter and startup informatio
 
   Turn it off again under Settings → Look for newer versions online.
 - **Latency test.** Only when you press the button on the Network page, Lumenox pings `1.1.1.1`, `8.8.8.8` and `github.com`.
+- **Before/after measurement.** Only when you press *Measure before* or *Measure after* on the Gaming page, Lumenox pings `1.1.1.1` thirty times.
+- **Repair.** Only when you start it on the Repair page. Windows' own DISM tool may download healthy system files from Windows Update.
 - **Links.** Buttons that open a website use your browser.
 
 GitHub, the services above and the pinged addresses can see ordinary connection metadata, such as your IP address. Lumenox sends that metadata nowhere else and uses no other network service.
 
+## Mouse measurement
+
+While a measurement runs, for about eight seconds and only while Lumenox is the window in front, it counts how many reports the mouse sends per second. Where the pointer is and what is clicked is not read or stored.
+
 ## Data on your computer
 
-Settings, the history of changed Windows values with their old values, the answers of the last version check, and a small error log are stored under `%AppData%\Lumenox`. The history of settings that apply to the whole computer is stored under `%ProgramData%\Lumenox`, which every user of the computer can read and only administrators can change. Uninstalling Lumenox leaves both folders in place so changes can still be undone after installing it again. Downloaded updates are kept under `%LocalAppData%\Lumenox` until they are installed. A hardware report is written only where you choose to save it.
+Settings, the history of changed Windows values with their old values, the answers of the last version check, the last before/after measurement, the network addresses from before a network reset, and a small error log are stored under `%AppData%\Lumenox`. The history of settings that apply to the whole computer and the progress of the last repair are stored under `%ProgramData%\Lumenox`, which every user of the computer can read and only administrators can change. Uninstalling Lumenox leaves both folders in place so changes can still be undone after installing it again. Downloaded updates are kept under `%LocalAppData%\Lumenox` until they are installed. A hardware report is written only where you choose to save it.
 
 Source code and releases: [github.com/Mustafa852/Lumenox](https://github.com/Mustafa852/Lumenox).

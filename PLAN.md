@@ -77,12 +77,20 @@ Bitti sayılması için: internet yokken veya bir site bozulduğunda sayfa çök
 
 ## Faz 3: Oyun ve performans
 
-- [ ] **Darboğaz taraması:** XMP/EXPO kapalı, tek RAM modülü, ekran düşük Hz'de, Windows HDD'de, çekirdek sınırı açık, disk dolu. Gerçek kazanç çoğunlukla burada.
-- [ ] **Oyun öncesi hazırlık:** kapatılabilecek programları listele, sadece seçilenleri kapat
-- [ ] **Üç paket:** Dengeli, Oyun, Gizlilik. Uygulamadan önce değişecek her şey listelenir, tek tek çıkarılabilir.
-- [ ] **Yeni ayarlar:** donanım hızlandırmalı GPU zamanlaması, arka plan uygulamaları, güç kısıtlama, hızlı başlatma, Copilot, Recall, telemetri, etkinlik geçmişi, Widgets
-- [ ] **Önce/sonra ölçümü:** ping, paket kaybı, fare Hz'i, açılış süresi
-- [ ] **Onarım:** DISM + SFC, ağ sıfırlama (geri alınamadığı için onaylı)
+- [x] **Darboğaz taraması:** XMP/EXPO kapalı, tek RAM modülü, ekran düşük Hz'de, Windows HDD'de, çekirdek sınırı açık, disk dolu. Gerçek kazanç çoğunlukla burada.
+- [x] **Oyun öncesi hazırlık:** kapatılabilecek programları listele, sadece seçilenleri kapat
+- [x] **Üç paket:** Dengeli, Oyun, Gizlilik. Uygulamadan önce değişecek her şey listelenir, tek tek çıkarılabilir.
+- [x] **Yeni ayarlar:** donanım hızlandırmalı GPU zamanlaması, arka plan uygulamaları, güç kısıtlama, hızlı başlatma, Copilot, Recall, telemetri, etkinlik geçmişi, Widgets
+- [x] **Önce/sonra ölçümü:** ping, paket kaybı, fare Hz'i, açılış süresi
+- [x] **Onarım:** DISM + SFC, ağ sıfırlama (geri alınamadığı için onaylı)
+
+Yaparken alınan kararlar:
+
+- **Copilot:** Microsoft eski kapatma ilkesini kaldırmaya ayırdı ve yeni Copilot uygulamasında çalışmıyor. Bu yüzden ayar yalnızca görev çubuğu düğmesini, yalnızca o düğmenin olduğu sürümlerde (22H2, 23H2) gizler. Daha yenilerde “Yüklü uygulamalar”a yönlendirilir.
+- **Recall:** kapatılınca Windows kayıtlı görüntüleri siler ve bu geri gelmez. Hiçbir pakette hazır işaretli değildir, seçilirse ayrıca uyarılır.
+- **Telemetri:** Home ve Pro'da en az düzey “zorunlu” veridir; “kapalı” denmez.
+- **GPU zamanlaması:** sürücü kendiliğinden açtıysa ayar gösterilmez, tarama “açık” der.
+- **Onarım ve ağ sıfırlama** geçmişe yazılmaz çünkü geri alınamaz. Ağ sıfırlamadan önce eski adresler bir metin dosyasına kaydedilir.
 
 ## Faz 4: Görünüm ve kullanım
 

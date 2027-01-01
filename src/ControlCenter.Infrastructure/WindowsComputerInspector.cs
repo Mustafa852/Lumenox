@@ -33,8 +33,10 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
             item => Text(item, "PNPDeviceID")?.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase) == true && Text(item, "Name") is { } name
                 ? new GraphicsCard(name, Text(item, "DriverVersion") ?? "—", Date(item, "DriverDate"), (int)Number(item, "ConfigManagerErrorCode"))
                 : null));
-        var disks = Part(() => Query("SELECT FriendlyName, MediaType, HealthStatus, Size FROM MSFT_PhysicalDisk",
-            item => new DiskFacts(Text(item, "FriendlyName") ?? "—",
+        var windowsDisk = Part(() => Query($"SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter = '{Environment.SystemDirectory[0]}'",
+            item => Number(item, "DiskNumber").ToString(System.Globalization.CultureInfo.InvariantCulture), Storage).FirstOrDefault());
+        var disks = Part(() => Query("SELECT DeviceId, FriendlyName, MediaType, HealthStatus, Size FROM MSFT_PhysicalDisk",
+            item => (Id: Text(item, "DeviceId"), Facts: new DiskFacts(Text(item, "FriendlyName") ?? "—",
                 Number(item, "MediaType") switch { 3 => DiskKind.HardDisk, 4 => DiskKind.SolidState, _ => DiskKind.Unknown },
                 item["HealthStatus"] is null ? DiskHealth.Unknown : Number(item, "HealthStatus") switch
                 {
@@ -43,7 +45,7 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
                     2 => DiskHealth.Failing,
                     _ => DiskHealth.Unknown
                 },
-                Number(item, "Size")), Storage));
+                Number(item, "Size"))), Storage));
         var volume = Part(() =>
         {
             var drive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!);
@@ -59,9 +61,10 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
         var chipset = Part(() => Registry($@"SOFTWARE\{Uninstall}", "DisplayVersion") as string
             ?? Registry($@"SOFTWARE\WOW6432Node\{Uninstall}", "DisplayVersion") as string);
 
-        await Task.WhenAll(system, board, bios, processor, memory, graphics, disks, volume, drivers, problems, tpm, guard, chipset)
+        await Task.WhenAll(system, board, bios, processor, memory, graphics, windowsDisk, disks, volume, drivers, problems, tpm, guard, chipset)
             .WaitAsync(cancellationToken);
 
+        var windowsDiskId = await windowsDisk;
         var secureBoot = Registry(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") as int?;
         return new ComputerFacts
         {
@@ -74,7 +77,7 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
             Processor = await processor,
             Memory = await memory,
             Graphics = await graphics,
-            Disks = await disks,
+            Disks = (await disks)?.Select(disk => disk.Facts with { HoldsWindows = disk.Id is not null && disk.Id == windowsDiskId }).ToArray(),
             SystemVolume = await volume,
             Drivers = await drivers,
             Problems = await problems,

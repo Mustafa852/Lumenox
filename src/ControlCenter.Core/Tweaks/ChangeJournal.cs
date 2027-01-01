@@ -45,6 +45,8 @@ public sealed class ChangeJournal
     /// <summary>Oldest first.</summary>
     public IReadOnlyList<ChangeEntry> Entries => _document.History;
 
+    public List<AppliedPackage> Packages => _document.Packages;
+
     public IReadOnlyList<ChangeEntry> Live() => _document.History.Where(entry => entry.IsLive).ToArray();
 
     public IReadOnlyList<ChangeEntry> Live(string tweakId) =>
@@ -57,8 +59,7 @@ public sealed class ChangeJournal
 
     public bool IsActive(TweakDefinition tweak) => tweak.Changes.All(change =>
     {
-        var current = _registry.Read(_root, change.KeyPath, change.ValueName);
-        return current is null ? change.AbsentMeansActive : SameData(current, change.Value);
+        return IsOn(change, _registry.Read(_root, change.KeyPath, change.ValueName));
     });
 
     /// <summary>Switches a tweak. Returns the new entry, or null when only an earlier change had to be undone.</summary>
@@ -233,9 +234,12 @@ public sealed class ChangeJournal
 
     public static bool WasActive(TweakDefinition tweak, IReadOnlyList<RegistryValueBackup> saved) => tweak.Changes.All(change =>
     {
-        var data = saved.FirstOrDefault(value => value.IsSameValue(change.KeyPath, change.ValueName))?.ToData();
-        return data is null ? change.AbsentMeansActive : SameData(data, change.Value);
+        return IsOn(change, saved.FirstOrDefault(value => value.IsSameValue(change.KeyPath, change.ValueName))?.ToData());
     });
+
+    private static bool IsOn(RegistryChange change, RegistryData? data) =>
+        data is null ? change.AbsentMeansActive
+            : SameData(data, change.Value) || change.Stricter is not null && SameData(data, change.Stricter);
 
     private static List<RegistryValueBackup> Target(TweakDefinition tweak, bool enabled) => tweak.Changes
         .Select(change => RegistryValueBackup.From(change.KeyPath, change.ValueName, enabled

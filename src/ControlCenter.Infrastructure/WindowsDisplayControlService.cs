@@ -538,7 +538,8 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
 
         if (IsUsable(targetName)) return targetName!.Trim();
         if (IsUsable(enumeratedName)) return enumeratedName!.Trim();
-        return fallback;
+        // "\\.\DISPLAY2" is a path; only its last part means anything to a person.
+        return fallback[(fallback.LastIndexOf('\\') + 1)..];
     }
 
     private sealed record DisplayPath(string DeviceName, Luid TargetAdapterId, uint TargetId, uint OutputTechnology, string FriendlyName, double? RefreshRateHz);

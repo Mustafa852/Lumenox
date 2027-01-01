@@ -51,7 +51,7 @@ public static class ComputerReport
     public static readonly int[] ExplainedCodes = [1, 10, 12, 14, 18, 19, 22, 24, 28, 31, 32, 37, 39, 43, 45, 48, 52];
 
     private const int DisabledByUser = 22;
-    private const double LowSpacePercent = 15;
+    public const double LowSpacePercent = 15;
     private static readonly PartLink WindowsUpdateLink = new("Computer.Link.WindowsUpdate", "ms-settings:windowsupdate-optionalupdates");
 
     /// <param name="answers">Null while the user has not allowed online checks.</param>
@@ -259,12 +259,22 @@ public static class ComputerReport
             ? new Phrase("Computer.Module", Formatting.Bytes(module.Bytes), module.RunningSpeed, module.PartNumber ?? string.Empty)
             : new Phrase("Computer.ModuleNoSpeed", Formatting.Bytes(module.Bytes), module.PartNumber ?? string.Empty)).ToArray();
 
-        // All modules run at one speed, and the slowest kit decides which. A laptop often cannot run faster.
-        var rated = modules.Min(module => Math.Max(module.Speed, HardwareNames.KitSpeed(module.PartNumber) ?? 0));
-        var running = modules.Min(module => module.RunningSpeed);
-        var slow = !facts.IsLaptop && running > 0 && running < rated * 0.95;
+        var (rated, running, slow) = MemorySpeed(facts)!.Value;
         return new PartCard(ComputerPart.Memory, slow ? PartState.Attention : PartState.Good, title, lines,
             slow ? new Phrase("Computer.MemorySlow", rated, running) : null);
+    }
+
+    /// <summary>All modules run at one speed, and the slowest kit decides which. A laptop often cannot run faster.</summary>
+    public static (int Rated, int Running, bool IsSlow)? MemorySpeed(ComputerFacts facts)
+    {
+        if (facts.Memory is not { Count: > 0 } modules)
+        {
+            return null;
+        }
+
+        var rated = modules.Min(module => Math.Max(module.Speed, HardwareNames.KitSpeed(module.PartNumber) ?? 0));
+        var running = modules.Min(module => module.RunningSpeed);
+        return (rated, running, !facts.IsLaptop && running > 0 && running < rated * 0.95);
     }
 
     private static PartCard Disks(ComputerFacts facts)

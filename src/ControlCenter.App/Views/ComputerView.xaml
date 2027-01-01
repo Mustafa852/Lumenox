@@ -4,20 +4,6 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:app="clr-namespace:ControlCenter.App.Platform">
     <UserControl.Resources>
-        <Style x:Key="StateText" TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding StateColor}" Value="Danger">
-                    <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding StateColor}" Value="Warning">
-                    <Setter Property="Foreground" Value="{DynamicResource App.Warning}" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding StateColor}" Value="Success">
-                    <Setter Property="Foreground" Value="{DynamicResource App.Success}" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
         <DataTemplate x:Key="PartCard">
             <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,12">
                 <Grid>
@@ -33,7 +19,7 @@
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Background="{DynamicResource App.Track}"
                                     Margin="10,0,0,0" VerticalAlignment="Top">
-                                <TextBlock Text="{Binding State}" Style="{StaticResource StateText}" FontSize="11" TextWrapping="NoWrap" />
+                                <TextBlock Text="{Binding State}" Style="{StaticResource Text.State}" FontSize="11" TextWrapping="NoWrap" />
                             </Border>
                             <StackPanel>
                                 <TextBlock Text="{Binding Part}" Style="{StaticResource Text.Muted}"

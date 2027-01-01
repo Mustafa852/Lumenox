@@ -11,6 +11,16 @@ public sealed class BackupDocument
 
     /// <summary>Oldest first.</summary>
     public List<ChangeEntry> History { get; set; } = new();
+
+    /// <summary>Which entries were made together, so a package can be taken back in one step. Oldest first.</summary>
+    public List<AppliedPackage> Packages { get; set; } = new();
+}
+
+public sealed class AppliedPackage
+{
+    public string Package { get; set; } = string.Empty;
+    public DateTimeOffset Time { get; set; }
+    public List<string> EntryIds { get; set; } = new();
 }
 
 /// <summary>One change Lumenox made: what was there before, and what it wrote.</summary>

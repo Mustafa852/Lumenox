@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using ControlCenter.Core;
 using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.SystemTools;
 
 namespace ControlCenter.Presentation.Pages;
 
@@ -44,14 +45,6 @@ public sealed class ProcessItem : ObservableObject
 public sealed class ProcessesViewModel : PageViewModel
 {
     private const int MaximumRows = 60;
-
-    /// <summary>Ending these takes Windows, sign-in or security down with them.</summary>
-    private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "System", "Idle", "Registry", "Secure System", "Memory Compression", "smss", "csrss", "wininit", "winlogon",
-        "services", "lsass", "svchost", "dwm", "fontdrvhost", "sihost", "explorer", "ctfmon", "MsMpEng", "NisSrv",
-        "SecurityHealthService", "Lumenox"
-    };
 
     private IReadOnlyList<ProcessGroup> _latest = Array.Empty<ProcessGroup>();
     private string _search = string.Empty;
@@ -176,7 +169,7 @@ public sealed class ProcessesViewModel : PageViewModel
             }
 
             item.Group = group;
-            item.CanEnd = group.InSession && !Protected.Contains(group.Name);
+            item.CanEnd = group.InSession && !ProtectedProcesses.Contains(group.Name);
             item.Memory = Formatting.Bytes(group.MemoryBytes);
             item.Cpu = $"{group.CpuPercent:0.0}%";
             item.Count = group.ProcessIds.Count > 1 ? $"× {group.ProcessIds.Count}" : string.Empty;

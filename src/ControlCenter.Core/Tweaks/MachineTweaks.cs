@@ -23,29 +23,46 @@ public enum MachineResult
     Failed = 24,
 
     /// <summary>The user said no to the Windows permission prompt, so the helper never ran.</summary>
-    Declined = 25
+    Declined = 25,
+
+    /// <summary>Another repair is still going on.</summary>
+    Busy = 26,
+
+    /// <summary>The network was reset except for a part Windows kept locked.</summary>
+    Partly = 27
 }
 
 public enum MachineAction
 {
     Set,
     Undo,
-    Restore
+    Restore,
+
+    /// <summary>DISM and then SFC, with fixed arguments.</summary>
+    Repair,
+
+    /// <summary>Winsock and TCP/IP back to Windows defaults, with fixed arguments.</summary>
+    ResetNetwork
 }
 
 /// <summary>
 /// Everything the helper can be asked to do. It takes ids from <see cref="TweakCatalog"/> and its own
-/// history, never registry paths or values, so a program that starts it cannot make it write anything else.
+/// history, never registry paths, values or commands, so a program that starts it cannot make it do anything else.
 /// </summary>
 public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> Ids, bool Enabled = false, bool CreateRestorePoint = false)
 {
     public const string Switch = "--machine-helper";
     private const string RestorePointSwitch = "--restore-point";
 
-    public static MachineRequest Set(string tweakId, bool enabled, bool createRestorePoint) =>
-        new(MachineAction.Set, [tweakId], enabled, createRestorePoint);
+    /// <summary>Several settings in one request, so Windows asks for permission once.</summary>
+    public static MachineRequest Set(IReadOnlyList<string> tweakIds, bool enabled, bool createRestorePoint) =>
+        new(MachineAction.Set, tweakIds, enabled, createRestorePoint);
 
-    public static MachineRequest Undo(string entryId) => new(MachineAction.Undo, [entryId]);
+    public static MachineRequest Undo(IReadOnlyList<string> entryIds) => new(MachineAction.Undo, entryIds);
+
+    public static MachineRequest Repair { get; } = new(MachineAction.Repair, []);
+
+    public static MachineRequest ResetNetwork { get; } = new(MachineAction.ResetNetwork, []);
 
     public static MachineRequest Restore(IReadOnlyList<string> tweakIds) => new(MachineAction.Restore, tweakIds);
 
@@ -54,8 +71,10 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
         var arguments = new List<string> { Switch };
         arguments.AddRange(Action switch
         {
-            MachineAction.Set => ["set", Ids[0], Enabled ? "on" : "off"],
-            MachineAction.Undo => ["undo", Ids[0]],
+            MachineAction.Set => ["set", string.Join(',', Ids), Enabled ? "on" : "off"],
+            MachineAction.Undo => ["undo", string.Join(',', Ids)],
+            MachineAction.Repair => ["repair"],
+            MachineAction.ResetNetwork => ["reset-network"],
             _ => new[] { "restore", string.Join(',', Ids) }
         });
         if (CreateRestorePoint)
@@ -78,8 +97,10 @@ public sealed record MachineRequest(MachineAction Action, IReadOnlyList<string> 
         var restorePoint = rest.Remove(RestorePointSwitch);
         return rest switch
         {
-            ["set", var id, "on" or "off"] when IsMachineTweak(id) => Set(id, rest[2] == "on", restorePoint),
-            ["undo", var entry] when !restorePoint && Guid.TryParseExact(entry, "N", out _) => Undo(entry),
+            ["set", var list, "on" or "off"] when list.Split(',') is var ids && ids.All(IsMachineTweak) => Set(ids, rest[2] == "on", restorePoint),
+            ["undo", var list] when !restorePoint && list.Split(',') is var ids && ids.All(id => Guid.TryParseExact(id, "N", out _)) => Undo(ids),
+            ["repair"] when !restorePoint => Repair,
+            ["reset-network"] when !restorePoint => ResetNetwork,
             ["restore", var list] when !restorePoint && list.Split(',') is var ids && ids.All(IsMachineTweak) => Restore(ids),
             _ => null
         };
@@ -107,25 +128,52 @@ public static class MachineTweakHost
         switch (request.Action)
         {
             case MachineAction.Set:
-                journal.Set(TweakCatalog.Find(request.Ids[0])!, request.Enabled);
+                Exception? failure = null;
+                foreach (var id in request.Ids)
+                {
+                    try
+                    {
+                        journal.Set(TweakCatalog.Find(id)!, request.Enabled);
+                    }
+                    catch (Exception exception)
+                    {
+                        // One refused value does not hold up the others; the caller sees which ones changed.
+                        failure ??= exception;
+                    }
+                }
+
+                if (failure is not null)
+                {
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+                }
+
                 return MachineResult.Done;
 
             case MachineAction.Undo:
-                if (journal.Live().FirstOrDefault(entry => entry.Id == request.Ids[0]) is not { } change)
+                var changes = journal.Live().Where(entry => request.Ids.Contains(entry.Id)).ToArray();
+                if (changes.Length == 0)
                 {
                     return MachineResult.Invalid;
                 }
 
-                journal.Undo(change);
+                foreach (var change in changes)
+                {
+                    journal.Undo(change);
+                }
+
                 return MachineResult.Done;
 
-            default:
+            case MachineAction.Restore:
                 foreach (var entry in journal.Live().Where(entry => request.Ids.Any(id => ChangeJournal.IsFor(entry, id))))
                 {
                     journal.Undo(entry);
                 }
 
                 return MachineResult.Done;
+
+            default:
+                // Repairs run Windows tools and are handled before the history is opened.
+                return MachineResult.Invalid;
         }
     }
 

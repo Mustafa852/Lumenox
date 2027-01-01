@@ -22,6 +22,8 @@ public sealed class TweakItem : ObservableObject
     public required string Title { get; init; }
     public required string Description { get; init; }
     public bool NeedsSignOut => Definition.NeedsSignOut;
+    public bool NeedsRestart => Definition.NeedsRestart;
+    public bool HasSideEffect => Definition.Risk != TweakRisk.Low;
     public bool NeedsAdministrator => Definition.RequiresAdministrator;
 
     public bool HasBackup
@@ -164,7 +166,7 @@ public sealed class TweaksViewModel : PageViewModel
 
                 var change = await Services.Tweaks.SetAsync(id, enabled, restorePoint);
                 var message = T.Format(enabled ? "Tweaks.Applied" : "Tweaks.Removed", item.Title);
-                Shell.History.Announce(item.NeedsSignOut ? message + " " + T["Tweaks.SignOutNeeded"] : message, change);
+                Shell.History.Announce(Shell.History.WithFollowUp(message, item.Definition), change);
             }
         }
         catch (ElevationDeclinedException exception)

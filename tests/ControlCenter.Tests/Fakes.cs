@@ -5,6 +5,7 @@ using System.Text.Json;
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Computer;
 using ControlCenter.Core.Models;
+using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
 using ControlCenter.Core.Updates;
 
@@ -74,21 +75,33 @@ internal sealed class FakeMachine(FakeRegistry registry) : IMachineTweaks
     public MachineResult? Answer { get; set; }
     public int RestorePoints { get; private set; }
 
+    /// <summary>How often Windows would have asked for permission.</summary>
+    public int Prompts { get; private set; }
+
     public BackupDocument Read() => JsonSerializer.Deserialize<BackupDocument>(_stored)!;
 
     public Task<MachineResult> RunAsync(MachineRequest request, CancellationToken cancellationToken = default)
     {
+        Prompts++;
         if (Answer is { } answer)
         {
             return Task.FromResult(answer);
         }
 
         var journal = new ChangeJournal(registry, RegistryRoot.LocalMachine, Read(), document => _stored = JsonSerializer.Serialize(document));
-        return Task.FromResult(MachineTweakHost.Run(MachineRequest.Parse(request.ToArguments())!, journal, () =>
+        try
         {
-            RestorePoints++;
-            return true;
-        }));
+            return Task.FromResult(MachineTweakHost.Run(MachineRequest.Parse(request.ToArguments())!, journal, () =>
+            {
+                RestorePoints++;
+                return true;
+            }));
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            // All the window ever sees of it is the exit code.
+            return Task.FromResult(MachineResult.Failed);
+        }
     }
 }
 
@@ -372,6 +385,72 @@ internal sealed class FakeShell : IShellService
     public Task FlushDnsAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
+internal sealed class FakePrograms : IProgramService
+{
+    public List<OpenProgram> Programs { get; } =
+    [
+        new("chat", "Chat", @"C:\Apps\chat.exe", [20, 21], 600L << 20, true),
+        new("player", "Player", @"C:\Apps\player.exe", [22], 200L << 20, true),
+        new("sync", "Sync", @"C:\Apps\sync.exe", [23], 90L << 20, false),
+        new("tiny", "Tiny", @"C:\Apps\tiny.exe", [24], 2L << 20, false)
+    ];
+
+    public Dictionary<string, CloseOutcome> Outcomes { get; } = new();
+    public List<string> Closed { get; } = new();
+
+    public Task<IReadOnlyList<OpenProgram>> ListAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<OpenProgram>>(Programs.ToArray());
+
+    public Task<IReadOnlyDictionary<OpenProgram, CloseOutcome>> CloseAsync(
+        IReadOnlyList<OpenProgram> programs, CancellationToken cancellationToken = default)
+    {
+        Closed.AddRange(programs.Select(program => program.Name));
+        return Task.FromResult<IReadOnlyDictionary<OpenProgram, CloseOutcome>>(
+            programs.ToDictionary(program => program, program => Outcomes.GetValueOrDefault(program.Name)));
+    }
+}
+
+internal sealed class FakeMeters : IMouseMeter, IStartupClock
+{
+    public double? Mouse { get; set; } = 1000;
+    public StartupTimes Startup { get; set; } = new(13, 16.5, new DateTimeOffset(2027, 1, 1, 9, 0, 0, TimeSpan.Zero));
+    public long Ping { get; set; } = 10;
+
+    public Task<double?> MeasureAsync(TimeSpan duration, CancellationToken cancellationToken = default) => Task.FromResult(Mouse);
+
+    public Task<StartupTimes> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Startup);
+
+    public Task<PingResult> PingAsync(string host) => Task.FromResult(new PingResult(host, true, Ping));
+}
+
+internal sealed class FakeRepair : IRepairService
+{
+    public RepairStatus? Status { get; set; }
+    public bool Running { get; set; }
+    public MachineResult Answer { get; set; } = MachineResult.Done;
+    public int Repairs { get; private set; }
+    public int Resets { get; private set; }
+
+    public RepairStatus? Read() => Status;
+
+    public bool IsRunning(RepairStatus status) => Running;
+
+    public Task<MachineResult> RepairAsync(CancellationToken cancellationToken = default)
+    {
+        Repairs++;
+        return Task.FromResult(Answer);
+    }
+
+    public Task<MachineResult> ResetNetworkAsync(CancellationToken cancellationToken = default)
+    {
+        Resets++;
+        return Task.FromResult(Answer);
+    }
+
+    public IReadOnlyList<AdapterNote> ReadNetwork() =>
+        [new AdapterNote("Ethernet", ["192.168.1.50 / 255.255.255.0"], ["192.168.1.1"], ["9.9.9.9"], true, true)];
+}
+
 /// <summary>A desktop with an older NVIDIA driver, and every online source in one place.</summary>
 internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChipsetDrivers, IWindowsUpdateDrivers, IProgramUpdates
 {
@@ -389,7 +468,7 @@ internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChi
         Processor = new ProcessorFacts("AMD Ryzen 5 5500", 6, 12, 12),
         Memory = [new MemoryModule(8L << 30, "DDR4", "F4-3600C18-8GTZR", 3600, 3600), new MemoryModule(8L << 30, "DDR4", "F4-3600C18-8GTZR", 3600, 3600)],
         Graphics = [new GraphicsCard("NVIDIA GeForce RTX 3050", "32.0.16.1010", new DateOnly(2026, 3, 1), 0)],
-        Disks = [new DiskFacts("Test SSD", DiskKind.SolidState, DiskHealth.Healthy, 500L << 30)],
+        Disks = [new DiskFacts("Test SSD", DiskKind.SolidState, DiskHealth.Healthy, 500L << 30) { HoldsWindows = true }],
         SystemVolume = new VolumeFacts("C:", 200L << 30, 500L << 30),
         Drivers = [new DeviceDriver("Realtek PCIe GbE", "1168.31", new DateOnly(2026, 3, 6))],
         Problems = [],

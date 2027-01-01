@@ -242,7 +242,9 @@ internal sealed class HistoryTests : IDisposable
         {
             "", "set", "set fast-startup-off", "set fast-startup-off maybe", "set dark-mode on", "set unknown on",
             "set fast-startup-off on extra", "undo", "undo not-an-id", "restore dark-mode", "restore fast-startup-off,dark-mode",
-            @"set HKLM\SOFTWARE on", "undo 0123456789abcdef0123456789abcdef --restore-point"
+            @"set HKLM\SOFTWARE on", "undo 0123456789abcdef0123456789abcdef --restore-point",
+            "set fast-startup-off,dark-mode on", "set fast-startup-off, on", "undo 0123456789abcdef0123456789abcdef,x",
+            "repair now", "repair --restore-point", "repair /offwindir=D:", "reset-network all", "reset-network --restore-point"
         })
         {
             var arguments = new[] { MachineRequest.Switch }.Concat(bad.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray();
@@ -272,8 +274,91 @@ internal sealed class HistoryTests : IDisposable
     {
         var journal = new ChangeJournal(_registry, RegistryRoot.LocalMachine, new BackupDocument(), _ => { });
         Assert.Equal(MachineResult.RestorePointFailed,
-            MachineTweakHost.Run(MachineRequest.Set(FastStartup, true, true), journal, () => false));
+            MachineTweakHost.Run(MachineRequest.Set([FastStartup], true, true), journal, () => false));
         Assert.Equal(string.Empty, _registry.Dump());
+    }
+
+    [Test]
+    public async Task A_package_changes_nothing_when_the_permission_is_declined()
+    {
+        var before = _registry.Dump();
+        var engine = Engine();
+        string[] ids = ["privacy-ad-id", FastStartup, "widgets-off"];
+        foreach (var (answer, _) in new[] { (MachineResult.Declined, 0), (MachineResult.RestorePointFailed, 0) })
+        {
+            _machine.Answer = answer;
+            var refused = false;
+            try
+            {
+                await engine.ApplyAsync("Game", ids, createRestorePoint: true);
+            }
+            catch (Exception exception) when (exception is ElevationDeclinedException or InvalidOperationException)
+            {
+                refused = true;
+            }
+
+            Assert.True(refused, answer.ToString());
+            Assert.Equal(before, _registry.Dump());
+            Assert.Equal(0, engine.History.Count);
+        }
+    }
+
+    [Test]
+    public async Task One_refused_setting_does_not_stop_the_rest_of_a_package()
+    {
+        var engine = Engine();
+        _registry.WritesBeforeFailure = 1;
+        var outcome = await engine.ApplyAsync("Game", [FastStartup, "widgets-off", "privacy-ad-id"]);
+        Assert.Sequence([FastStartup, "privacy-ad-id"], engine.History.Select(record => record.Entry.TweakId).Order());
+        Assert.Equal(2, outcome.Applied!.EntryIds.Count);
+    }
+
+    [Test]
+    public async Task Undoing_a_package_leaves_other_changes_alone()
+    {
+        var engine = Engine();
+        await engine.SetAsync("dark-mode", true);
+        var own = _registry.Dump();
+        var applied = (await engine.ApplyAsync("Privacy", ["privacy-ad-id", "activity-history-off", "dark-mode"])).Applied!;
+        Assert.Equal(2, applied.EntryIds.Count);
+        // One line of it is taken back alone first.
+        await UndoNewestAsync(engine, "privacy-ad-id");
+        engine = Engine();
+        await engine.UndoAsync(engine.FindApplied("Privacy")!);
+        Assert.Equal(own, _registry.Dump());
+        Assert.True(engine.FindApplied("Privacy") is null);
+        Assert.True(engine.HasBackup("dark-mode"));
+    }
+
+    [Test]
+    public void Settings_are_offered_only_where_they_mean_something()
+    {
+        IEnumerable<string> Offered(int build, GpuScheduling? scheduling) => new TweakEngine(
+            _registry, _taskbar, _power, new FakeNotifier(), _machine, _folder.Path, build, scheduling).Available.Select(tweak => tweak.Id);
+
+        Assert.True(Offered(22631, null).Contains("copilot-button-off") && !Offered(26100, null).Contains("copilot-button-off"));
+        Assert.True(Offered(26100, null).Contains("recall-off") && !Offered(22631, null).Contains("recall-off"));
+        Assert.False(Offered(26100, null).Contains(TweakCatalog.GpuSchedulingId));
+        Assert.False(Offered(26100, new GpuScheduling(false, false)).Contains(TweakCatalog.GpuSchedulingId));
+        Assert.True(Offered(26100, new GpuScheduling(true, false)).Contains(TweakCatalog.GpuSchedulingId));
+        // Switched on by the driver: the value is missing, and a switch would show "off".
+        Assert.False(Offered(26100, new GpuScheduling(true, true)).Contains(TweakCatalog.GpuSchedulingId));
+    }
+
+    [Test]
+    public void No_setting_or_package_touches_security()
+    {
+        string[] untouchable = ["Defender", "WindowsUpdate", "SmartScreen", "DeviceGuard", "MitigationOptions", "EnableLUA", "Firewall", "Services"];
+        foreach (var change in TweakCatalog.All.SelectMany(tweak => tweak.Changes))
+        {
+            Assert.False(untouchable.Any(word => change.KeyPath.Contains(word, StringComparison.OrdinalIgnoreCase)
+                || change.ValueName.Contains(word, StringComparison.OrdinalIgnoreCase)), $"{change.KeyPath} {change.ValueName}");
+        }
+
+        foreach (var item in Enum.GetValues<PackageKind>().SelectMany(TweakPackages.Items))
+        {
+            Assert.True(TweakCatalog.Find(item.TweakId) is { } tweak && !(item.Preselected && tweak.DeletesData), item.TweakId);
+        }
     }
 
     public void Dispose() => _folder.Dispose();

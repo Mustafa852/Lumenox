@@ -29,17 +29,21 @@ public sealed class Shell : ObservableObject
         Hardware = new HardwareViewModel(this);
         Settings = new SettingsViewModel(this);
         Dashboard = new DashboardViewModel(this);
+        Game = new GameViewModel(this);
+        Repair = new RepairViewModel(this);
 
         Pages = new ObservableCollection<PageViewModel>
         {
             Dashboard,
             Computer,
+            Game,
             Monitors,
             Hardware,
             new ProcessesViewModel(this),
             Startup,
             Cleaner,
             new NetworkViewModel(this),
+            Repair,
             Tweaks,
             History
         };
@@ -84,6 +88,10 @@ public sealed class Shell : ObservableObject
     public TweaksViewModel Tweaks { get; }
 
     public ComputerViewModel Computer { get; }
+
+    public GameViewModel Game { get; }
+
+    public RepairViewModel Repair { get; }
 
     public HistoryViewModel History { get; }
 

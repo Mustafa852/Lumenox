@@ -29,7 +29,7 @@ A refresh rate or HDR change goes back after 15 seconds unless it is confirmed. 
 
 The window never runs elevated for these. For one request it starts `Lumenox.exe --machine-helper …` through the Windows permission prompt; that process leaves in `Program.Main` before any interface loads.
 
-- A `MachineRequest` holds an id from `TweakCatalog` or a history entry id, never a registry path or value. Anything else is refused.
+- A `MachineRequest` holds ids from `TweakCatalog`, history entry ids, or one of the two fixed words `repair` and `reset-network`; never a registry path, value or command. Anything else is refused. Several ids may share one request, so a package asks for permission once.
 - The history is `%ProgramData%\Lumenox\machine-tweaks.json`. `ProtectedFolder` makes the folder writable for administrators only. A folder that already exists without that protection is renamed and not read.
 - A history entry with a value that is not in the catalog stops the helper.
 - A restore point is optional. If it was asked for and cannot be made, nothing is changed.
@@ -45,6 +45,20 @@ Known limit: Lumenox installs per user, so a program already running as that use
 - NVIDIA's lookup is not documented and AMD's version is read from a web page. Either may change; the card then says so and links to the maker's page.
 - Motherboard makers block automatic BIOS queries. Lumenox does not work around that and links to the support page of the board. It never writes a BIOS.
 - No driver or program is downloaded or installed. Links open the maker's page, and one taken from an answer must be on `www.nvidia.com`.
+
+## Gaming and repair
+
+`BottleneckScan` is pure, like `ComputerReport`: facts and displays in, findings out. What Windows did not say is "not readable", never "fine".
+
+`TweakPackages` are only lists of catalog ids. `TweakEngine.ApplyAsync` sends the settings of the whole computer first: if the permission or the restore point is refused, nothing has changed yet. The ids of the entries made together are kept in the user's history file, so the package can be undone in one step.
+
+`ProgramService` lists programs outside the Windows folder. One with a window gets the same message its X button sends and is never ended by force; one without a window can only be ended, and the question says so. The path of the program is compared again before that, because Windows reuses process numbers.
+
+`MouseMeter` must listen in front. Windows 11 throttles raw mouse input of background windows to 125 reports a second, which would be reported as a slow mouse. Each device is counted separately.
+
+Start-up time is the gap between the first process of the kernel and `services.exe`. The exact boot log of Windows needs an administrator. Two measurements of the same start are not compared.
+
+`RepairRunner` is the elevated side of a repair. Programs and arguments are constants from System32. It writes its progress to `%ProgramData%\Lumenox\repair.json`, so the window can be closed and opened again meanwhile. SFC's result comes from the `[SR]` lines of `CBS.log`, because its screen output is translated and its exit code is not documented.
 
 ## Updating
 
