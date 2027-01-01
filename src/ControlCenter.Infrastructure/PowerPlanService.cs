@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using ControlCenter.Core.Abstractions;
-using ControlCenter.Core.Localization;
 
 namespace ControlCenter.Infrastructure;
 
@@ -14,6 +13,11 @@ public sealed partial class PowerPlanService : IPowerPlanService
     private const string Balanced = "381b4222-f694-41f0-9685-ff5bb260df2e";
     private const string HighPerformance = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
     private const string UltimatePerformance = "e9a42b02-d5df-448d-aa00-03f14749eb61";
+
+    // Ids for the copies we add when Windows does not list a plan, so the next time finds the copy.
+    private const string BalancedCopy = "4c756d65-6e6f-7801-8000-000000000001";
+    private const string HighPerformanceCopy = "4c756d65-6e6f-7801-8000-000000000002";
+    private const string UltimatePerformanceCopy = "4c756d65-6e6f-7801-8000-000000000003";
 
     public Task<IReadOnlyList<PowerPlan>> ListAsync(CancellationToken cancellationToken = default) =>
         ListCoreAsync(cancellationToken);
@@ -26,27 +30,25 @@ public sealed partial class PowerPlanService : IPowerPlanService
 
     public async Task<PowerPlanActivation> ActivateWellKnownAsync(WellKnownPowerPlan plan, CancellationToken cancellationToken = default)
     {
-        var template = plan switch
+        var (template, copy) = plan switch
         {
-            WellKnownPowerPlan.HighPerformance => HighPerformance,
-            WellKnownPowerPlan.UltimatePerformance => UltimatePerformance,
-            _ => Balanced
+            WellKnownPowerPlan.HighPerformance => (HighPerformance, HighPerformanceCopy),
+            WellKnownPowerPlan.UltimatePerformance => (UltimatePerformance, UltimatePerformanceCopy),
+            _ => (Balanced, BalancedCopy)
         };
 
         var plans = await ListCoreAsync(cancellationToken);
         var previous = plans.FirstOrDefault(item => item.IsActive)?.Id
             ?? throw new InvalidOperationException("Windows did not report the active power plan.");
 
-        var existing = plans.FirstOrDefault(item => item.Id.Equals(template, StringComparison.OrdinalIgnoreCase));
+        var existing = plans.FirstOrDefault(item => item.Id.Equals(template, StringComparison.OrdinalIgnoreCase))
+            ?? plans.FirstOrDefault(item => item.Id.Equals(copy, StringComparison.OrdinalIgnoreCase));
         string? created = null;
         var target = existing?.Id;
         if (target is null)
         {
-            var output = await RunAsync(cancellationToken, "/duplicatescheme", template);
-            created = GuidPattern().Match(output) is { Success: true } match
-                ? match.Value
-                : throw new InvalidOperationException(Localizer.Instance["Error.PowerPlan"]);
-            target = created;
+            await RunAsync(cancellationToken, "/duplicatescheme", template, copy);
+            target = created = copy;
         }
 
         await RunAsync(cancellationToken, "/setactive", target);

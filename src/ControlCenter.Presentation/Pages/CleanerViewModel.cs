@@ -9,13 +9,17 @@ public sealed class CleanupItem : ObservableObject
     private readonly Action _changed;
     private bool _isSelected;
 
-    public CleanupItem(CleanupCategoryScan scan, Action changed)
+    public CleanupItem(CleanupCategoryScan scan, bool? choice, Action changed)
     {
         Scan = scan;
         _changed = changed;
+        Choice = choice;
         // Emptying the Recycle Bin is the one choice that destroys something the user may want back.
-        _isSelected = scan.FileCount > 0 && scan.Kind != CleanupCategoryKind.RecycleBin;
+        _isSelected = choice ?? (scan.FileCount > 0 && scan.Kind != CleanupCategoryKind.RecycleBin);
     }
+
+    /// <summary>What the user set by hand, or null while the default applies.</summary>
+    public bool? Choice { get; private set; }
 
     public CleanupCategoryScan Scan { get; }
     public required string Title { get; init; }
@@ -31,6 +35,7 @@ public sealed class CleanupItem : ObservableObject
         {
             if (Set(ref _isSelected, value))
             {
+                Choice = value;
                 _changed();
             }
         }
@@ -99,7 +104,7 @@ public sealed class CleanerViewModel : PageViewModel
 
     public override void OnLanguageChanged()
     {
-        Replace(Items, Items.Select(item => Create(item.Scan)).ToArray());
+        Replace(Items, Items.Select(item => Create(item.Scan, item.Choice)).ToArray());
         Result = string.Empty;
         MemoryResult = string.Empty;
         base.OnLanguageChanged();
@@ -112,7 +117,12 @@ public sealed class CleanerViewModel : PageViewModel
         try
         {
             var scans = await Services.Cleanup.ScanAsync();
-            Replace(Items, scans.Select(Create));
+            var choices = Items.ToDictionary(item => item.Scan.Kind, item => item.Choice);
+            // A new scan keeps the user's ticks, except that the Recycle Bin is never ticked for them again.
+            Replace(Items, scans.Select(scan => Create(scan,
+                choices.GetValueOrDefault(scan.Kind) is { } choice && !(choice && scan.Kind == CleanupCategoryKind.RecycleBin)
+                    ? choice
+                    : null)).ToArray());
         }
         finally
         {
@@ -122,7 +132,7 @@ public sealed class CleanerViewModel : PageViewModel
         }
     }
 
-    private CleanupItem Create(CleanupCategoryScan scan) => new(scan, RaiseSelection)
+    private CleanupItem Create(CleanupCategoryScan scan, bool? choice) => new(scan, choice, RaiseSelection)
     {
         Title = T[$"Cleaner.{scan.Kind}.Title"],
         Description = T[$"Cleaner.{scan.Kind}.Body"],
@@ -141,7 +151,8 @@ public sealed class CleanerViewModel : PageViewModel
         var selected = Items.Where(item => item.IsSelected && item.HasFiles).Select(item => item.Scan).ToArray();
         if (selected.Length == 0 ||
             !await Shell.Dialog.ConfirmAsync(T["Cleaner.ConfirmTitle"],
-                T.Format("Cleaner.ConfirmMessage", Formatting.Bytes(selected.Sum(scan => scan.SizeBytes))),
+                T.Format("Cleaner.ConfirmMessage", Formatting.Bytes(selected.Sum(scan => scan.SizeBytes))) +
+                    "\n\n" + string.Join("\n", Items.Where(item => item.IsSelected && item.HasFiles).Select(item => "• " + item.Title)),
                 T["Cleaner.Clean"], isDanger: true))
         {
             return;

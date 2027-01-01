@@ -20,6 +20,9 @@ public sealed class TelemetryService
 
     public History Gpu { get; } = new();
 
+    /// <summary>How many reads have been started, to tell whether a page already made one.</summary>
+    public int PollCount { get; private set; }
+
     public History CpuTemperature { get; } = new();
 
     public History GpuTemperature { get; } = new();
@@ -32,6 +35,7 @@ public sealed class TelemetryService
         }
 
         _busy = true;
+        PollCount++;
         try
         {
             var snapshot = await _monitor.CaptureAsync();

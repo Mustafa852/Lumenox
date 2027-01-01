@@ -9,6 +9,8 @@ public sealed class BackupDocument
 public sealed class TweakBackup
 {
     public List<RegistryValueBackup> RegistryValues { get; set; } = new();
+    /// <summary>When this was first changed, relative to the others. Restore all goes newest first.</summary>
+    public int Order { get; set; }
     public string? PowerPlanId { get; set; }
     public string? SelectedPowerPlanId { get; set; }
     public List<string>? CreatedPowerPlanIds { get; set; }

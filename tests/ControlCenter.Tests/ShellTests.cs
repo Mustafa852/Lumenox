@@ -159,6 +159,47 @@ internal sealed class ShellTests : IDisposable
     }
 
     [Test]
+    public async Task A_manual_fan_is_watched_from_any_page()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Hardware);
+        var fan = shell.Hardware.Fans.Single();
+        fan.Percent = 70;
+        await shell.NavigateAsync(shell.Tweaks);
+
+        _hardware.CpuTemperature = 92;
+        await shell.OnTimerAsync(windowVisible: true);
+        Assert.False(fan.IsManual);
+        Assert.Equal(1, _fans.Resets);
+    }
+
+    [Test]
+    public async Task The_cleaner_keeps_what_the_user_unticked()
+    {
+        _folder.File("temp/old.tmp", "1234", TimeSpan.FromDays(1));
+        var shell = Build();
+        await shell.NavigateAsync(shell.Cleaner);
+        var temporary = shell.Cleaner.Items.Single(item => item.Scan.Kind == CleanupCategoryKind.UserTemporaryFiles);
+        Assert.True(temporary.IsSelected);
+        temporary.IsSelected = false;
+
+        await shell.Cleaner.ScanCommand.ExecuteAsync();
+        shell.SetLanguage("en");
+        Assert.False(shell.Cleaner.Items.Single(item => item.Scan.Kind == CleanupCategoryKind.UserTemporaryFiles).IsSelected);
+    }
+
+    [Test]
+    public async Task Try_again_repeats_a_failed_check()
+    {
+        var shell = Build();
+        _github.Offline = true;
+        await shell.Updates.CheckCommand.ExecuteAsync();
+        _github.Offline = false;
+        await shell.Updates.PrimaryCommand.ExecuteAsync();
+        Assert.True(shell.Updates.IsBannerVisible);
+    }
+
+    [Test]
     public async Task Confirmed_actions_run()
     {
         _folder.File("temp/old.tmp", "1234", TimeSpan.FromDays(1));

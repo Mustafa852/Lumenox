@@ -69,6 +69,19 @@ internal sealed class TweakTests : IDisposable
     }
 
     [Test]
+    public async Task Restore_all_undoes_the_newest_change_first()
+    {
+        _registry.Write(RegistryRoot.CurrentUser, Personalize, "EnableTransparency", RegistryData.DWord(1));
+        var engine = Engine();
+        await engine.SetAsync("transparency-off", true);
+        await engine.SetAsync(TweakCatalog.AcrylicId, true);
+
+        await engine.RestoreAllAsync();
+        Assert.Equal<int?>(1, _registry.Number(Personalize, "EnableTransparency"));
+        Assert.False(engine.HasAnyBackup);
+    }
+
+    [Test]
     public async Task Game_mode_counts_as_on_when_windows_has_not_written_it()
     {
         var engine = Engine();

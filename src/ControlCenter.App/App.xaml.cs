@@ -214,20 +214,7 @@ public partial class App : Application
         await GuardAsync(shell.Updates.RunStartupCheckAsync);
     }
 
-    private async Task TickAsync()
-    {
-        var shell = _shell!;
-        if (!_appearance!.IsWindowHidden)
-        {
-            await shell.TickAsync();
-        }
-        else if (shell.Hardware.HasManualFan)
-        {
-            await shell.Telemetry.PollAsync();
-        }
-
-        shell.Hardware.EnforceFanSafety();
-    }
+    private Task TickAsync() => _shell!.OnTimerAsync(!_appearance!.IsWindowHidden);
 
     private void RequestExit() => Dispatcher.BeginInvoke(() =>
     {

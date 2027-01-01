@@ -191,7 +191,10 @@ public sealed class TweakEngine
     public async Task<IReadOnlyList<string>> RestoreAllAsync(CancellationToken cancellationToken = default)
     {
         var failures = new List<string>();
-        foreach (var id in _backup.Tweaks.Keys.ToArray())
+        // Newest first: two tweaks can share a value, and only the older backup holds the original.
+        // Backups written by 2.0.0 have no order, so they fall back to the order they were added in.
+        var ids = _backup.Tweaks.Keys.Reverse().OrderByDescending(key => _backup.Tweaks[key].Order).ToArray();
+        foreach (var id in ids)
         {
             try
             {
@@ -219,7 +222,7 @@ public sealed class TweakEngine
                 throw new InvalidOperationException("Windows did not report the active power plan, so nothing was changed.");
             }
 
-            backup = new TweakBackup { PowerPlanId = activePlanId };
+            backup = new TweakBackup { PowerPlanId = activePlanId, Order = NextOrder() };
             _backup.Tweaks[TweakCatalog.PowerPlanId] = backup;
         }
 
@@ -264,6 +267,8 @@ public sealed class TweakEngine
         }
     }
 
+    private int NextOrder() => _backup.Tweaks.Values.Select(item => item.Order).DefaultIfEmpty().Max() + 1;
+
     private void Capture(TweakDefinition tweak)
     {
         if (_backup.Tweaks.ContainsKey(tweak.Id))
@@ -271,7 +276,7 @@ public sealed class TweakEngine
             return;
         }
 
-        var backup = new TweakBackup();
+        var backup = new TweakBackup { Order = NextOrder() };
         foreach (var change in tweak.Changes)
         {
             var keyExisted = _registry.KeyExists(RegistryRoot.CurrentUser, change.KeyPath);

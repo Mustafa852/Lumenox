@@ -191,6 +191,11 @@ public sealed class UpdateViewModel : ObservableObject
         {
             Install(RelaunchMode.Normal);
         }
+        else if (_manager.Release is null)
+        {
+            // The check itself failed, so try that again.
+            await CheckManuallyAsync();
+        }
         else
         {
             await _manager.DownloadAsync();

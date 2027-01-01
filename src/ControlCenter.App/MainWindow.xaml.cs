@@ -17,9 +17,20 @@ public partial class MainWindow : FluentWindow
         _shell = shell;
         _settings = settings;
         InitializeComponent();
+        FitToScreen();
         DataContext = shell;
         StateChanged += OnWindowStateChanged;
         shell.Dialog.PropertyChanged += OnDialogChanged;
+    }
+
+    /// <summary>Keeps the whole window, title bar included, on screens smaller than its default size.</summary>
+    private void FitToScreen()
+    {
+        var area = SystemParameters.WorkArea;
+        MinWidth = Math.Min(MinWidth, area.Width);
+        MinHeight = Math.Min(MinHeight, area.Height);
+        Width = Math.Min(Width, area.Width);
+        Height = Math.Min(Height, area.Height);
     }
 
     public void AllowClose() => _exiting = true;

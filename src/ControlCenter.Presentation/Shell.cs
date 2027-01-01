@@ -119,6 +119,35 @@ public sealed class Shell : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The app timer. The open page refreshes only while the window can be seen, but a fan on
+    /// manual speed needs fresh temperatures on every tick, whatever is on screen.
+    /// </summary>
+    public async Task OnTimerAsync(bool windowVisible)
+    {
+        var polls = Telemetry.PollCount;
+        if (windowVisible)
+        {
+            await TickAsync();
+        }
+
+        if (Hardware.HasManualFan && Telemetry.PollCount == polls)
+        {
+            try
+            {
+                await Telemetry.PollAsync();
+            }
+            catch
+            {
+                // Without temperatures nobody is watching the fan, so hand it back to the system.
+                Hardware.ResetFans();
+                throw;
+            }
+        }
+
+        Hardware.EnforceFanSafety();
+    }
+
     public async Task TickAsync()
     {
         if (_ticking)
