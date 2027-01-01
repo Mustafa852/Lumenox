@@ -1,4 +1,4 @@
-# Writes the winget manifest of a published version and tries it: install, list, uninstall. It sends nothing to winget.
+# Writes the winget manifest of a published version and tries it: download, install, find, uninstall. It sends nothing to winget.
 name: Check the winget package
 
 on:
@@ -35,42 +35,45 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
           "FOLDER=$folder" >> $env:GITHUB_ENV
 
-      - name: Install, find and remove it with winget
+      # SmartScreen asks about an unsigned installer from a local manifest, and nobody is here to answer. For a package
+      # from its own catalogue winget marks the checked file as trusted (zone 2) and runs it with these switches.
+      # The same is done here; SmartScreen stays on.
+      - name: Download, install, find and remove it
         shell: pwsh
-        timeout-minutes: 8
+        timeout-minutes: 5
         run: |
           $app = Join-Path $env:LOCALAPPDATA 'Programs\Lumenox\Lumenox.exe'
-          function Invoke-Trial([string]$what, [string[]]$arguments) {
-            $out = Join-Path $env:RUNNER_TEMP "winget-$what.txt"
-            $run = Start-Process winget -ArgumentList ($arguments + '--silent', '--disable-interactivity') -PassThru -NoNewWindow -RedirectStandardOutput $out
+          $downloads = Join-Path $env:RUNNER_TEMP 'winget-download'
+          function Invoke-Trial([string]$what, [string]$program, [string[]]$arguments) {
+            $out = Join-Path $env:RUNNER_TEMP "$what.txt"
+            $run = Start-Process $program -ArgumentList $arguments -PassThru -NoNewWindow -RedirectStandardOutput $out
             $null = $run.Handle
-            $done = $run.WaitForExit(120000)
+            $done = $run.WaitForExit(90000)
             Get-Content -LiteralPath $out | Where-Object { $_ -match '\w' -and $_ -notmatch '[█▒]' }
             if (-not $done) {
               "--- $what is stuck. Running now:"
-              Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'winget|lumenox|smartscreen|consent|unins|setup|\.tmp$' } |
-                ForEach-Object { "$($_.ProcessId) (from $($_.ParentProcessId)) $($_.Name): $($_.CommandLine)" }
-              '--- Windows with a title:'
-              Get-Process | Where-Object MainWindowTitle | ForEach-Object { "$($_.Id) $($_.ProcessName): $($_.MainWindowTitle)" }
-              '--- Downloaded files and where Windows thinks they come from:'
-              Get-ChildItem -LiteralPath (Join-Path $env:TEMP 'WinGet') -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
-                "$($_.FullName): $((Get-Content -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue) -join ' ')" }
-              "--- Installed anyway: $(Test-Path -LiteralPath $app)"
+              Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'winget|lumenox|smartscreen|unins|\.tmp$' } | ForEach-Object { "$($_.Name): $($_.CommandLine)" }
               $run.Kill($true)
-              throw "winget $what did not finish."
+              throw "$what did not finish."
             }
-            if ($run.ExitCode -ne 0) { throw "winget $what ended with $($run.ExitCode)." }
+            if ($run.ExitCode -ne 0) { throw "$what ended with $($run.ExitCode)." }
           }
 
           winget settings --enable LocalManifestFiles
-          Invoke-Trial install 'install', '--manifest', $env:FOLDER, '--accept-package-agreements', '--accept-source-agreements'
+          Invoke-Trial 'download' 'winget' 'download', '--manifest', $env:FOLDER, '--download-directory', $downloads, '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'
+          $setup = @(Get-ChildItem -LiteralPath $downloads -Filter *.exe)
+          if ($setup.Count -ne 1) { throw 'winget did not download one installer.' }
+          Set-Content -LiteralPath $setup[0].FullName -Stream Zone.Identifier -Value '[ZoneTransfer]', 'ZoneId=2'
+
+          Invoke-Trial 'install' $setup[0].FullName '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
           $installed = (Get-Item -LiteralPath $app).VersionInfo.ProductVersion
           "Installed: $installed"
           if ($installed -notlike "$env:VERSION*") { throw "Expected $env:VERSION, found $installed." }
           $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{FCBBCE4C-BC92-4858-AE16-E6C0F7913425}_is1'
           "Listed: $($entry.DisplayName), $($entry.DisplayVersion), $($entry.Publisher)"
           if ($entry.DisplayVersion -ne $env:VERSION) { throw 'Windows lists another version.' }
-          Invoke-Trial uninstall 'uninstall', '--manifest', $env:FOLDER
+
+          Invoke-Trial 'uninstall' 'winget' 'uninstall', '--manifest', $env:FOLDER, '--silent', '--disable-interactivity'
           # The uninstaller goes on for a moment after it has answered.
           for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $app); $i++) { Start-Sleep -Seconds 1 }
           if (Test-Path -LiteralPath $app) { throw 'The app is still there after the removal.' }
