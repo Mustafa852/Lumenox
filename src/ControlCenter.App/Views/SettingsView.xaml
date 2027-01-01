@@ -116,6 +116,18 @@
                         <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding ConfirmChanges, Mode=TwoWay}" VerticalAlignment="Center"
                                          AutomationProperties.Name="{app:T Settings.ConfirmChanges}" />
                     </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.RestorePoint}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.RestorePointBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding CreateRestorePoint, Mode=TwoWay}" VerticalAlignment="Center"
+                                         AutomationProperties.Name="{app:T Settings.RestorePoint}" />
+                    </Grid>
                 </StackPanel>
             </Border>
 

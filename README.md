@@ -15,7 +15,8 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 | **Startup** | Switch start-up programs off and on using the same flags as Task Manager. Nothing is deleted. |
 | **Cleaner** | Scan temporary files, browser and shader caches, thumbnails, crash dumps and the Recycle Bin, then delete only what you tick. Memory relief. |
 | **Network** | Live download and upload speed, adapter details, a latency test and DNS flush. |
-| **Tweaks** | 22 per-user Windows settings (appearance, taskbar, Explorer, privacy, gaming, input) and power plans. |
+| **Tweaks** | 23 Windows settings (appearance, taskbar, Explorer, privacy, gaming, input, system) and power plans. |
+| **History** | Every tweak and power plan change with its date, old and new value, and an undo button for each. |
 | **Settings** | Theme, accent colour, language, start with Windows, tray behaviour and update mode. |
 
 ## Automatic updates
@@ -37,8 +38,9 @@ Open [Lumenox Releases](https://github.com/Mustafa852/Lumenox/releases/latest) a
 
 ## Safety and limits
 
-- Every tweak and power plan change backs up the previous value under `%AppData%\Lumenox` first, and **Undo everything** restores it. Startup switches can be flipped back. Actions that cannot be undone (deleting files, ending a process) always ask first.
-- Lumenox runs without administrator rights. Fan control and some sensors need the optional **Open as administrator** button; processor temperature and motherboard sensors may also need the free [PawnIO](https://pawnio.eu) driver.
+- Every tweak and power plan change backs up the previous value under `%AppData%\Lumenox` first. Undo it from the message that appears, from its line on the History page, or all at once with **Undo everything**. If something else changed the setting since, Lumenox asks before overwriting it. Startup switches can be flipped back. Actions that cannot be undone (deleting files, ending a process) always ask first.
+- A new refresh rate or HDR setting goes back after 15 seconds unless you confirm that you can see the picture.
+- Lumenox runs without administrator rights. A setting that applies to the whole PC asks Windows for permission each time, and can create a restore point first (Settings). Fan control and some sensors need the optional **Open as administrator** button; processor temperature and motherboard sensors may also need the free [PawnIO](https://pawnio.eu) driver.
 - Sensors, DDC/CI controls, HDR and refresh rates depend on the computer, monitor, driver and Windows version. Unsupported values are not estimated.
 - The acrylic taskbar uses a Windows composition interface that can change between builds.
 
@@ -103,7 +105,8 @@ Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöne
 - **Donanım:** sıcaklık, yük, saat hızı, güç ve fan değerleri, rapor kaydetme ve sıcaklık yükselince otomatiğe dönen elle fan kontrolü.
 - **Süreçler ve başlangıç:** bilgisayarı neyin yorduğunu gör; açılış programlarını Görev Yöneticisi'ndeki gibi kapatıp aç.
 - **Temizlik ve ağ:** önce tara, sonra yalnızca işaretlediklerini sil; bellek rahatlatma, hız takibi, gecikme testi.
-- **Özelleştirme:** 22 Windows ayarı ve güç planları. Her değişiklikten önce eski değer yedeklenir.
+- **Özelleştirme:** 23 Windows ayarı ve güç planları. Her değişiklikten önce eski değer yedeklenir.
+- **Geçmiş:** yapılan her ayar ve güç planı değişikliği tarihi, eski ve yeni değeriyle listelenir; satır satır ya da topluca geri alınır.
 - **Otomatik güncelleme:** yeni sürüm yayınlanınca uygulama indirir, SHA-256 ile doğrular ve kendini günceller. Ayarlardan "Haber ver" veya "Denetleme" seçilebilir.
 
 ### Yeni sürüm nasıl yayınlanır?

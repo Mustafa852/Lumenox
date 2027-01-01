@@ -30,6 +30,9 @@ internal sealed class ShellTests : IDisposable
         public void Apply(string theme, string accent) => Applied = (theme, accent);
     }
 
+    /// <summary>What the user answers to every question.</summary>
+    private bool _accept = true;
+
     private Shell Build(string language = "tr")
     {
         var settings = new SettingsStore(Path.Combine(_folder.Path, "data"));
@@ -48,7 +51,7 @@ internal sealed class ShellTests : IDisposable
             Power = power,
             Shell = _windows,
             Appearance = _appearance,
-            Tweaks = new TweakEngine(_registry, new FakeTaskbar(), power, new FakeNotifier(), _folder.Path, 22631),
+            Tweaks = new TweakEngine(_registry, new FakeTaskbar(), power, new FakeNotifier(), new FakeMachine(_registry), _folder.Path, 22631),
             Startup = new StartupManager(_registry, Path.Combine(_folder.Path, "startup"), string.Empty),
             Autostart = new AutostartSetting(_registry, "Lumenox.exe"),
             Cleanup = new CleanupService(new CleanupFolders(
@@ -72,7 +75,7 @@ internal sealed class ShellTests : IDisposable
         {
             if (args.PropertyName == nameof(DialogViewModel.IsOpen) && shell.Dialog.IsOpen)
             {
-                _ = Task.Run(() => shell.Dialog.AcceptCommand.Execute(null));
+                _ = Task.Run(() => (_accept ? shell.Dialog.AcceptCommand : shell.Dialog.CancelCommand).Execute(null));
             }
         };
         return shell;
@@ -220,6 +223,74 @@ internal sealed class ShellTests : IDisposable
         await Until(() => shell.Tweaks.HasAnyBackup);
         await shell.Tweaks.RestoreAllCommand.ExecuteAsync();
         Assert.False(shell.Tweaks.HasAnyBackup);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task A_change_can_be_undone_from_its_message_and_stays_in_the_history()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.History);
+        Assert.True(shell.History.IsEmpty);
+
+        await shell.NavigateAsync(shell.Tweaks);
+        shell.Tweaks.Sections.SelectMany(section => section.Items).Single(item => item.Definition.Id == "explorer-visibility").IsOn = true;
+        await Until(() => shell.Toasts.Items.Any(toast => toast.HasAction));
+        await shell.NavigateAsync(shell.History);
+        var line = shell.History.Items.Single();
+        Assert.True(line.CanUndo);
+        Assert.Equal("HideFileExt: yok → 0", line.Details[0].Text);
+
+        shell.Toasts.Items.Single(toast => toast.HasAction).ActionCommand!.Execute(null);
+        await Until(() => shell.History.Items.Single().IsUndone);
+        Assert.False(shell.History.HasAnyBackup);
+        Assert.Equal<int?>(null, _registry.Number(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideFileExt"));
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task A_picture_nobody_confirms_goes_back()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Monitors);
+        shell.Services.Settings.Current.ConfirmChanges = false;
+        _accept = false;
+
+        await shell.Monitors.Displays[0].RefreshRateChosen!(shell.Monitors.Displays[0], new Choice(144, "144 Hz"));
+        // The new rate is only saved once it is confirmed.
+        Assert.Sequence([(144, false), (60, true)], _displays.RefreshRates);
+        await shell.Monitors.Displays[0].HdrChosen!(shell.Monitors.Displays[0], true);
+        Assert.Sequence([true, false], _displays.Hdr);
+
+        _accept = true;
+        await shell.Monitors.Displays[0].RefreshRateChosen!(shell.Monitors.Displays[0], new Choice(144, "144 Hz"));
+        Assert.Sequence([(144, false), (144, true)], _displays.RefreshRates.Skip(2));
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Undoing_everything_asks_about_values_changed_elsewhere()
+    {
+        const string mouse = @"Control Panel\Desktop";
+        var shell = Build();
+        await shell.Services.Tweaks.SetAsync("fast-menus", true);
+        await shell.Services.Tweaks.SetAsync("dark-mode", true);
+        _registry.Write(Core.Abstractions.RegistryRoot.CurrentUser, mouse, "MenuShowDelay", Core.Abstractions.RegistryData.Text("200"));
+
+        // Yes to "undo everything", no to overwriting.
+        var questions = 0;
+        shell.Dialog.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DialogViewModel.Title))
+            {
+                _accept = ++questions == 1;
+            }
+        };
+        await shell.History.RestoreAllCommand.ExecuteAsync();
+        Assert.Equal(2, questions);
+        Assert.Equal("200", _registry.Read(Core.Abstractions.RegistryRoot.CurrentUser, mouse, "MenuShowDelay")!.Data as string);
+        Assert.False(shell.Services.Tweaks.HasBackup("dark-mode"));
+        Assert.True(shell.Services.Tweaks.HasBackup("fast-menus"));
         NoErrors(shell);
     }
 

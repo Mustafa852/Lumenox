@@ -23,9 +23,9 @@ Hedef: bilgisayarının durumunu dürüstçe söyleyen, ne yaptığını anlatan
 
 ## Faz 0: Temel
 
-- [ ] Git deposu ve ayrı çalışma dalı
-- [ ] .NET 8 → .NET 10 (destek bitişi 14 Kasım 2028), CI dosyaları dahil
-- [ ] "Sürücüler" → "Diskler"
+- [x] Git deposu ve ayrı çalışma dalı
+- [x] .NET 8 → .NET 10 (destek bitişi 14 Kasım 2028), CI dosyaları dahil
+- [x] "Sürücüler" → "Diskler"
 - [ ] Uygulama ayrı bir depodan yayınlanacaksa `UpdateRepository.json` değişmeli. Şu an `Mustafa852/Lumenox` yazıyor; böyle kalırsa senin sürümünün üstüne oradaki sürüm kurulur.
 
 Bitti sayılması için: bütün testler ve sayfa görüntüsü testi .NET 10'da geçer.
@@ -34,15 +34,15 @@ Bitti sayılması için: bütün testler ve sayfa görüntüsü testi .NET 10'da
 
 Diğer her şey buna yaslandığı için ilk sırada.
 
-- [ ] **Geçmiş sayfası:** tarih, ayar adı, eski değer → yeni değer, satır başına "Geri al"
-- [ ] Ayar değişince altta "Uygulandı · Geri al" bildirimi
-- [ ] Ekran Hz/çözünürlük gibi görüntüyü bozabilecek ayarlarda 15 saniyelik sayaç; onaylanmazsa kendiliğinden döner
-- [ ] Ayarı başka bir program değiştirmişse üstüne yazmadan önce sor
-- [ ] Yönetici isteyen ayarlar için **ayrı, kısa ömürlü yardımcı program**:
+- [x] **Geçmiş sayfası:** tarih, ayar adı, eski değer → yeni değer, satır başına "Geri al"
+- [x] Ayar değişince altta "Uygulandı · Geri al" bildirimi
+- [x] Ekran Hz/çözünürlük gibi görüntüyü bozabilecek ayarlarda 15 saniyelik sayaç; onaylanmazsa kendiliğinden döner
+- [x] Ayarı başka bir program değiştirmişse üstüne yazmadan önce sor
+- [x] Yönetici isteyen ayarlar için **ayrı, kısa ömürlü yardımcı program**:
   - Ana uygulama yönetici olmadan çalışmaya devam eder.
   - Yardımcı yalnızca bilinen ayar kimliklerini kabul eder, serbest registry yolu kabul etmez.
   - Yönetici ayarlarının yedeği, normal programların değiştiremeyeceği bir klasörde durur.
-- [ ] Yönetici ayarlarından önce isteğe bağlı Windows geri yükleme noktası
+- [x] Yönetici ayarlarından önce isteğe bağlı Windows geri yükleme noktası
 
 Bitti sayılması için: her ayar için "uygula → geri al → ilk değerle aynı" testi vardır. İşlem yarıda kesilse bile geri alma çalışır.
 

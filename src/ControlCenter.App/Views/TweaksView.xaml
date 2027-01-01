@@ -38,6 +38,9 @@
                                                     <TextBlock Text="{app:T Tweaks.SignOutNote}" Style="{StaticResource Text.Muted}"
                                                                Foreground="{DynamicResource App.Warning}"
                                                                Visibility="{Binding NeedsSignOut, Converter={StaticResource Visible}}" />
+                                                    <TextBlock Text="{app:T Tweaks.AdministratorNote}" Style="{StaticResource Text.Muted}"
+                                                               Foreground="{DynamicResource App.Warning}"
+                                                               Visibility="{Binding NeedsAdministrator, Converter={StaticResource Visible}}" />
                                                 </StackPanel>
                                                 <ui:ToggleSwitch Grid.Column="2" IsChecked="{Binding IsOn, Mode=TwoWay}" VerticalAlignment="Center"
                                                                  AutomationProperties.Name="{Binding Title}" />

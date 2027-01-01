@@ -17,6 +17,10 @@ public sealed class AppSettings
     public bool MinimizeToTray { get; set; }
     public bool CloseToTray { get; set; }
     public bool ConfirmChanges { get; set; } = true;
+
+    /// <summary>Before settings of the whole computer. Off by default because it takes a minute or two.</summary>
+    public bool CreateRestorePoint { get; set; }
+
     public string UpdateMode { get; set; } = UpdateModes.Automatic;
 
     /// <summary>The last version Lumenox tried to install, which stops a failing update from looping.</summary>

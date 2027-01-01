@@ -1,0 +1,280 @@
+using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Tweaks;
+
+namespace ControlCenter.Tests;
+
+internal sealed class HistoryTests : IDisposable
+{
+    private const string Personalize = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    private const string Advanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+    private const string MachinePower = @"SYSTEM\CurrentControlSet\Control\Session Manager\Power";
+    private const string FastStartup = "fast-startup-off";
+
+    private readonly TempFolder _folder = new();
+    private readonly FakeRegistry _registry = new();
+    private readonly FakeTaskbar _taskbar = new();
+    private readonly FakePower _power = new();
+    private readonly FakeMachine _machine;
+
+    public HistoryTests() => _machine = new FakeMachine(_registry);
+
+    private TweakEngine Engine() => new(_registry, _taskbar, _power, new FakeNotifier(), _machine, _folder.Path, 22631);
+
+    private int? Transparency => _registry.Number(Personalize, "EnableTransparency");
+
+    private void Write(string key, string name, int value) =>
+        _registry.Write(RegistryRoot.CurrentUser, key, name, RegistryData.DWord(value));
+
+    private async Task UndoNewestAsync(TweakEngine engine, string id) =>
+        await engine.UndoAsync(engine.History.First(record => record.Entry.TweakId == id && record.CanUndo).Entry.Id);
+
+    [Test]
+    public async Task Every_tweak_returns_to_exactly_what_was_there()
+    {
+        foreach (var start in new[] { "missing", "windows default", "already on" })
+        {
+            foreach (var tweak in TweakCatalog.All)
+            {
+                foreach (var change in tweak.Changes)
+                {
+                    if (start != "missing" && (start == "already on" ? change.Value : change.WindowsDefault) is { } data)
+                    {
+                        _registry.Write(tweak.Root, change.KeyPath, change.ValueName, data);
+                    }
+                }
+
+                foreach (var way in new[] { "history", "switch", "everything" })
+                {
+                    var before = _registry.Dump();
+                    var engine = Engine();
+                    var target = !engine.IsActive(tweak);
+                    var entry = await engine.SetAsync(tweak.Id, target);
+                    Assert.True(entry is not null && engine.IsActive(tweak) == target, $"{tweak.Id} did not switch ({start})");
+
+                    // A restart in between must not matter.
+                    engine = Engine();
+                    await (way switch
+                    {
+                        "history" => engine.UndoAsync(entry!.Id),
+                        "switch" => engine.SetAsync(tweak.Id, !target),
+                        _ => (Task)engine.RestoreAllAsync()
+                    });
+                    Assert.True(before == _registry.Dump(), $"{tweak.Id}, {start}, {way}:\n{before}\n--- became ---\n{_registry.Dump()}");
+                    Assert.False(engine.HasAnyBackup, $"{tweak.Id} still has a backup ({start}, {way})");
+                }
+            }
+        }
+    }
+
+    [Test]
+    public async Task Steps_of_one_setting_are_undone_newest_first()
+    {
+        Write(Personalize, "EnableTransparency", 0);
+        var engine = Engine();
+        await engine.SetAsync("transparency-off", false);
+        Write(Personalize, "EnableTransparency", 0);
+        await engine.SetAsync("dark-mode", true);
+        Write(Personalize, "AppsUseLightTheme", 1);
+        await engine.SetAsync("dark-mode", true);
+
+        var steps = engine.History.Where(record => record.Entry.TweakId == "dark-mode").ToArray();
+        Assert.Sequence([true, false], steps.Select(record => record.CanUndo));
+        await UndoNewestAsync(engine, "dark-mode");
+        Assert.Equal<int?>(1, _registry.Number(Personalize, "AppsUseLightTheme"));
+        await UndoNewestAsync(engine, "dark-mode");
+        Assert.Equal<int?>(null, _registry.Number(Personalize, "AppsUseLightTheme"));
+        Assert.Equal(3, engine.History.Count);
+    }
+
+    [Test]
+    public async Task Two_settings_sharing_a_value_can_be_undone_in_any_order()
+    {
+        foreach (var order in new[] { new[] { "transparency-off", TweakCatalog.AcrylicId }, [TweakCatalog.AcrylicId, "transparency-off"] })
+        {
+            Write(Personalize, "EnableTransparency", 1);
+            var engine = Engine();
+            await engine.SetAsync("transparency-off", true);
+            await engine.SetAsync(TweakCatalog.AcrylicId, true);
+            await UndoNewestAsync(engine, order[0]);
+            // The taskbar effect needs transparency for as long as it is on.
+            Assert.Equal<int?>(order[0] == TweakCatalog.AcrylicId ? 0 : 1, Transparency);
+            await UndoNewestAsync(engine, order[1]);
+            Assert.Equal<int?>(1, Transparency);
+            Assert.False(engine.HasAnyBackup);
+        }
+    }
+
+    [Test]
+    public async Task A_change_cut_off_halfway_can_still_be_undone()
+    {
+        Write(Advanced, "HideFileExt", 1);
+        var path = Path.Combine(_folder.Path, "windows-tweak-backup.json");
+        // The power goes out after the first of two values.
+        ChangeJournal.Open(_registry, RegistryRoot.CurrentUser, path).Begin(TweakCatalog.Find("explorer-visibility")!, true);
+        Write(Advanced, "HideFileExt", 0);
+
+        var engine = Engine();
+        Assert.False(engine.History.Single().Entry.IsComplete);
+        Assert.Equal(0, (await engine.FindForeignChangesAsync()).Count);
+        await UndoNewestAsync(engine, "explorer-visibility");
+        Assert.Equal<int?>(1, _registry.Number(Advanced, "HideFileExt"));
+        Assert.Equal<int?>(null, _registry.Number(Advanced, "Hidden"));
+    }
+
+    [Test]
+    public async Task A_refused_write_leaves_nothing_behind()
+    {
+        Write(Advanced, "HideFileExt", 1);
+        var before = _registry.Dump();
+        var engine = Engine();
+        _registry.WritesBeforeFailure = 1;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => engine.SetAsync("explorer-visibility", true));
+        Assert.Equal(before, _registry.Dump());
+        Assert.Equal(0, engine.History.Count);
+        Assert.Equal(0, Engine().History.Count);
+    }
+
+    [Test]
+    public async Task Values_changed_by_something_else_are_noticed()
+    {
+        Write(Personalize, "EnableTransparency", 1);
+        var engine = Engine();
+        await engine.SetAsync("transparency-off", true);
+        await engine.SetAsync("fast-menus", true);
+        Assert.Equal(0, (await engine.FindForeignChangesAsync()).Count);
+
+        _registry.Write(RegistryRoot.CurrentUser, @"Control Panel\Desktop", "MenuShowDelay", RegistryData.Text("200"));
+        Assert.Sequence(["fast-menus"], await engine.FindForeignChangesAsync());
+
+        // Put back by hand: undoing would change nothing, so there is nothing to ask.
+        Write(Personalize, "EnableTransparency", 1);
+        Assert.Sequence(["fast-menus"], await engine.FindForeignChangesAsync());
+
+        await engine.ActivatePowerPlanAsync("fast");
+        await _power.ActivateAsync("third");
+        Assert.True((await engine.FindForeignChangesAsync()).Contains(TweakCatalog.PowerPlanId));
+    }
+
+    [Test]
+    public async Task Power_plans_are_undone_step_by_step()
+    {
+        var engine = Engine();
+        await engine.ActivatePowerPlanAsync("fast");
+        Assert.Equal(null, await engine.ActivatePowerPlanAsync("fast"));
+        await engine.ActivatePowerPlanAsync(WellKnownPowerPlan.UltimatePerformance);
+        await UndoNewestAsync(engine, TweakCatalog.PowerPlanId);
+        Assert.Equal("fast", _power.Active);
+        Assert.Sequence(["created"], _power.Deleted);
+        await UndoNewestAsync(engine, TweakCatalog.PowerPlanId);
+        Assert.Equal("balanced", _power.Active);
+        Assert.False(engine.HasAnyBackup);
+    }
+
+    [Test]
+    public async Task Backups_of_version_2_still_restore()
+    {
+        var path = _folder.File("windows-tweak-backup.json", """
+            {
+              "Tweaks": {
+                "taskbar-acrylic": {
+                  "RegistryValues": [
+                    { "KeyPath": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "ValueName": "EnableTransparency", "KeyExisted": true, "ValueExisted": true, "Kind": "DWord", "NumberValue": 0 }
+                  ],
+                  "Order": 2,
+                  "AccentPolicies": { "Shell_TrayWnd": { "AccentState": 0, "AccentFlags": 0, "GradientColor": 0, "AnimationId": 0 } }
+                },
+                "transparency-off": {
+                  "RegistryValues": [
+                    { "KeyPath": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "ValueName": "EnableTransparency", "KeyExisted": true, "ValueExisted": true, "Kind": "DWord", "NumberValue": 1 }
+                  ],
+                  "Order": 1
+                },
+                "power-plan": { "RegistryValues": [], "Order": 3, "PowerPlanId": "balanced", "SelectedPowerPlanId": "fast", "CreatedPowerPlanIds": ["mine"] }
+              }
+            }
+            """);
+        Write(Personalize, "EnableTransparency", 1);
+        await _power.ActivateAsync("fast");
+
+        var engine = Engine();
+        Assert.Equal(3, engine.History.Count);
+        Assert.Equal(0, (await engine.FindForeignChangesAsync()).Count);
+        Assert.Equal(0, (await engine.RestoreAllAsync()).Count);
+        Assert.Equal<int?>(1, Transparency);
+        Assert.Equal(1, _taskbar.Restores);
+        Assert.Equal("balanced", _power.Active);
+        Assert.Sequence(["mine"], _power.Deleted);
+        Assert.True(File.ReadAllText(path + ".v2").Contains("SelectedPowerPlanId", StringComparison.Ordinal), "the old file was not kept");
+        Assert.False(Engine().HasAnyBackup);
+    }
+
+    [Test]
+    public async Task Whole_computer_settings_go_through_the_helper()
+    {
+        _registry.Write(RegistryRoot.LocalMachine, MachinePower, "HiberbootEnabled", RegistryData.DWord(1));
+        int? Value() => _registry.Read(RegistryRoot.LocalMachine, MachinePower, "HiberbootEnabled")?.Data as int?;
+        var engine = Engine();
+
+        _machine.Answer = MachineResult.Declined;
+        await Assert.ThrowsAsync<ElevationDeclinedException>(() => engine.SetAsync(FastStartup, true));
+        Assert.Equal<int?>(1, Value());
+        _machine.Answer = null;
+
+        var entry = await engine.SetAsync(FastStartup, true, createRestorePoint: true);
+        Assert.Equal(1, _machine.RestorePoints);
+        Assert.Equal<int?>(0, Value());
+        Assert.True(engine.History.Single().IsMachineWide);
+        // The user's own file says nothing about it.
+        Assert.False(File.Exists(Path.Combine(_folder.Path, "windows-tweak-backup.json")));
+
+        _machine.Answer = MachineResult.Declined;
+        Assert.Equal(1, (await engine.RestoreAllAsync()).Count);
+        _machine.Answer = null;
+        await engine.UndoAsync(entry!.Id);
+        Assert.Equal<int?>(1, Value());
+        Assert.False(engine.HasAnyBackup);
+    }
+
+    [Test]
+    public void The_helper_accepts_only_known_requests()
+    {
+        foreach (var bad in new[]
+        {
+            "", "set", "set fast-startup-off", "set fast-startup-off maybe", "set dark-mode on", "set unknown on",
+            "set fast-startup-off on extra", "undo", "undo not-an-id", "restore dark-mode", "restore fast-startup-off,dark-mode",
+            @"set HKLM\SOFTWARE on", "undo 0123456789abcdef0123456789abcdef --restore-point"
+        })
+        {
+            var arguments = new[] { MachineRequest.Switch }.Concat(bad.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray();
+            Assert.True(MachineRequest.Parse(arguments) is null, "accepted: " + bad);
+        }
+
+        Assert.True(MachineRequest.Parse(["set", FastStartup, "on"]) is null, "accepted without the switch");
+        Assert.True(MachineRequest.Parse(MachineRequest.Restore([FastStartup]).ToArguments()) is { Action: MachineAction.Restore });
+    }
+
+    [Test]
+    public void The_helper_refuses_a_history_with_foreign_values()
+    {
+        var document = new BackupDocument();
+        document.History.Add(new ChangeEntry
+        {
+            TweakId = FastStartup,
+            Before = [RegistryValueBackup.From(@"SOFTWARE\Evil", "Run", RegistryData.Text("evil.exe"))]
+        });
+        var journal = new ChangeJournal(_registry, RegistryRoot.LocalMachine, document, _ => { });
+        Assert.Equal(MachineResult.StorageNotTrusted, MachineTweakHost.Run(MachineRequest.Restore([FastStartup]), journal, () => true));
+        Assert.False(_registry.KeyExists(RegistryRoot.LocalMachine, @"SOFTWARE\Evil"));
+    }
+
+    [Test]
+    public void Without_a_restore_point_nothing_changes()
+    {
+        var journal = new ChangeJournal(_registry, RegistryRoot.LocalMachine, new BackupDocument(), _ => { });
+        Assert.Equal(MachineResult.RestorePointFailed,
+            MachineTweakHost.Run(MachineRequest.Set(FastStartup, true, true), journal, () => false));
+        Assert.Equal(string.Empty, _registry.Dump());
+    }
+
+    public void Dispose() => _folder.Dispose();
+}

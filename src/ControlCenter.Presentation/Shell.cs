@@ -23,6 +23,7 @@ public sealed class Shell : ObservableObject
         Monitors = new MonitorsViewModel(this);
         Cleaner = new CleanerViewModel(this);
         Startup = new StartupViewModel(this);
+        History = new HistoryViewModel(this);
         Tweaks = new TweaksViewModel(this);
         Hardware = new HardwareViewModel(this);
         Settings = new SettingsViewModel(this);
@@ -37,7 +38,8 @@ public sealed class Shell : ObservableObject
             Startup,
             Cleaner,
             new NetworkViewModel(this),
-            Tweaks
+            Tweaks,
+            History
         };
 
         _current = Dashboard;
@@ -78,6 +80,8 @@ public sealed class Shell : ObservableObject
     public StartupViewModel Startup { get; }
 
     public TweaksViewModel Tweaks { get; }
+
+    public HistoryViewModel History { get; }
 
     public SettingsViewModel Settings { get; }
 

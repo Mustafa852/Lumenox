@@ -22,6 +22,7 @@ public sealed class TweakItem : ObservableObject
     public required string Title { get; init; }
     public required string Description { get; init; }
     public bool NeedsSignOut => Definition.NeedsSignOut;
+    public bool NeedsAdministrator => Definition.RequiresAdministrator;
 
     public bool HasBackup
     {
@@ -64,7 +65,7 @@ public sealed class TweaksViewModel : PageViewModel
 
     public TweaksViewModel(Shell shell) : base(shell, "Tweaks", "Options24")
     {
-        RestoreAllCommand = Command(RestoreAllAsync);
+        RestoreAllCommand = Command(Shell.History.RestoreAllAsync);
         HighPerformanceCommand = Command(() => ActivateWellKnownAsync(WellKnownPowerPlan.HighPerformance, "Power.ConfirmHigh"));
         UltimateCommand = Command(() => ActivateWellKnownAsync(WellKnownPowerPlan.UltimatePerformance, "Power.ConfirmUltimate"));
     }
@@ -100,6 +101,7 @@ public sealed class TweaksViewModel : PageViewModel
             Build();
         }
 
+        Services.Tweaks.Refresh();
         ReflectState();
         await LoadPowerPlansAsync();
     }
@@ -148,18 +150,26 @@ public sealed class TweaksViewModel : PageViewModel
     {
         try
         {
-            if (await ConfirmChangeAsync(T.Format(enabled ? "Tweaks.ConfirmOn" : "Tweaks.ConfirmOff", item.Title, item.Description)))
+            var id = item.Definition.Id;
+            var confirmed = await Shell.History.IsForeignAsync(id)
+                ? await Shell.History.ConfirmForeignAsync(id)
+                : await ConfirmChangeAsync(T.Format(enabled ? "Tweaks.ConfirmOn" : "Tweaks.ConfirmOff", item.Title, item.Description));
+            if (confirmed)
             {
-                await Services.Tweaks.SetAsync(item.Definition.Id, enabled);
-                if (item.NeedsSignOut)
+                var restorePoint = item.NeedsAdministrator && Services.Settings.Current.CreateRestorePoint;
+                if (restorePoint)
                 {
-                    Shell.Toasts.Info(T["Tweaks.SignOutNeeded"]);
+                    Shell.Toasts.Info(T["Tweaks.RestorePointWait"]);
                 }
-                else
-                {
-                    Shell.Toasts.Success(T.Format(enabled ? "Tweaks.Applied" : "Tweaks.Removed", item.Title));
-                }
+
+                var change = await Services.Tweaks.SetAsync(id, enabled, restorePoint);
+                var message = T.Format(enabled ? "Tweaks.Applied" : "Tweaks.Removed", item.Title);
+                Shell.History.Announce(item.NeedsSignOut ? message + " " + T["Tweaks.SignOutNeeded"] : message, change);
             }
+        }
+        catch (ElevationDeclinedException exception)
+        {
+            Shell.Toasts.Info(exception.Message);
         }
         catch (Exception exception)
         {
@@ -183,8 +193,7 @@ public sealed class TweaksViewModel : PageViewModel
             return;
         }
 
-        await Services.Tweaks.ActivatePowerPlanAsync(plan.Id);
-        Shell.Toasts.Success(T["Power.Activated"]);
+        Shell.History.Announce(T["Power.Activated"], await Services.Tweaks.ActivatePowerPlanAsync(plan.Id));
         await LoadPowerPlansAsync();
         Raise(nameof(HasAnyBackup));
     }
@@ -196,30 +205,8 @@ public sealed class TweaksViewModel : PageViewModel
             return;
         }
 
-        await Services.Tweaks.ActivatePowerPlanAsync(plan);
-        Shell.Toasts.Success(T["Power.Activated"]);
+        Shell.History.Announce(T["Power.Activated"], await Services.Tweaks.ActivatePowerPlanAsync(plan));
         await LoadPowerPlansAsync();
         Raise(nameof(HasAnyBackup));
-    }
-
-    private async Task RestoreAllAsync()
-    {
-        if (!await Shell.Dialog.ConfirmAsync(T["Tweaks.RestoreAll"], T["Tweaks.RestoreAllMessage"]))
-        {
-            return;
-        }
-
-        var failures = await Services.Tweaks.RestoreAllAsync();
-        if (failures.Count == 0)
-        {
-            Shell.Toasts.Success(T["Tweaks.Restored"]);
-        }
-        else
-        {
-            Shell.Toasts.Error(string.Join('\n', failures));
-        }
-
-        ReflectState();
-        await LoadPowerPlansAsync();
     }
 }

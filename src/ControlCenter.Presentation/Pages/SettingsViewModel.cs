@@ -133,6 +133,16 @@ public sealed class SettingsViewModel : PageViewModel
         }
     }
 
+    public bool CreateRestorePoint
+    {
+        get => Settings.CreateRestorePoint;
+        set
+        {
+            Settings.CreateRestorePoint = value;
+            Persist();
+        }
+    }
+
     public override void OnLanguageChanged()
     {
         Build();

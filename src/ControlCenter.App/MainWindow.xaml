@@ -111,6 +111,10 @@
                         <DockPanel>
                             <ui:SymbolIcon x:Name="Glyph" DockPanel.Dock="Left" Symbol="{Binding Icon, Converter={StaticResource Icon}}"
                                            FontSize="20" Margin="0,0,10,0" VerticalAlignment="Top" Foreground="{DynamicResource App.Accent}" />
+                            <Button DockPanel.Dock="Right" Content="{Binding ActionText}" Command="{Binding ActionCommand}"
+                                    Style="{StaticResource Button.Ghost}" Foreground="{DynamicResource App.Accent}" FontWeight="SemiBold"
+                                    Margin="10,-4,-4,-4" VerticalAlignment="Center"
+                                    Visibility="{Binding HasAction, Converter={StaticResource Visible}}" />
                             <TextBlock Text="{Binding Message}" Style="{StaticResource Text.Body}" />
                         </DockPanel>
                     </Border>

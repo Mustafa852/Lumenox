@@ -2,7 +2,10 @@ using ControlCenter.Core.Abstractions;
 
 namespace ControlCenter.Core.Tweaks;
 
-/// <summary>Every customization Lumenox offers. All registry values are current-user only.</summary>
+/// <summary>
+/// Every customization Lumenox offers. Values belong to the current user unless the definition says
+/// <see cref="TweakDefinition.RequiresAdministrator"/>; the elevated helper accepts nothing else.
+/// </summary>
 public static class TweakCatalog
 {
     public const string AcrylicId = "taskbar-acrylic";
@@ -122,8 +125,15 @@ public static class TweakCatalog
         new("fast-menus", TweakCategory.Input, "Flash24",
         [
             Text(@"Control Panel\Desktop", "MenuShowDelay", "50", "400")
-        ]) { NeedsSignOut = true, NotifiesShell = false }
+        ]) { NeedsSignOut = true, NotifiesShell = false },
+        new("fast-startup-off", TweakCategory.System, "Power24",
+        [
+            Number(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0, 1)
+        ]) { RequiresAdministrator = true, NotifiesShell = false }
     ];
+
+    public static TweakDefinition? Find(string id) =>
+        All.FirstOrDefault(tweak => tweak.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     private static RegistryChange Number(string key, string name, int value, int windowsDefault) =>
         new(key, name, RegistryData.DWord(value), RegistryData.DWord(windowsDefault));

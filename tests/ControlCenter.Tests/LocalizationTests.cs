@@ -9,7 +9,7 @@ namespace ControlCenter.Tests;
 internal sealed class LocalizationTests
 {
     private static readonly Regex Literal = new(
-        "\"((?:App|Nav|Subtitle|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|Settings|Update|Tray|Error)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
+        "\"((?:App|Nav|Subtitle|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
         RegexOptions.Compiled);
 
     private static readonly Regex Markup = new(@"\{app:T ([A-Za-z0-9.]+)\}", RegexOptions.Compiled);
@@ -70,7 +70,7 @@ internal sealed class LocalizationTests
         keys.AddRange(new[] { "Temperature", "Load", "Fan", "Clock", "Power" }.Select(name => "Sensor." + name));
         keys.AddRange(new[] { "Game", "Night", "Standard", "Custom" }.Select(name => "Monitors.Profile." + name));
         keys.AddRange(SettingsViewModel.Accents.Select(accent => "Settings.Accent." + accent.Id));
-        foreach (var page in new[] { "Dashboard", "Monitors", "Hardware", "Processes", "Startup", "Cleaner", "Network", "Tweaks", "Settings" })
+        foreach (var page in new[] { "Dashboard", "Monitors", "Hardware", "Processes", "Startup", "Cleaner", "Network", "Tweaks", "History", "Settings" })
         {
             keys.Add("Nav." + page);
             keys.Add("Subtitle." + page);

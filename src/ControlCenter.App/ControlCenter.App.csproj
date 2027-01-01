@@ -12,6 +12,7 @@
     <ApplicationIcon>..\..\assets\brand\Lumenox.ico</ApplicationIcon>
     <RootNamespace>ControlCenter.App</RootNamespace>
     <AssemblyName>Lumenox</AssemblyName>
+    <StartupObject>ControlCenter.App.Program</StartupObject>
     <Version>2.1.0</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>

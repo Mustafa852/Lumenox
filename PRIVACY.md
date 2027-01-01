@@ -12,6 +12,6 @@ GitHub and the pinged services can see ordinary connection metadata, such as you
 
 ## Data on your computer
 
-Settings, the backups of changed Windows values and a small error log are stored under `%AppData%\Lumenox`. Downloaded updates are kept under `%LocalAppData%\Lumenox` until they are installed. A hardware report is written only where you choose to save it.
+Settings, the history of changed Windows values with their old values, and a small error log are stored under `%AppData%\Lumenox`. The history of settings that apply to the whole computer is stored under `%ProgramData%\Lumenox`, which every user of the computer can read and only administrators can change. Uninstalling Lumenox leaves both folders in place so changes can still be undone after installing it again. Downloaded updates are kept under `%LocalAppData%\Lumenox` until they are installed. A hardware report is written only where you choose to save it.
 
 Source code and releases: [github.com/Mustafa852/Lumenox](https://github.com/Mustafa852/Lumenox).

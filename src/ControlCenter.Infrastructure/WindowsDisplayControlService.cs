@@ -37,8 +37,8 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
     public Task SetFeatureAsync(string deviceId, byte featureCode, int value, CancellationToken cancellationToken = default) =>
         Task.Run(() => SetFeature(deviceId, featureCode, value), cancellationToken);
 
-    public Task SetRefreshRateAsync(string deviceId, int value, CancellationToken cancellationToken = default) =>
-        Task.Run(() => SetRefreshRate(deviceId, value), cancellationToken);
+    public Task SetRefreshRateAsync(string deviceId, int value, bool permanent, CancellationToken cancellationToken = default) =>
+        Task.Run(() => SetRefreshRate(deviceId, value, permanent), cancellationToken);
 
     public Task SetHdrEnabledAsync(string deviceId, bool enabled, CancellationToken cancellationToken = default) =>
         Task.Run(() => SetHdrEnabled(deviceId, enabled), cancellationToken);
@@ -322,7 +322,7 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
         return rates.ToArray();
     }
 
-    private static void SetRefreshRate(string deviceId, int value)
+    private static void SetRefreshRate(string deviceId, int value, bool permanent)
     {
         var current = GetCurrentMode(deviceId) ?? throw new InvalidOperationException(Localizer.Instance["Error.DisplayRead"]);
         var rates = GetSupportedRefreshRates(deviceId, current.PelsWidth, current.PelsHeight);
@@ -337,7 +337,7 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
         var result = ChangeDisplaySettingsEx(deviceId, ref test, IntPtr.Zero, CdsTest, IntPtr.Zero);
         if (result == 0)
         {
-            result = ChangeDisplaySettingsEx(deviceId, ref current, IntPtr.Zero, CdsUpdateRegistry, IntPtr.Zero);
+            result = ChangeDisplaySettingsEx(deviceId, ref current, IntPtr.Zero, permanent ? CdsUpdateRegistry : 0, IntPtr.Zero);
         }
 
         if (result != 0)

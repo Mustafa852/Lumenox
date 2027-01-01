@@ -15,12 +15,16 @@ internal sealed class TweakTests : IDisposable
     private readonly FakePower _power = new();
     private readonly FakeNotifier _notifier = new();
 
-    private TweakEngine Engine(int build = 22631) => new(_registry, _taskbar, _power, _notifier, _folder.Path, build);
+    private readonly FakeMachine _machine;
+
+    public TweakTests() => _machine = new FakeMachine(_registry);
+
+    private TweakEngine Engine(int build = 22631) => new(_registry, _taskbar, _power, _notifier, _machine, _folder.Path, build);
 
     private static TweakDefinition Tweak(string id) => TweakCatalog.All.Single(tweak => tweak.Id == id);
 
     [Test]
-    public void Tweak_ids_are_unique_and_only_touch_the_current_user()
+    public void Tweak_ids_are_unique_and_paths_name_no_root()
     {
         Assert.Equal(TweakCatalog.All.Count, TweakCatalog.All.Select(tweak => tweak.Id).Distinct().Count());
         Assert.True(TweakCatalog.All.All(tweak => tweak.Changes.All(change =>

@@ -23,8 +23,26 @@ internal sealed class FakeRegistry : IRegistryStore
     public IReadOnlyList<string> ValueNames(RegistryRoot root, string keyPath) =>
         _keys.TryGetValue(Path(root, keyPath), out var values) ? values.Keys.ToArray() : [];
 
+    /// <summary>Lets this many writes through and then fails, like a value Windows protects.</summary>
+    public int? WritesBeforeFailure { get; set; }
+
+    /// <summary>Everything in it, to compare two moments.</summary>
+    public string Dump() => string.Join('\n', _keys.OrderBy(key => key.Key, StringComparer.Ordinal).Select(key =>
+        $"{key.Key}: {string.Join(", ", key.Value.OrderBy(value => value.Key, StringComparer.Ordinal).Select(value => $"{value.Key}={value.Value.Data}"))}"));
+
     public void Write(RegistryRoot root, string keyPath, string valueName, RegistryData data)
     {
+        if (WritesBeforeFailure is { } left)
+        {
+            if (left == 0)
+            {
+                WritesBeforeFailure = null;
+                throw new UnauthorizedAccessException("protected value");
+            }
+
+            WritesBeforeFailure = left - 1;
+        }
+
         if (!_keys.TryGetValue(Path(root, keyPath), out var values))
         {
             _keys[Path(root, keyPath)] = values = new Dictionary<string, RegistryData>(StringComparer.OrdinalIgnoreCase);
@@ -45,6 +63,32 @@ internal sealed class FakeRegistry : IRegistryStore
 
     public int? Number(string keyPath, string valueName) =>
         Read(RegistryRoot.CurrentUser, keyPath, valueName)?.Data as int?;
+}
+
+/// <summary>Runs the helper's own code without the permission prompt. Requests pass through their text form.</summary>
+internal sealed class FakeMachine(FakeRegistry registry) : IMachineTweaks
+{
+    private string _stored = "{}";
+
+    public MachineResult? Answer { get; set; }
+    public int RestorePoints { get; private set; }
+
+    public BackupDocument Read() => JsonSerializer.Deserialize<BackupDocument>(_stored)!;
+
+    public Task<MachineResult> RunAsync(MachineRequest request, CancellationToken cancellationToken = default)
+    {
+        if (Answer is { } answer)
+        {
+            return Task.FromResult(answer);
+        }
+
+        var journal = new ChangeJournal(registry, RegistryRoot.LocalMachine, Read(), document => _stored = JsonSerializer.Serialize(document));
+        return Task.FromResult(MachineTweakHost.Run(MachineRequest.Parse(request.ToArguments())!, journal, () =>
+        {
+            RestorePoints++;
+            return true;
+        }));
+    }
 }
 
 internal sealed class FakeTaskbar : ITaskbarEffectService
@@ -77,7 +121,8 @@ internal sealed class FakePower : IPowerPlanService
         Task.FromResult<IReadOnlyList<PowerPlan>>(
         [
             new PowerPlan("balanced", "Balanced", Active == "balanced"),
-            new PowerPlan("fast", "High performance", Active == "fast")
+            new PowerPlan("fast", "High performance", Active == "fast"),
+            new PowerPlan("third", "Made by another program", Active == "third")
         ]);
 
     public Task ActivateAsync(string planId, CancellationToken cancellationToken = default)
@@ -259,9 +304,20 @@ internal sealed class FakeDisplays : IDisplayControlService
 
     public Task SetFeatureAsync(string deviceId, byte featureCode, int value, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    public Task SetRefreshRateAsync(string deviceId, int value, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public List<(int Value, bool Permanent)> RefreshRates { get; } = new();
+    public List<bool> Hdr { get; } = new();
 
-    public Task SetHdrEnabledAsync(string deviceId, bool enabled, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task SetRefreshRateAsync(string deviceId, int value, bool permanent, CancellationToken cancellationToken = default)
+    {
+        RefreshRates.Add((value, permanent));
+        return Task.CompletedTask;
+    }
+
+    public Task SetHdrEnabledAsync(string deviceId, bool enabled, CancellationToken cancellationToken = default)
+    {
+        Hdr.Add(enabled);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeProcesses : IProcessService

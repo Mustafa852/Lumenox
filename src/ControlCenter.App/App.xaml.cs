@@ -156,7 +156,7 @@ public partial class App : Application
             Power = power,
             Shell = new ShellService(RequestExit),
             Appearance = _appearance,
-            Tweaks = new TweakEngine(registry, _taskbar, power, new ShellNotifier(), _dataDirectory, build),
+            Tweaks = new TweakEngine(registry, _taskbar, power, new ShellNotifier(), new MachineTweakClient(executable), _dataDirectory, build),
             Startup = new StartupManager(
                 registry,
                 Environment.GetFolderPath(Environment.SpecialFolder.Startup),
@@ -309,6 +309,12 @@ public partial class App : Application
             foreach (var page in pages)
             {
                 await shell.NavigateAsync(page);
+                if (page == shell.History)
+                {
+                    // A message with a button is otherwise never drawn here.
+                    shell.History.Announce(shell.Services.Text["Power.Activated"], new ChangeEntry());
+                }
+
                 for (var i = 0; i < 2; i++)
                 {
                     await Task.Delay(900);
@@ -316,6 +322,14 @@ public partial class App : Application
                 }
 
                 Capture(Path.Combine(folder, $"{theme}-{page.Key}.png"));
+                if (page == shell.Tweaks)
+                {
+                    // Far down the page, so it is searched for.
+                    shell.Tweaks.Search = shell.Services.Text["Tweak.fast-startup-off.Title"];
+                    await Task.Delay(300);
+                    Capture(Path.Combine(folder, $"{theme}-{page.Key}-administrator.png"));
+                    shell.Tweaks.Search = string.Empty;
+                }
             }
         }
 

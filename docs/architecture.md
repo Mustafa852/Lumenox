@@ -14,12 +14,27 @@ App ──► Presentation ──► Core ◄── Infrastructure
 
 ## Changing the system
 
-1. Capture the current value and save it to `windows-tweak-backup.json` before the first write. The first backup wins.
-2. Ask for confirmation in the window.
-3. Apply one narrowly scoped change.
-4. Offer restoration from the saved value and report failures without claiming success.
+1. Ask for confirmation in the window. If something else changed the value since Lumenox did, say so and ask even when confirmations are off.
+2. `ChangeJournal` appends an entry with the current and the new value to `windows-tweak-backup.json` before the first write.
+3. Apply one narrowly scoped change, then mark the entry complete. A refused write is rolled back. An entry that never became complete can still be undone.
+4. Every entry has an undo on the History page. Undone entries stay visible; the newest 200 are kept.
 
-A damaged backup file is renamed, never overwritten. The app runs unelevated; elevation is an explicit button.
+Changes of one setting are undone newest first. Two settings may share a value: undoing the older one hands its original to the newer one instead of overwriting a value that is in use.
+
+A damaged backup file is renamed, never overwritten. A file written by version 2 is imported and kept as `windows-tweak-backup.json.v2`. Start-up switches and display settings are not part of the history.
+
+A refresh rate or HDR change goes back after 15 seconds unless it is confirmed. A new refresh rate is saved in Windows only after that.
+
+## Settings of the whole computer
+
+The window never runs elevated for these. For one request it starts `Lumenox.exe --machine-helper …` through the Windows permission prompt; that process leaves in `Program.Main` before any interface loads.
+
+- A `MachineRequest` holds an id from `TweakCatalog` or a history entry id, never a registry path or value. Anything else is refused.
+- The history is `%ProgramData%\Lumenox\machine-tweaks.json`. `ProtectedFolder` makes the folder writable for administrators only. A folder that already exists without that protection is renamed and not read.
+- A history entry with a value that is not in the catalog stops the helper.
+- A restore point is optional. If it was asked for and cannot be made, nothing is changed.
+
+Known limit: Lumenox installs per user, so a program already running as that user could replace `Lumenox.exe` itself before the permission prompt appears. The prompt shows the publisher only once releases are signed.
 
 ## Updating
 

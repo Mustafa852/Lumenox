@@ -9,7 +9,8 @@ public enum TweakCategory
     Explorer,
     Privacy,
     Gaming,
-    Input
+    Input,
+    System
 }
 
 public enum TweakKind
@@ -40,4 +41,9 @@ public sealed record TweakDefinition(
     public bool NotifiesShell { get; init; } = true;
     public bool NeedsSignOut { get; init; }
     public bool UpdatesMouse { get; init; }
+
+    /// <summary>Applies to every user of the computer, so Windows asks for permission each time.</summary>
+    public bool RequiresAdministrator { get; init; }
+
+    public RegistryRoot Root => RequiresAdministrator ? RegistryRoot.LocalMachine : RegistryRoot.CurrentUser;
 }
