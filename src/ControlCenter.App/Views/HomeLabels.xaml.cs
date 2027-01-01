@@ -24,11 +24,14 @@ public partial class HomeLabels : System.Windows.Controls.UserControl
 
     private readonly List<(Button Label, Polyline Line, Ellipse End)> _labels = [];
     private Stage? _stage;
+    private Func<Rect> _taken = () => Rect.Empty;
 
     public HomeLabels() => InitializeComponent();
 
-    public void Attach(Stage stage, DashboardViewModel page)
+    /// <param name="taken">The part of the window the list of the page fills.</param>
+    public void Attach(Stage stage, DashboardViewModel page, Func<Rect> taken)
     {
+        _taken = taken;
         _stage = stage;
         foreach (var (part, _, _) in Places)
         {
@@ -79,6 +82,7 @@ public partial class HomeLabels : System.Windows.Controls.UserControl
         }
 
         var unit = _stage!.Unit;
+        var list = _taken();
         for (var i = 0; i < Places.Length; i++)
         {
             var (part, x, y) = Places[i];
@@ -88,6 +92,12 @@ public partial class HomeLabels : System.Windows.Controls.UserControl
             // The button has some padding around its text.
             var left = Math.Clamp(at.X + x * unit - 8, 0, Math.Max(0, ActualWidth - label.ActualWidth - 8));
             var top = Math.Clamp(at.Y + y * unit - 6, 0, Math.Max(0, ActualHeight - label.ActualHeight - 8));
+            if (new Rect(left, top, label.ActualWidth, label.ActualHeight).IntersectsWith(list))
+            {
+                // In a small window it moves up, above the list.
+                top = Math.Max(0, list.Top - label.ActualHeight - 8);
+            }
+
             Canvas.SetLeft(label, left);
             Canvas.SetTop(label, top);
             var start = new Point(isLeft ? left + label.ActualWidth + 2 : left - 2, top + 24);

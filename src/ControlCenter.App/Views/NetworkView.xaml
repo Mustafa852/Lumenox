@@ -102,7 +102,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}">
+            <Border Tag="SpeedTest" Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="{app:T Network.SpeedStart}" Command="{Binding SpeedCommand}" Style="{StaticResource Button.Base}"
@@ -136,7 +136,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}">
+            <Border Tag="Dns.Title" Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Margin="14,0,0,0">
@@ -179,7 +179,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Visibility="{Binding HasConnections, Converter={StaticResource Visible}}">
+            <Border Tag="Programs" Style="{StaticResource Card}" Visibility="{Binding HasConnections, Converter={StaticResource Visible}}">
                 <StackPanel>
                     <TextBlock Text="{app:T Network.Programs}" Style="{StaticResource Text.Heading}" />
                     <TextBlock Text="{app:T Network.ProgramsBody}" Style="{StaticResource Text.Muted}" Margin="0,0,0,8" />

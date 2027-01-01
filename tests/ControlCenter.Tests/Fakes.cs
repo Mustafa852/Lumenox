@@ -556,7 +556,7 @@ internal sealed class FakeInstaller : ISoftwareInstaller
     public Task<IReadOnlySet<string>> FindOpenAsync(IReadOnlyList<UpdateChoice> choices, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlySet<string>>(Open);
 
-    public Task<UpdateResult> InstallAsUserAsync(string id)
+    public Task<UpdateResult> InstallAsUserAsync(string id, Action<UpdateResult> report)
     {
         Before?.Invoke();
         AsUser.Add(id);

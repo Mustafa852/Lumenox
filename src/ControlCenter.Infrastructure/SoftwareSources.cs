@@ -41,15 +41,22 @@ public sealed class WingetPrograms : IProgramUpdates
 {
     public async Task<IReadOnlyList<ProgramUpdate>> ListAsync(CancellationToken cancellationToken = default)
     {
-        var all = await ListAsync([], cancellationToken);
-        if (all.Count == 0)
+        // Both lists at once: each takes winget several seconds.
+        var machine = ListAsync(["--scope", "machine"], cancellationToken);
+        IReadOnlyList<ProgramUpdate> all;
+        try
         {
-            return all;
+            all = await ListAsync([], cancellationToken);
+        }
+        catch
+        {
+            _ = machine.ContinueWith(task => task.Exception, TaskScheduler.Default);
+            throw;
         }
 
         try
         {
-            var everyone = (await ListAsync(["--scope", "machine"], cancellationToken)).Select(program => program.Id)
+            var everyone = (await machine).Select(program => program.Id)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             return all.Select(program => program with { MachineWide = everyone.Contains(program.Id) }).ToArray();
         }

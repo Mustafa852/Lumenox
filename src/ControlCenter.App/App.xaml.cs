@@ -399,7 +399,7 @@ public partial class App : Application
         Capture(Path.Combine(folder, $"{theme}-Computer.Updates.png"));
         updates.Report("a.a", new UpdateResult(UpdateOutcome.Done));
         updates.Report("b.b", new UpdateResult(UpdateOutcome.InUse));
-        updates.Report("c.c", new UpdateResult(UpdateOutcome.Installing));
+        updates.Report("c.c", new UpdateResult(UpdateOutcome.Downloading, Bytes: 48_000_000));
         updates.Report("d.d", new UpdateResult(UpdateOutcome.Waiting));
         await Task.Delay(400);
         Capture(Path.Combine(folder, $"{theme}-Computer.Updates.Running.png"));
@@ -555,6 +555,15 @@ public partial class App : Application
                 if (page == shell.Computer)
                 {
                     await CaptureUpdatesAsync(folder, theme);
+                }
+
+                if (page == shell.Dashboard)
+                {
+                    shell.Search.OpenCommand.Execute(null);
+                    shell.Search.Typed = "dis";
+                    await Task.Delay(200);
+                    Capture(Path.Combine(folder, $"{theme}-search.png"));
+                    shell.Search.CloseCommand.Execute(null);
                 }
 
                 if (page == shell.Repair && !shell.Repair.HasFine)

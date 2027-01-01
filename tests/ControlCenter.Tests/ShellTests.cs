@@ -434,6 +434,39 @@ internal sealed class ShellTests : IDisposable
     }
 
     [Test]
+    public async Task Search_finds_settings_and_tools_without_special_letters()
+    {
+        var shell = Build();
+        shell.Search.OpenCommand.Execute(null);
+        Assert.True(shell.Search.IsOpen && !shell.IsContentEnabled);
+        shell.Search.Typed = "yazici kuyrugu";
+        Assert.Equal(shell.Services.Text["Repair.Tool.print-queue.Title"], shell.Search.Selected!.Title);
+        await shell.Search.RunCommand.ExecuteAsync();
+        Assert.True(ReferenceEquals(shell.Repair, shell.Current) && !shell.Search.IsOpen);
+        Assert.True(shell.Repair.Groups.SelectMany(group => group.Tools).Single(tool => tool.Tool.Id == RepairTools.PrintQueue).IsOpen);
+
+        shell.Search.OpenCommand.Execute(null);
+        shell.Search.Typed = "qqqq";
+        Assert.True(shell.Search.NoMatch && shell.Search.Selected is null);
+
+        foreach (var letter in "aeiournslt")
+        {
+            shell.Search.Typed = letter.ToString();
+            foreach (var item in shell.Search.Results)
+            {
+                // A missing text would show its key.
+                Assert.False(new[] { item.Title, item.Place, item.Body }.Any(text => text.Contains('.') && !text.Contains(' ')), item.Title + item.Body);
+            }
+        }
+
+        // A page comes before a setting that only mentions the word.
+        shell.Search.Typed = "onarim";
+        Assert.True(shell.Search.Results[0].Title == shell.Repair.Title);
+        shell.Search.Move(-1);
+        Assert.Equal(shell.Search.Results[0], shell.Search.Selected);
+    }
+
+    [Test]
     public async Task Another_dns_server_can_be_chosen_and_taken_back()
     {
         const string key = @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\" + FakeProbe.Card;

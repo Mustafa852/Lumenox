@@ -321,7 +321,7 @@ public sealed class NetworkViewModel : PageViewModel
         var fine = _verdict is NetworkVerdict.Good or NetworkVerdict.Slow;
         StationItem Item(string key, LinkQuality? quality, bool mayBeSilent) => quality is not { Answered: true }
             ? new StationItem(T["Network.Station." + key], T[mayBeSilent ? "Network.Silent" : "Network.Station." + key + "Body"], "—", "—", "—", mayBeSilent)
-            : new StationItem(T["Network.Station." + key], T["Network.Station." + key + "Body"], Milliseconds(quality.Average), Milliseconds(quality.Jitter),
+            : new StationItem(T["Network.Station." + key], T[mayBeSilent && fine && quality.LossPercent >= NetworkCheck.BadLoss ? "Network.Busy" : "Network.Station." + key + "Body"], Milliseconds(quality.Average), Milliseconds(quality.Jitter),
                 T.Format("Network.LossOf", quality.Sent - quality.Received, quality.Sent),
                 fine || quality.LossPercent < NetworkCheck.BadLoss && quality.Jitter < NetworkCheck.UnsteadyJitter);
 

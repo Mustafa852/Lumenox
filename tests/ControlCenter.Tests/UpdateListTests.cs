@@ -113,6 +113,43 @@ internal sealed class UpdateListTests
     }
 
     [Test]
+    public async Task Several_updates_download_at_once_and_a_blocked_one_is_tried_again_alone()
+    {
+        var (running, most, tries, order) = (0, 0, 0, new List<(string, UpdateOutcome)>());
+        await UpdateQueue.RunAsync(["a", "b", "c", "d", "e", "f"], 3, () => false, async (id, _) =>
+        {
+            most = Math.Max(most, Interlocked.Increment(ref running));
+            await Task.Delay(20);
+            var alone = Interlocked.Decrement(ref running) == 0;
+            return id switch
+            {
+                "b" when ++tries == 1 => new UpdateResult(UpdateOutcome.Busy),
+                "b" => new UpdateResult(alone ? UpdateOutcome.Done : UpdateOutcome.Failed),
+                "c" => throw new InvalidOperationException(),
+                _ => new UpdateResult(UpdateOutcome.Done)
+            };
+        }, (id, result) =>
+        {
+            lock (order)
+            {
+                order.Add((id, result.Outcome));
+            }
+        });
+        Assert.Equal(3, most);
+        Assert.Equal(("b", UpdateOutcome.Done), order[^1]);
+        Assert.Equal(1, order.Count(entry => entry.Item2 == UpdateOutcome.Failed));
+
+        // After a stop nothing new begins.
+        var begun = 0;
+        await UpdateQueue.RunAsync(["a", "b", "c"], 2, () => begun > 0, (_, _) =>
+        {
+            begun++;
+            return Task.FromResult(new UpdateResult(UpdateOutcome.Done));
+        }, (_, _) => { });
+        Assert.Equal(1, begun);
+    }
+
+    [Test]
     public void Exit_codes_of_winget_are_told_apart()
     {
         foreach (var (code, outcome) in new[]

@@ -33,7 +33,17 @@ public sealed class Shell : ObservableObject
         Processes = new ProcessesViewModel(this);
         Network = new NetworkViewModel(this);
         Welcome = new WelcomeViewModel(this);
-        Welcome.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
+        Search = new SearchViewModel(this);
+        Search.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
+        Welcome.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(WelcomeViewModel.IsOpen))
+            {
+                Stage.Scene = Scene;
+                Raise(nameof(Scene));
+                Raise(nameof(IsContentEnabled));
+            }
+        };
 
         Groups =
         [
@@ -70,8 +80,15 @@ public sealed class Shell : ObservableObject
 
     public WelcomeViewModel Welcome { get; }
 
+    public SearchViewModel Search { get; }
+
+    /// <summary>Something on the open page should be scrolled into view: a row, or the name of a part of the page.</summary>
+    public event Action<object>? Pointed;
+
+    public void Point(object target) => Pointed?.Invoke(target);
+
     /// <summary>Keyboard focus stays out of the page while a question or the welcome is open.</summary>
-    public bool IsContentEnabled => !Dialog.IsOpen && !Welcome.IsOpen;
+    public bool IsContentEnabled => !Dialog.IsOpen && !Welcome.IsOpen && !Search.IsOpen;
 
     public ToastViewModel Toasts { get; }
 
@@ -103,6 +120,9 @@ public sealed class Shell : ObservableObject
 
     /// <summary>What the computer drawn behind the pages shows.</summary>
     public StageState Stage { get; } = new();
+
+    /// <summary>The welcome looks the computer over, so it stands beside it as it does for a check.</summary>
+    public StageScene Scene => Welcome.IsOpen ? StageScene.Repair : Current.Scene;
 
     public HistoryViewModel History { get; }
 
@@ -146,7 +166,7 @@ public sealed class Shell : ObservableObject
             Current.IsSelected = false;
             page.IsSelected = true;
             Current = page;
-            Stage.Scene = page.Scene;
+            Stage.Scene = Scene;
         }
 
         await ActivateCurrentAsync();

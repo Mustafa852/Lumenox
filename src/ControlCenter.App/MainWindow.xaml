@@ -41,6 +41,15 @@
         <views:HomeLabels x:Name="Labels" Grid.RowSpan="2" />
 
         <Grid Grid.RowSpan="2" IsEnabled="{Binding IsContentEnabled}">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Welcome.IsOpen}" Value="True">
+                            <Setter Property="Visibility" Value="Hidden" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="204" />
                 <ColumnDefinition Width="*" />
@@ -53,6 +62,15 @@
                            RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="Lumenox" />
                     <TextBlock Text="Lumenox" Style="{StaticResource Text.Heading}" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
+
+                <Button DockPanel.Dock="Top" Command="{Binding Search.OpenCommand}" Style="{StaticResource Button.Base}" HorizontalContentAlignment="Stretch" Padding="11,8"
+                        Margin="0,0,0,12" AutomationProperties.Name="{app:T Common.Search}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="Ctrl K" Style="{StaticResource Text.Muted}" FontSize="12" VerticalAlignment="Center" />
+                        <ui:SymbolIcon Symbol="Search24" FontSize="17" Margin="0,0,12,0" />
+                        <TextBlock Text="{app:T Search.Button}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Button>
 
                 <DockPanel DockPanel.Dock="Bottom" Margin="11,8,0,0">
                     <Button DockPanel.Dock="Right" Content="{Binding LanguageButtonText}" Command="{Binding ToggleLanguageCommand}"
@@ -132,11 +150,11 @@
             </DockPanel>
         </Grid>
 
-        <ui:TitleBar Grid.Row="0" Title="" />
-
         <!-- First start. The title bar stays usable. -->
-        <views:WelcomeView Grid.Row="1" DataContext="{Binding Welcome}"
+        <views:WelcomeView x:Name="Greeting" Grid.RowSpan="2" DataContext="{Binding Welcome}"
                            Visibility="{Binding IsOpen, Converter={StaticResource Visible}}" />
+
+        <ui:TitleBar Grid.Row="0" Title="" />
 
         <!-- Toasts -->
         <ItemsControl Grid.Row="1" ItemsSource="{Binding Toasts.Items}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -180,6 +198,8 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <views:SearchView Grid.RowSpan="2" DataContext="{Binding Search}" Visibility="{Binding IsOpen, Converter={StaticResource Visible}}" />
 
         <!-- Start-up update countdown -->
         <Grid Grid.RowSpan="2" Background="{DynamicResource App.Overlay}"

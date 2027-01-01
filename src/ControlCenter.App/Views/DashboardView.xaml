@@ -16,7 +16,7 @@
             </StackPanel>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" VerticalAlignment="Bottom">
-            <ItemsControl ItemsSource="{Binding Findings}" Focusable="False">
+            <ItemsControl Tag="Findings" ItemsSource="{Binding Findings}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border app:Motion.Row="True" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0" Padding="0,12">

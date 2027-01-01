@@ -12,9 +12,11 @@ Lumenox reads hardware, display, process, network adapter and startup informatio
   - winget: Windows' package manager downloads Microsoft's public list and compares it with your programs on your computer.
 
   Turn it off again under Settings → Look for newer versions online.
-- **Latency test.** Only when you press the button on the Network page, Lumenox pings `1.1.1.1`, `8.8.8.8` and `github.com`.
+- **Connection check.** Only when you press the button on the Network page, or while *Watch the delay* is on, Lumenox pings `1.1.1.1`, your own modem and the first stop of your provider. If nothing answers it opens a connection to `speed.cloudflare.com` to see whether the internet works at all.
+- **Speed test.** Only when you press *Measure speed*. It downloads from and uploads random bytes to Cloudflare's public speed test, `speed.cloudflare.com`, for about 13 seconds.
+- **DNS comparison.** Only when you press *Measure*. It asks the listed DNS servers (Cloudflare, Google, Quad9, OpenDNS, AdGuard and the one you use) for the addresses of seven well-known sites such as `wikipedia.org`. If you then switch to one of them, Windows sends its name questions there until you undo it.
 - **Before/after measurement.** Only when you press *Measure before* or *Measure after* on the Gaming page, Lumenox pings `1.1.1.1` thirty times.
-- **Repair.** Only when you start it on the Repair page. Windows' own DISM tool may download healthy system files from Windows Update.
+- **Repair.** Only when you start something on the Repair page. *Check everything* asks `speed.cloudflare.com` for an empty answer, to see whether the internet works and whether your clock is right. Windows' own DISM tool may download healthy system files from Windows Update, and *Correct the clock* lets Windows ask its time server.
 - **Links.** Buttons that open a website use your browser.
 
 GitHub, the services above and the pinged addresses can see ordinary connection metadata, such as your IP address. Lumenox sends that metadata nowhere else and uses no other network service.

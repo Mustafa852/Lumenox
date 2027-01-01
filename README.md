@@ -8,21 +8,22 @@ Lumenox is a free, open-source Windows control center: live hardware monitoring,
 
 | Page | What you get |
 | --- | --- |
-| **Overview** | A health score that explains every lost point, CPU, memory, GPU and disk gauges, system information and one-click actions. |
+| **Overview** | A drawing of the computer with live processor, memory, graphics and disk figures on the parts they belong to, and one sentence on how it is doing. |
 | **My PC** | One card per part: graphics card, chipset, BIOS, processor, memory, drives, network and sound drivers, security, devices with problems, and programs. Looks up newer versions once you allow it, and says so when something could not be checked. |
-| **Updates** | Installs newer versions of the programs and drivers you tick, through winget and Windows Update, with one permission prompt and a restore point first. Big version jumps, open programs and drivers start unticked. Firmware is never installed. |
+| **Updates** | Installs newer versions of the programs and drivers you tick, through winget and Windows Update, with one permission prompt and a restore point first. Several download at once, and they are installed one by one. Big version jumps, open programs and drivers start unticked. Firmware is never installed. |
 | **Gaming** | Finds what really holds games back (memory profile, single memory module, refresh rate, Windows on a hard disk, core limit, full disk). Three packages of settings that list every change first. Closes the programs you pick before a game and opens them again. Measures ping, packet loss, mouse rate and start-up time before and after. |
 | **Crashes** | On the Gaming page. Reads the crash records of Windows and of Unreal Engine games, names the likely reason and what it is based on, and offers fixes: let Steam check the files, clear prepared graphics data, update the Visual C++ runtime, or put the game's settings aside (they can come back). Nothing is fixed before you agree, and the records never leave your PC. |
 | **Displays** | Brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR. Game, Night, Standard and your own profile, and brightness matching across screens. |
 | **Hardware** | Temperatures, loads, clocks, power and fan speeds, drive usage and a saveable text report. Optional manual fan control that returns to automatic when the PC gets hot. |
 | **Processes** | The apps using the most memory or CPU, with a way to end them. System processes are protected. |
 | **Startup** | Switch start-up programs off and on using the same flags as Task Manager. Nothing is deleted. |
-| **Cleaner** | Scan temporary files, browser and shader caches, thumbnails, crash dumps and the Recycle Bin, then delete only what you tick. Memory relief. |
-| **Network** | Live download and upload speed, adapter details, a latency test and DNS flush. |
-| **Repair** | Windows' own DISM and SFC with progress and a readable result, and a network reset that writes your old addresses down first. |
+| **Cleaner** | Temporary files, browser and shader caches, thumbnails, crash dumps and the Recycle Bin. Every line opens to show which program left the files, how many and where, and each can be left out. Afterwards it says what was deleted and what stayed because it was in use. Memory relief. |
+| **Network** | A connection check that says where a problem sits: at the modem, at the provider or further out. Speed test with the delay under load, a comparison of DNS servers that can be changed and undone, and the programs that use the connection. |
+| **Repair** | A read-only check of twelve things, and sixteen repairs for Windows, devices, drives and games: system files, Windows Update, search, sound, printing, icons, the clock and more. Each one says when it helps, what it does and how long it takes. |
 | **Tweaks** | 32 Windows settings (appearance, taskbar, Explorer, privacy, gaming, input, system) and power plans. |
 | **History** | Every tweak and power plan change with its date, old and new value, and an undo button for each. |
-| **Settings** | Theme, accent colour, language, start with Windows, tray behaviour and update mode. |
+| **Settings** | Theme, accent colour, motion, language, start with Windows, tray behaviour and update mode. |
+| **Search** | Ctrl+K finds every page, setting and repair. |
 
 The first start takes three steps: pick language and look, let Lumenox scan the PC (read-only and offline), and see the three most important things it found. It can be skipped, and opened again from Settings.
 
@@ -88,7 +89,7 @@ Code signing identifies the publisher and can help reputation build over time. I
 
 ## Privacy
 
-Lumenox has no analytics or telemetry. It contacts GitHub to check for and download updates, looks up driver and program versions only after you allow it, and pings only when you run the latency test or a before/after measurement. Details: [privacy policy](PRIVACY.md).
+Lumenox has no analytics or telemetry. It contacts GitHub to check for and download updates, looks up driver and program versions only after you allow it, and measures the connection only when you ask for it. Details: [privacy policy](PRIVACY.md).
 
 ## Project structure
 
@@ -109,15 +110,17 @@ The application is licensed under MIT; third-party packages keep their own licen
 Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöneticisi ve geri alınabilir Windows ayarlarını tek pencerede toplayan ücretsiz, açık kaynaklı bir Windows kontrol merkezidir. Türkçe ve İngilizce, koyu ve açık tema.
 
 - **Karşılama:** ilk açılışta dil ve görünümü seçersin, Lumenox bilgisayarı tarar (yalnızca okur, internete çıkmaz) ve en önemli üç şeyi gösterir. Geçilebilir, Ayarlar'dan yeniden açılır.
-- **Genel bakış:** kaybedilen her puanı açıklayan sağlık puanı, işlemci/bellek/ekran kartı/disk göstergeleri, sistem bilgisi ve tek tıkla işlemler.
+- **Genel bakış:** bilgisayarın çizimi üzerinde canlı işlemci, bellek, ekran kartı ve disk değerleri; durumu tek cümleyle söyler.
 - **Bilgisayarım:** her parça için bir kart; ekran kartı ve yonga seti sürücüsü, BIOS, bellek hızı, disk sağlığı, sorunlu aygıtlar ve güncellenecek programlar. İnternetten bakmak için önce izin ister.
-- **Güncellemeler:** seçtiğin programları ve sürücüleri tek izinle, sırayla günceller; önce geri yükleme noktası oluşturur. Büyük sürüm değişiklikleri, açık programlar ve sürücüler işaretsiz gelir. BIOS'a dokunmaz, bilgisayarı kendiliğinden yeniden başlatmaz.
+- **Güncellemeler:** seçtiğin programları ve sürücüleri tek izinle günceller; birkaçı aynı anda iner, kurulum tek tek yapılır. Önce geri yükleme noktası oluşturur. Büyük sürüm değişiklikleri, açık programlar ve sürücüler işaretsiz gelir. BIOS'a dokunmaz, bilgisayarı kendiliğinden yeniden başlatmaz.
 - **Oyun:** oyunları gerçekten yavaşlatan şeyleri bulur, değişecek her satırı önceden gösteren üç ayar paketi sunar, oyundan önce seçtiğin programları kapatıp sonra yeniden açar, ping, paket kaybı, fare hızı ve açılış süresini önce/sonra karşılaştırır.
 - **Ekranlar:** parlaklık, kontrast, keskinlik, ses, renk ön ayarı, giriş kaynağı, yenileme hızı ve HDR; Oyun, Gece, Standart ve Özel profiller.
 - **Donanım:** sıcaklık, yük, saat hızı, güç ve fan değerleri, rapor kaydetme ve sıcaklık yükselince otomatiğe dönen elle fan kontrolü.
-- **Süreçler ve başlangıç:** bilgisayarı neyin yorduğunu gör; açılış programlarını Görev Yöneticisi'ndeki gibi kapatıp aç.
-- **Temizlik ve ağ:** önce tara, sonra yalnızca işaretlediklerini sil; bellek rahatlatma, hız takibi, gecikme testi.
-- **Onarım:** Windows'un kendi DISM ve SFC araçları ile eski adreslerini önce kaydeden ağ sıfırlama. Bunlar geri alınamaz, her seferinde sorulur.
+- **Süreçler ve başlangıç:** bilgisayarı hangi programın yorduğunu, ne işe yaradığını ve kapatılıp kapatılamayacağını gör; açılış programlarını Görev Yöneticisi'ndeki gibi kapatıp aç.
+- **Temizlik:** her satır açılır; hangi programın dosyaları, kaç tane ve nerede olduğunu gösterir, istemediğini çıkarırsın. Sonunda neyin silindiğini ve neyin kullanımda olduğu için kaldığını söyler.
+- **Ağ:** sorunun modemde mi, sağlayıcıda mı, daha ötede mi olduğunu söyleyen kontrol, hız testi, geri alınabilen DNS değişikliği ve interneti kullanan programlar.
+- **Onarım:** hiçbir şeyi değiştirmeyen genel kontrol ve on altı onarım aracı. Her biri ne zaman işe yaradığını, ne yaptığını ve ne kadar sürdüğünü yazar. Geri alınamayanlar her seferinde sorulur.
+- **Arama:** Ctrl+K her sayfayı, ayarı ve aracı bulur.
 - **Özelleştirme:** 31 Windows ayarı ve güç planları. Her değişiklikten önce eski değer yedeklenir.
 - **Geçmiş:** yapılan her ayar ve güç planı değişikliği tarihi, eski ve yeni değeriyle listelenir; satır satır ya da topluca geri alınır.
 - **Otomatik güncelleme:** yeni sürüm yayınlanınca uygulama indirir, SHA-256 ile doğrular ve kendini günceller. Ayarlardan "Haber ver" veya "Denetleme" seçilebilir.

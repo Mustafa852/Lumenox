@@ -78,7 +78,10 @@ In the tray `QuietMode` gives memory back and asks Windows for the efficient cor
 
 ## Updates
 
-`UpdatePlan` is pure: it turns the answers of winget and Windows Update into a list and marks what should not be ticked from the start. `UpdateRunner` installs the choice one after the other. Programs registered for the whole computer and drivers go to the elevated helper in one request; programs of the user are updated without elevation.
+`UpdatePlan` is pure: it turns the answers of winget and Windows Update into a list and marks what should not be ticked from the start. Programs registered for the whole computer and drivers go to the elevated helper in one request; after that `UpdateRunner` updates the programs of the user without elevation.
+
+`UpdateQueue` runs four winget processes side by side. Only the downloads overlap: winget holds a lock across its processes while an installer runs. One that was still blocked by another installer is tried again alone at the end. Drivers download together in the same time and are installed one by one after the programs.
+
 
 - The request holds ids only. A program id has to match a strict pattern, so it can never be read as an option, and a driver id has to be a GUID. The helper writes the command itself.
 - The helper starts `winget.exe` from the protected package folder, not the alias in the user's profile, which any program of the user could replace.
@@ -91,3 +94,15 @@ In the tray `QuietMode` gives memory back and asks Windows for the efficient cor
 ## Updating
 
 `UpdateManager` compares the latest GitHub release tag with the assembly version, downloads the matching asset, verifies it against `SHA256SUMS.txt` and either starts the installer silently (`/VERYSILENT /RELAUNCH`) or swaps the files of a portable folder. The attempted version is remembered so a failing update cannot loop.
+
+## The drawing
+
+`StageState` holds what the computer behind the pages shows, and the view models set it from work that has happened: a block leaves the drive after its files are gone. `Stage` draws it without a 3D engine. It stops when the window is not in front, and nothing moves when animations are off in Windows unless the user chose them for Lumenox. The smoke test writes the cost to `motion.txt`.
+
+## Network
+
+`NetworkCheck.Judge` is pure: the same measurement at the modem and at a server outside in, the place of the trouble out. A station that ignores pings while everything beyond it arrives is not a problem. A DNS change is a history entry (`network-dns`) like a setting: the request holds the id of a network card and the name of a provider from `DnsServers`, never an address.
+
+## Repair tools
+
+`RepairTools` lists the ids; what a tool does is written in `RepairToolRunner`, with fixed services, folders and arguments. Services that ran before run again afterwards, also when the work in between failed. `SystemChecker` only reads. CI runs the print queue, Windows Update, clock and disk tools on a real Windows.
