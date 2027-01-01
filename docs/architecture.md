@@ -46,6 +46,10 @@ Known limit: Lumenox installs per user, so a program already running as that use
 - Motherboard makers block automatic BIOS queries. Lumenox does not work around that and links to the support page of the board. It never writes a BIOS.
 - No driver or program is downloaded or installed. Links open the maker's page, and one taken from an answer must be on `www.nvidia.com`.
 
+## First start
+
+`WelcomeViewModel` covers the pages until it is finished or skipped; `AppSettings.WelcomeDone` remembers that. A settings file without the value is older than the welcome and counts as done. `FirstLook` is pure and ranks what `BottleneckScan`, `ComputerReport` and the health score already know: data at risk first, then broken parts, then what slows the computer down. Checks without an answer are counted and shown. The start-up update countdown does not interrupt the welcome.
+
 ## Gaming and repair
 
 `BottleneckScan` is pure, like `ComputerReport`: facts and displays in, findings out. What Windows did not say is "not readable", never "fine".

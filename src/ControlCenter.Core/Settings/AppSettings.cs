@@ -31,6 +31,9 @@ public sealed class AppSettings
 
     public string? LastSeenVersion { get; set; }
 
+    /// <summary>False until the welcome was finished or skipped. Null only before the very first start.</summary>
+    public bool? WelcomeDone { get; set; }
+
     public List<DisplayPreset> CustomDisplayPreset { get; set; } = new();
 }
 
@@ -80,6 +83,8 @@ public sealed class SettingsStore
                 ? settings.UpdateMode
                 : UpdateModes.Automatic;
             settings.CustomDisplayPreset ??= new List<DisplayPreset>();
+            // A file from before there was a welcome belongs to somebody who knows Lumenox already.
+            settings.WelcomeDone ??= true;
             return settings;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:app="clr-namespace:ControlCenter.App.Platform"
+             xmlns:views="clr-namespace:ControlCenter.App.Views"
              xmlns:c="clr-namespace:ControlCenter.App.Controls">
     <ScrollViewer Style="{StaticResource PageScroller}">
         <StackPanel MaxWidth="860" HorizontalAlignment="Stretch">
@@ -31,36 +32,7 @@
                             <ColumnDefinition Width="240" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{app:T Settings.Accent}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
-                        <ItemsControl Grid.Column="1" ItemsSource="{Binding AccentOptions}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Command="{Binding SelectCommand}" Width="34" Height="34" Margin="0,0,10,0" Cursor="Hand"
-                                            ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Grid Background="Transparent">
-                                                    <Ellipse x:Name="Ring" Stroke="{DynamicResource App.Foreground}" StrokeThickness="2" Opacity="0" />
-                                                    <Ellipse Margin="5" Fill="{Binding Color, Converter={StaticResource ColorBrush}}" />
-                                                </Grid>
-                                                <ControlTemplate.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter TargetName="Ring" Property="Opacity" Value="1" />
-                                                    </DataTrigger>
-                                                    <Trigger Property="IsKeyboardFocused" Value="True">
-                                                        <Setter TargetName="Ring" Property="Opacity" Value="0.6" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <views:AccentPicker Grid.Column="1" />
                     </Grid>
                 </StackPanel>
             </Border>
@@ -183,6 +155,7 @@
                     <WrapPanel>
                         <Button Content="GitHub" Command="{Binding OpenRepositoryCommand}" Style="{StaticResource Button.Base}" />
                         <Button Content="{app:T Settings.OpenData}" Command="{Binding OpenDataFolderCommand}" Style="{StaticResource Button.Base}" />
+                        <Button Content="{app:T Settings.ShowWelcome}" Command="{Binding OpenWelcomeCommand}" Style="{StaticResource Button.Base}" />
                     </WrapPanel>
                 </StackPanel>
             </Border>

@@ -120,6 +120,12 @@ public sealed class UpdateViewModel : ObservableObject
             return;
         }
 
+        // Nobody wants a restart in the middle of the welcome. The banner waits behind it.
+        if (_shell.Welcome.IsOpen)
+        {
+            return;
+        }
+
         _postponed = false;
         IsCountingDown = true;
         for (_countdown = CountdownSeconds; _countdown > 0 && !_postponed; _countdown--)

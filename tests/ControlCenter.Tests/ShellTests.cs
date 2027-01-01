@@ -596,5 +596,106 @@ internal sealed class ShellTests : IDisposable
         Assert.False(measure.HasBefore);
     }
 
+    [Test]
+    public async Task The_welcome_goes_from_look_to_scan_to_the_three_findings_that_matter_most()
+    {
+        _computer.Facts = FakeComputer.Desktop with
+        {
+            Problems = [new DeviceProblem("Off on purpose", 22), new DeviceProblem("Broken camera", 43)],
+            Memory = [new MemoryModule(8L << 30, "DDR4", "F4-3600C18-8GTZR", 3600, 2133)],
+            SystemVolume = new VolumeFacts("C:", 10L << 30, 500L << 30)
+        };
+        var shell = Build();
+        var before = _registry.Dump();
+        var welcome = shell.Welcome;
+        welcome.OpenOnFirstStart();
+        Assert.True(welcome is { IsOpen: true, IsLook: true, CanGoBack: false } && !shell.IsContentEnabled);
+
+        welcome.Settings.Language = welcome.Settings.Languages.Single(option => option.Value == "en");
+        welcome.Settings.Theme = welcome.Settings.Themes.Single(option => option.Value == "dark");
+        Assert.Equal("Step 1 of 3", welcome.StepText);
+        Assert.Equal("dark", _appearance.Applied.Theme);
+
+        await welcome.NextCommand.ExecuteAsync();
+        Assert.True(welcome is { IsScan: true, IsScanning: false, CanGoBack: true });
+        Assert.True(welcome.Checks.All(check => check.State == CheckState.Done));
+        Assert.Equal("The scan is done", welcome.StepTitle);
+
+        await welcome.NextCommand.ExecuteAsync();
+        Assert.Sequence([FindingKind.Devices, FindingKind.DiskSpace, FindingKind.MemorySpeed], welcome.Findings.Select(item => item.Source.Kind));
+        Assert.True(welcome.Findings[0].Text.Contains("Broken camera") && !welcome.Findings[0].Text.Contains("on purpose"), welcome.Findings[0].Text);
+        // Both screens below their rate count as one, and so does the single module.
+        Assert.True(welcome.MoreText.Contains('2') && !welcome.CanSkip, welcome.MoreText);
+
+        shell.SetLanguage("tr");
+        Assert.Equal("1 aygıt çalışmıyor", welcome.Findings[0].Title);
+
+        await welcome.Findings[1].LinkCommand.ExecuteAsync();
+        NoErrors(shell);
+        Assert.Equal<PageViewModel>(shell.Cleaner, shell.Current);
+        Assert.True(!welcome.IsOpen && shell.IsContentEnabled);
+        Assert.Equal(before, _registry.Dump());
+        Assert.Equal(0, _computer.Asked);
+
+        // It does not come back on its own, but the settings page can bring it back.
+        shell = Build();
+        shell.Welcome.OpenOnFirstStart();
+        Assert.False(shell.Welcome.IsOpen);
+        shell.Settings.OpenWelcomeCommand.Execute(null);
+        Assert.True(shell.Welcome is { IsOpen: true, IsLook: true });
+    }
+
+    [Test]
+    public async Task The_welcome_never_calls_something_fine_that_it_could_not_read()
+    {
+        _computer.Facts = null;
+        _displays.Failure = new InvalidOperationException("no display");
+        var shell = Build();
+        shell.Welcome.Open();
+        await shell.Welcome.NextCommand.ExecuteAsync();
+        Assert.Sequence([CheckState.Failed, CheckState.Failed, CheckState.Done], shell.Welcome.Checks.Select(check => check.State));
+        await shell.Welcome.NextCommand.ExecuteAsync();
+        Assert.Equal(0, shell.Welcome.Findings.Count);
+        Assert.Equal(shell.Services.Text["Welcome.Findings.NoneKnown"], shell.Welcome.StepTitle);
+        Assert.True(shell.Welcome.MoreText.Contains('9'), shell.Welcome.MoreText);
+        NoErrors(shell);
+
+        // Once everything can be read, a second look may say so.
+        (_computer.Facts, _displays.Failure, _displays.RefreshRate) = (FakeComputer.Desktop, null, 144);
+        shell.Welcome.Open();
+        await shell.Welcome.NextCommand.ExecuteAsync();
+        await shell.Welcome.NextCommand.ExecuteAsync();
+        Assert.Equal(shell.Services.Text["Welcome.Findings.None"], shell.Welcome.StepTitle);
+        Assert.Equal(string.Empty, shell.Welcome.MoreText);
+    }
+
+    [Test]
+    public async Task An_update_does_not_restart_Lumenox_during_the_welcome()
+    {
+        var shell = Build();
+        shell.Welcome.Open();
+        await shell.Updates.RunStartupCheckAsync();
+        Assert.False(shell.Updates.IsCountingDown || _windows.ExitRequested);
+        Assert.True(shell.Updates.IsBannerVisible);
+    }
+
+    [Test]
+    public void Only_new_users_are_welcomed()
+    {
+        var folder = Path.Combine(_folder.Path, "data");
+        // Never started before.
+        Assert.True(new SettingsStore(folder).Current.WelcomeDone is null);
+
+        // Closed half way: it is offered again.
+        var half = new SettingsStore(folder);
+        half.Current.WelcomeDone = false;
+        half.Save();
+        Assert.Equal<bool?>(false, new SettingsStore(folder).Current.WelcomeDone);
+
+        // Settings written by 2.2.0 and older know no welcome.
+        File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "Theme": "dark", "Language": "en", "LastSeenVersion": "2.2.0" }""");
+        Assert.Equal<bool?>(true, new SettingsStore(folder).Current.WelcomeDone);
+    }
+
     public void Dispose() => _folder.Dispose();
 }

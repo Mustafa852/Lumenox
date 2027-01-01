@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
@@ -58,6 +59,12 @@ public partial class App : Application
             }
 
             Compose(e.Args);
+            if (!_smokeTest)
+            {
+                // Before the window appears, so the pages do not flash by first.
+                _shell!.Welcome.OpenOnFirstStart();
+            }
+
             var minimized = e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
             if (!minimized)
             {
@@ -113,6 +120,13 @@ public partial class App : Application
     private void Compose(string[] arguments)
     {
         var settings = new SettingsStore(_dataDirectory);
+        if (settings.Current.WelcomeDone is null)
+        {
+            // The very first start speaks the language of Windows; the welcome lets the user change it.
+            settings.Current.Language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr" ? "tr" : "en";
+            settings.Current.WelcomeDone = false;
+        }
+
         var text = Localizer.Instance;
         text.SetLanguage(settings.Current.Language);
 
@@ -354,6 +368,20 @@ public partial class App : Application
                     Capture(Path.Combine(folder, $"{theme}-{page.Key}-administrator.png"));
                     shell.Tweaks.Search = string.Empty;
                 }
+            }
+        }
+
+        foreach (var (theme, language) in new[] { ("dark", "tr"), ("light", "en") })
+        {
+            shell.Settings.Theme = shell.Settings.Themes.Single(option => option.Value == theme);
+            shell.SetLanguage(language);
+            shell.Welcome.Open();
+            foreach (var step in Enum.GetValues<WelcomeStep>())
+            {
+                await Task.Delay(600);
+                Capture(Path.Combine(folder, $"{theme}-Welcome.{step}.png"));
+                // Waits for the scan; the last step closes the welcome.
+                await shell.Welcome.NextCommand.ExecuteAsync();
             }
         }
 
