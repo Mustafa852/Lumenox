@@ -1123,7 +1123,7 @@
   "Settings.Language": "Dil",
   "Settings.Accent": "Vurgu rengi",
   "Settings.Animations": "Hareketler",
-  "Settings.AnimationsBody": "Oyun oynarken ve Lumenox tepsideyken hep durur.",
+  "Settings.AnimationsBody": "Oyun oynarken ve Lumenox tepsideyken hep durur. “Windows ile aynı” seçiliyse, çizimi ekran kartının yapamadığı bilgisayarlarda da durur.",
   "Settings.Animations.On": "Açık",
   "Settings.Animations.System": "Windows ile aynı",
   "Settings.Animations.Off": "Kapalı",

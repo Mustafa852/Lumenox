@@ -72,7 +72,9 @@ public static class Motion
     }
 
     // Windows has a switch for people who do not want things moving; it counts until they choose otherwise here.
-    public static bool IsOn => !_disabled && (_mode == AnimationModes.On || (_mode == AnimationModes.System && SystemParameters.ClientAreaAnimation));
+    // Without a graphics card the processor would have to draw every picture, so there it also takes a choice.
+    public static bool IsOn => !_disabled && (_mode == AnimationModes.On
+        || (_mode == AnimationModes.System && SystemParameters.ClientAreaAnimation && RenderCapability.Tier >> 16 > 0));
 
     public static bool GetEnter(DependencyObject element) => (bool)element.GetValue(EnterProperty);
 

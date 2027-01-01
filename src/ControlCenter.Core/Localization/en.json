@@ -1123,7 +1123,7 @@
   "Settings.Language": "Language",
   "Settings.Accent": "Accent colour",
   "Settings.Animations": "Motion",
-  "Settings.AnimationsBody": "Always stops while you play a game and while Lumenox is in the tray.",
+  "Settings.AnimationsBody": "Always stops while you play a game and while Lumenox is in the tray. With “Same as Windows” it also stops on PCs where the graphics card cannot do the drawing.",
   "Settings.Animations.On": "On",
   "Settings.Animations.System": "Same as Windows",
   "Settings.Animations.Off": "Off",
