@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 
 namespace ControlCenter.Tests;
@@ -8,8 +9,15 @@ internal sealed class TestAttribute : Attribute;
 
 internal static class Program
 {
+    /// <param name="args">Part of a test name. "--culture en-US" runs as on a computer with that number format, such as GitHub's.</param>
     private static async Task<int> Main(string[] args)
     {
+        if (args is ["--culture", var culture, ..])
+        {
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            args = args[2..];
+        }
+
         var tests = Assembly.GetExecutingAssembly().GetTypes()
             .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Public))
             .Where(method => method.GetCustomAttribute<TestAttribute>() is not null)

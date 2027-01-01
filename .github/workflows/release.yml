@@ -299,6 +299,7 @@ jobs:
           - **My PC**: one card per part with BIOS, drivers, memory speed, drive health and problem devices, and a look for newer versions once you allow it.
           - **Updates**: choose from the programs and drivers that have a newer version and install them in one go, with one permission prompt and a restore point first. Anything risky starts unticked, the BIOS is never touched, and the PC is never restarted on its own.
           - **Gaming**: finds what holds games back, offers three packages of settings that list every change first, closes the programs you pick, and measures before and after.
+          - **Game crashes**: names the likely reason why a game closed by itself and what that is based on, and fixes it only after you agree. It can watch from the tray while you play.
           - **Displays**: brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR, with Game, Night, Standard and your own profile.
           - **Hardware**: temperatures, loads, clocks and fan speeds, drive usage, a saveable report, and optional fan control that returns to automatic when it gets hot.
           - **Processes and startup**: see what uses the PC and switch off start-up programs the same way Task Manager does.

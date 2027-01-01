@@ -82,6 +82,18 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.NotifyCrashes}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.NotifyCrashesBody}" Style="{StaticResource Text.Muted}" />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding NotifyCrashes, Mode=TwoWay}" VerticalAlignment="Center"
+                                         AutomationProperties.Name="{app:T Settings.NotifyCrashes}" />
+                    </Grid>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
                             <TextBlock Text="{app:T Settings.ConfirmChanges}" Style="{StaticResource Text.Body}" />
                             <TextBlock Text="{app:T Settings.ConfirmChangesBody}" Style="{StaticResource Text.Muted}" />
                         </StackPanel>

@@ -10,7 +10,7 @@ public abstract class GameSection(Shell shell, string key, string icon) : PageVi
     public string Hint => T[$"{Key}.Hint"];
 }
 
-/// <summary>What holds games back, sets of settings, closing programs before a game, and measuring the result.</summary>
+/// <summary>What holds games back, sets of settings, why games crash, closing programs before a game, and measuring the result.</summary>
 public sealed class GameViewModel : PageViewModel
 {
     private GameSection _current;
@@ -19,9 +19,10 @@ public sealed class GameViewModel : PageViewModel
     {
         Bottlenecks = new BottlenecksViewModel(shell);
         Packages = new PackagesViewModel(shell);
+        Crashes = new CrashesViewModel(shell);
         Prepare = new PrepareViewModel(shell);
         Measure = new MeasureViewModel(shell);
-        Sections = [Bottlenecks, Packages, Prepare, Measure];
+        Sections = [Bottlenecks, Packages, Crashes, Prepare, Measure];
         _current = Bottlenecks;
         _current.IsSelected = true;
         SelectCommand = Command(parameter => parameter is GameSection section ? SelectAsync(section) : Task.CompletedTask);
@@ -30,6 +31,8 @@ public sealed class GameViewModel : PageViewModel
     public BottlenecksViewModel Bottlenecks { get; }
 
     public PackagesViewModel Packages { get; }
+
+    public CrashesViewModel Crashes { get; }
 
     public PrepareViewModel Prepare { get; }
 

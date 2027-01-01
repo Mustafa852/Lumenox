@@ -18,6 +18,9 @@ public sealed class AppSettings
     public bool CloseToTray { get; set; }
     public bool ConfirmChanges { get; set; } = true;
 
+    /// <summary>Says next to the clock why a game crashed while Lumenox is open or in the tray.</summary>
+    public bool NotifyCrashes { get; set; } = true;
+
     /// <summary>Before settings of the whole computer. Off by default because it takes a minute or two.</summary>
     public bool CreateRestorePoint { get; set; }
 

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Computer;
+using ControlCenter.Core.Games;
 using ControlCenter.Core.Models;
 using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
@@ -451,6 +452,13 @@ internal sealed class FakeRepair : IRepairService
 
     public IReadOnlyList<AdapterNote> ReadNetwork() =>
         [new AdapterNote("Ethernet", ["192.168.1.50 / 255.255.255.0"], ["192.168.1.1"], ["9.9.9.9"], true, true)];
+}
+
+internal sealed class FakeCrashes : ICrashReader
+{
+    public CrashRecords Records { get; set; } = new([], [], []);
+
+    public Task<CrashRecords> ReadAsync(TimeSpan period, CancellationToken cancellationToken = default) => Task.FromResult(Records);
 }
 
 internal sealed class FakeInstaller : ISoftwareInstaller

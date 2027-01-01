@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\ControlCenter.Core\ControlCenter.Core.csproj" />
+    <!-- Holds the reader for the Windows event log; the app brings this framework anyway. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
     <PackageReference Include="LibreHardwareMonitorLib" />
     <PackageReference Include="System.Management" />
   </ItemGroup>

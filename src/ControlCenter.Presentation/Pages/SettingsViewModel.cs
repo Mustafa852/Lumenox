@@ -126,6 +126,16 @@ public sealed class SettingsViewModel : PageViewModel
         }
     }
 
+    public bool NotifyCrashes
+    {
+        get => Settings.NotifyCrashes;
+        set
+        {
+            Settings.NotifyCrashes = value;
+            Persist();
+        }
+    }
+
     public bool ConfirmChanges
     {
         get => Settings.ConfirmChanges;

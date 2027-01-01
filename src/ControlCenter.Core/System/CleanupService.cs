@@ -42,6 +42,9 @@ public sealed class CleanupService
             () => Enum.GetValues<CleanupCategoryKind>().Select(kind => Scan(kind, cancellationToken)).ToArray(),
             cancellationToken);
 
+    public Task<CleanupCategoryScan> ScanAsync(CleanupCategoryKind kind, CancellationToken cancellationToken = default) =>
+        Task.Run(() => Scan(kind, cancellationToken), cancellationToken);
+
     public Task<CleanupResult> CleanAsync(
         IReadOnlyList<CleanupCategoryScan> selected,
         CancellationToken cancellationToken = default) =>
@@ -118,7 +121,17 @@ public sealed class CleanupService
             case CleanupCategoryKind.ThumbnailCache:
                 return [Path.Combine(local, "Microsoft", "Windows", "Explorer")];
             case CleanupCategoryKind.ShaderCache:
-                return [Path.Combine(local, "D3DSCache"), Path.Combine(local, "NVIDIA", "DXCache"), Path.Combine(local, "AMD", "DxCache")];
+                return
+                [
+                    Path.Combine(local, "D3DSCache"),
+                    Path.Combine(local, "NVIDIA", "DXCache"),
+                    Path.Combine(local, "NVIDIA", "GLCache"),
+                    // Where newer NVIDIA drivers keep it.
+                    Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(local)) ?? local, "LocalLow", "NVIDIA", "PerDriverVersion", "DXCache"),
+                    Path.Combine(local, "AMD", "DxCache"),
+                    Path.Combine(local, "AMD", "DxcCache"),
+                    Path.Combine(local, "AMD", "VkCache")
+                ];
             case CleanupCategoryKind.CrashDumpsAndLogs:
                 return
                 [

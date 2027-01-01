@@ -35,6 +35,12 @@ internal sealed class HistoryTests : IDisposable
         {
             foreach (var tweak in TweakCatalog.All)
             {
+                if (start != "missing" && tweak.Id == TweakCatalog.CrashRecordsId)
+                {
+                    // Already on, and Lumenox only ever switches this one on.
+                    continue;
+                }
+
                 foreach (var change in tweak.Changes)
                 {
                     if (start != "missing" && (start == "already on" ? change.Value : change.WindowsDefault) is { } data)
@@ -355,6 +361,13 @@ internal sealed class HistoryTests : IDisposable
         string[] untouchable = ["Defender", "WindowsUpdate", "SmartScreen", "DeviceGuard", "MitigationOptions", "EnableLUA", "Firewall", "Services"];
         foreach (var change in TweakCatalog.All.SelectMany(tweak => tweak.Changes))
         {
+            if (change.KeyPath == @"SYSTEM\CurrentControlSet\Services\WerSvc")
+            {
+                // The one service Lumenox knows, and it can only be switched on.
+                Assert.True(change is { ValueName: "Start", Value.Data: 3, WindowsDefault.Data: 3 });
+                continue;
+            }
+
             Assert.False(untouchable.Any(word => change.KeyPath.Contains(word, StringComparison.OrdinalIgnoreCase)
                 || change.ValueName.Contains(word, StringComparison.OrdinalIgnoreCase)), $"{change.KeyPath} {change.ValueName}");
         }

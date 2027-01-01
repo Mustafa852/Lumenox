@@ -162,6 +162,138 @@
             </StackPanel>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type pages:CrashesViewModel}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,12" MinHeight="33">
+                    <Button DockPanel.Dock="Right" Content="{app:T Crash.Scan}" Command="{Binding ScanCommand}"
+                            Style="{StaticResource Button.Base}" Margin="16,0,0,0" VerticalAlignment="Top" />
+                    <ui:ProgressRing DockPanel.Dock="Left" Width="18" Height="18" IsIndeterminate="True" Margin="0,0,10,0"
+                                     Visibility="{Binding IsScanning, Converter={StaticResource Visible}}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Heading}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Muted}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <Border Style="{StaticResource Card.Accent}" Visibility="{Binding IsRecordingOff, Converter={StaticResource Visible}}">
+                    <StackPanel>
+                        <TextBlock Text="{app:T Crash.Recording.Title}" Style="{StaticResource Text.Heading}" />
+                        <TextBlock Text="{app:T Crash.Recording.Body}" Style="{StaticResource Text.Body}" />
+                        <Button Content="{app:T Crash.Recording.On}" Command="{Binding RecordCommand}" Style="{StaticResource Button.Primary}"
+                                HorizontalAlignment="Left" Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl ItemsSource="{Binding Aside}" Focusable="False" Visibility="{Binding HasAside, Converter={StaticResource Visible}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding Title}" Command="{Binding RestoreCommand}" Style="{StaticResource Button.Base}"
+                                    HorizontalAlignment="Left" Margin="0,0,0,10" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{Binding Cards}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Text.Muted}" Margin="16,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Cause}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,6,0,0"
+                                               Foreground="{DynamicResource App.Warning}" />
+                                    <TextBlock Text="{Binding Explanation}" Style="{StaticResource Text.Body}" />
+                                    <TextBlock Text="{Binding AfterFix}" Style="{StaticResource Text.Body}" Foreground="{DynamicResource App.Accent}" Margin="0,6,0,0"
+                                               Visibility="{Binding AfterFix, Converter={StaticResource Visible}}" />
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding Evidence, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="{app:T Crash.Evidence}" Style="{StaticResource Text.Muted}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Evidence}" Style="{StaticResource Text.Muted}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasFixes, Converter={StaticResource Visible}}">
+                                        <TextBlock Text="{app:T Crash.Fixes}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                        <ItemsControl ItemsSource="{Binding Fixes}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,6,0,0">
+                                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" MinWidth="0" VerticalAlignment="Top"
+                                                                  AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Text}" />
+                                                        <StackPanel Margin="10,4,0,0">
+                                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Body}" />
+                                                            <TextBlock Text="{Binding Text}" Style="{StaticResource Text.Muted}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Content="{Binding FixText}" Command="{Binding FixCommand}" IsEnabled="{Binding CanFix}"
+                                                Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,10,0,0">
+                                        <TextBlock Text="{app:T Crash.Advice}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Advice}" Style="{StaticResource Text.Body}" />
+                                        <Button Content="{Binding LinkText}" Command="{Binding LinkCommand}" Style="{StaticResource Button.Base}"
+                                                HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding LinkText, Converter={StaticResource Visible}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Style="{StaticResource Card}" Visibility="{Binding Notes, Converter={StaticResource Visible}}">
+                    <StackPanel>
+                        <TextBlock Text="{app:T Crash.Notes}" Style="{StaticResource Text.Heading}" />
+                        <TextBlock Text="{Binding Notes}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" DataContext="{Binding Settings}">
+                    <StackPanel>
+                        <TextBlock Text="{app:T Crash.Background}" Style="{StaticResource Text.Heading}" Margin="0,0,0,4" />
+                        <Grid Margin="0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,14,0">
+                                <TextBlock Text="{app:T Settings.NotifyCrashes}" Style="{StaticResource Text.Body}" />
+                                <TextBlock Text="{app:T Settings.NotifyCrashesBody}" Style="{StaticResource Text.Muted}" />
+                            </StackPanel>
+                            <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding NotifyCrashes, Mode=TwoWay}" VerticalAlignment="Center"
+                                             AutomationProperties.Name="{app:T Settings.NotifyCrashes}" />
+                        </Grid>
+                        <Grid Margin="0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,14,0">
+                                <TextBlock Text="{app:T Settings.CloseToTray}" Style="{StaticResource Text.Body}" />
+                                <TextBlock Text="{app:T Settings.CloseToTrayBody}" Style="{StaticResource Text.Muted}" />
+                            </StackPanel>
+                            <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding CloseToTray, Mode=TwoWay}" VerticalAlignment="Center"
+                                             AutomationProperties.Name="{app:T Settings.CloseToTray}" />
+                        </Grid>
+                        <Grid Margin="0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,14,0">
+                                <TextBlock Text="{app:T Settings.StartWithWindows}" Style="{StaticResource Text.Body}" />
+                                <TextBlock Text="{app:T Settings.StartWithWindowsBody}" Style="{StaticResource Text.Muted}" />
+                            </StackPanel>
+                            <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding StartWithWindows, Mode=TwoWay}" VerticalAlignment="Center"
+                                             AutomationProperties.Name="{app:T Settings.StartWithWindows}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type pages:PrepareViewModel}">
             <StackPanel>
                 <DockPanel Margin="0,0,0,12">
