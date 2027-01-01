@@ -162,6 +162,52 @@
             </StackPanel>
         </DataTemplate>
 
+        <DataTemplate x:Key="CrashCard">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Text.Muted}" Margin="16,0,0,0"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Cause}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,6,0,0"
+                               Foreground="{DynamicResource App.Warning}" />
+                    <TextBlock Text="{Binding Explanation}" Style="{StaticResource Text.Body}" />
+                    <TextBlock Text="{Binding AfterFix}" Style="{StaticResource Text.Body}" Foreground="{DynamicResource App.Accent}" Margin="0,6,0,0"
+                               Visibility="{Binding AfterFix, Converter={StaticResource Visible}}" />
+                    <StackPanel Margin="0,10,0,0" Visibility="{Binding Evidence, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{app:T Crash.Evidence}" Style="{StaticResource Text.Muted}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Evidence}" Style="{StaticResource Text.Muted}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasFixes, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{app:T Crash.Fixes}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding Fixes}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,6,0,0">
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" MinWidth="0" VerticalAlignment="Top"
+                                                  AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Text}" />
+                                        <StackPanel Margin="10,4,0,0">
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Body}" />
+                                            <TextBlock Text="{Binding Text}" Style="{StaticResource Text.Muted}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="{Binding FixText}" Command="{Binding FixCommand}" IsEnabled="{Binding CanFix}"
+                                Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                    </StackPanel>
+                    <StackPanel Margin="0,10,0,0">
+                        <TextBlock Text="{app:T Crash.Advice}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Advice}" Style="{StaticResource Text.Body}" />
+                        <Button Content="{Binding LinkText}" Command="{Binding LinkCommand}" Style="{StaticResource Button.Base}"
+                                HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding LinkText, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type pages:CrashesViewModel}">
             <StackPanel>
                 <DockPanel Margin="0,0,0,12" MinHeight="33">
@@ -193,55 +239,23 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <ItemsControl ItemsSource="{Binding Cards}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Text.Muted}" Margin="16,0,0,0"
-                                                   VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding Cause}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,6,0,0"
-                                               Foreground="{DynamicResource App.Warning}" />
-                                    <TextBlock Text="{Binding Explanation}" Style="{StaticResource Text.Body}" />
-                                    <TextBlock Text="{Binding AfterFix}" Style="{StaticResource Text.Body}" Foreground="{DynamicResource App.Accent}" Margin="0,6,0,0"
-                                               Visibility="{Binding AfterFix, Converter={StaticResource Visible}}" />
-                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding Evidence, Converter={StaticResource Visible}}">
-                                        <TextBlock Text="{app:T Crash.Evidence}" Style="{StaticResource Text.Muted}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding Evidence}" Style="{StaticResource Text.Muted}" />
-                                    </StackPanel>
-                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasFixes, Converter={StaticResource Visible}}">
-                                        <TextBlock Text="{app:T Crash.Fixes}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
-                                        <ItemsControl ItemsSource="{Binding Fixes}" Focusable="False">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <DockPanel Margin="0,6,0,0">
-                                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" MinWidth="0" VerticalAlignment="Top"
-                                                                  AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Text}" />
-                                                        <StackPanel Margin="10,4,0,0">
-                                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Body}" />
-                                                            <TextBlock Text="{Binding Text}" Style="{StaticResource Text.Muted}" />
-                                                        </StackPanel>
-                                                    </DockPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        <Button Content="{Binding FixText}" Command="{Binding FixCommand}" IsEnabled="{Binding CanFix}"
-                                                Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Margin="0,10,0,0" />
-                                    </StackPanel>
-                                    <StackPanel Margin="0,10,0,0">
-                                        <TextBlock Text="{app:T Crash.Advice}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding Advice}" Style="{StaticResource Text.Body}" />
-                                        <Button Content="{Binding LinkText}" Command="{Binding LinkCommand}" Style="{StaticResource Button.Base}"
-                                                HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding LinkText, Converter={StaticResource Visible}}" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{app:T AltTab.Title}" Style="{StaticResource Text.Heading}" />
+                        <TextBlock Text="{app:T AltTab.Body}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <ComboBox ItemsSource="{Binding SwitchGames}" SelectedItem="{Binding SwitchGame, Mode=TwoWay}" DisplayMemberPath="Name"
+                                      IsEnabled="{Binding CanSwitch}" MinWidth="240" Margin="0,0,10,0" AutomationProperties.Name="{app:T AltTab.Game}" />
+                            <Button Content="{app:T AltTab.Look}" Command="{Binding SwitchCommand}" IsEnabled="{Binding CanSwitch}"
+                                    Style="{StaticResource Button.Base}" />
+                        </WrapPanel>
+                        <TextBlock Text="{app:T AltTab.NoGames}" Style="{StaticResource Text.Muted}" Margin="0,8,0,0"
+                                   Visibility="{Binding CanSwitch, Converter={StaticResource Hidden}}" />
+                    </StackPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding SwitchCards}" Focusable="False" ItemTemplate="{StaticResource CrashCard}" />
+
+                <ItemsControl ItemsSource="{Binding Cards}" Focusable="False" ItemTemplate="{StaticResource CrashCard}" />
 
                 <Border Style="{StaticResource Card}" Visibility="{Binding Notes, Converter={StaticResource Visible}}">
                     <StackPanel>

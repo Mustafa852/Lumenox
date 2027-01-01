@@ -38,6 +38,7 @@ public partial class App : Application
     private DispatcherTimer? _ticker;
     private DispatcherTimer? _updateTimer;
     private CrashWatcher? _crashes;
+    private FocusWatcher? _focus;
     private bool _sessionEnding;
     private bool _smokeTest;
 
@@ -209,6 +210,8 @@ public partial class App : Application
             Installer = new SoftwareInstaller(helper),
             Crashes = new CrashReader(registry, localData),
             GameSettings = new GameSettingsFolder(localData),
+            GameScreen = new GameScreen(registry, localData, Path.Combine(_dataDirectory, "game-changes.json")),
+            Switches = new SwitchLog(Path.Combine(_dataDirectory, "game-switches.json")),
             Scheduling = scheduling,
             DataDirectory = _dataDirectory
         };
@@ -300,9 +303,12 @@ public partial class App : Application
         {
             _crashes?.Dispose();
             _crashes = null;
+            _focus?.Dispose();
+            _focus = null;
         }
         else
         {
+            _focus ??= new FocusWatcher(program => _shell!.Services.Switches.Left(program, DateTimeOffset.Now));
             _crashes ??= new CrashWatcher(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 () => Dispatcher.BeginInvoke(() => GuardAsync(_shell!.Game.Crashes.CheckAsync)));
         }
@@ -424,16 +430,20 @@ public partial class App : Application
             new InstalledGame("Example Racer", @"C:\Steam\steamapps\common\Example Racer", "20")
         };
         await shell.Game.SelectAsync(shell.Game.Crashes);
-        shell.Game.Crashes.Show(CrashReport.Build(new CrashRecords(
+        shell.Game.Crashes.Show(new CrashRecords(
         [
             new CrashRecord(now.AddHours(-2), "ExampleShips-Win64-Shipping.exe", @"C:\Steam\steamapps\common\Example Ships\ExampleShips\Binaries\Win64\ExampleShips-Win64-Shipping.exe")
             {
                 Project = "ExampleShips", Report = "Unreal Engine is exiting due to D3D device being lost. (Error: 0x887A0006 - 'HUNG')"
             },
             new CrashRecord(now.AddDays(-3), "Racer.exe", @"C:\Steam\steamapps\common\Example Racer\Racer.exe", "RTSSHooks64.dll", null, 0xC0000005)
-        ], [new SystemEvent(now.AddHours(-2), SystemEventKind.GraphicsReset)], games)));
+        ], [new SystemEvent(now.AddHours(-2), SystemEventKind.GraphicsReset)], games));
         await Task.Delay(400);
         Capture(Path.Combine(folder, $"{theme}-Game.Crashes.Found.png"));
+        FindScroller(_window!)?.ScrollToTop();
+        await shell.Game.Crashes.SwitchCommand.ExecuteAsync();
+        await Task.Delay(300);
+        Capture(Path.Combine(folder, $"{theme}-Game.Crashes.AltTab.png"));
         // The switches at the end of the page.
         FindScroller(_window!)?.ScrollToEnd();
         await Task.Delay(200);
@@ -499,6 +509,7 @@ public partial class App : Application
         await Task.Delay(500);
         QuietMode.Enter();
         using var watcher = new CrashWatcher(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), () => { });
+        using var focus = new FocusWatcher(_ => { });
         await Task.Delay(1000);
         process.Refresh();
         var before = process.TotalProcessorTime;
@@ -507,6 +518,26 @@ public partial class App : Application
         var tray = Memory();
         var cost = (process.TotalProcessorTime - before) / clock.Elapsed / Environment.ProcessorCount * 100;
         await File.WriteAllTextAsync(path, string.Create(CultureInfo.InvariantCulture, $"Open: {open}\nTray: {tray}, {cost:0.000} % processor\n"));
+    }
+
+    /// <summary>Opens another program and waits to be told that this one was left. Only in CI, because it takes the screen.</summary>
+    private async Task CheckFocusAsync(string path)
+    {
+        _window!.Activate();
+        await Task.Delay(500);
+        var left = new List<string>();
+        using var focus = new FocusWatcher(left.Add);
+        using (var other = Process.Start("charmap.exe"))
+        {
+            for (var i = 0; i < 20 && left.Count == 0; i++)
+            {
+                await Task.Delay(250);
+            }
+
+            other.Kill();
+        }
+
+        await File.WriteAllTextAsync(path, $"Watching: {focus.IsWatching}, left: {string.Join(", ", left)}\n");
     }
 
     /// <summary>
@@ -673,6 +704,11 @@ public partial class App : Application
                 // Waits for the scan; the last step closes the welcome.
                 await shell.Welcome.NextCommand.ExecuteAsync();
             }
+        }
+
+        if (Environment.GetEnvironmentVariable("CI") == "true")
+        {
+            await CheckFocusAsync(Path.Combine(folder, "focus.txt"));
         }
 
         await MeasureBackgroundAsync(Path.Combine(folder, "background.txt"));

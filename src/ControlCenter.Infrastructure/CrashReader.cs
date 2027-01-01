@@ -16,9 +16,10 @@ public sealed class CrashReader(IRegistryStore registry, string localData) : ICr
 
     public Task<CrashRecords> ReadAsync(TimeSpan period, CancellationToken cancellationToken = default) => Task.Run(() =>
     {
-        var games = Steam().Concat(Epic()).ToList();
+        var seen = SeenByWindows();
+        var games = Steam().Concat(Epic()).Select(game => game with { Programs = ProgramsOf(game, seen) }).ToList();
         // What Windows itself took for a game; only used where no shop knows better.
-        games.AddRange(SeenByWindows().Where(game => !games.Any(known => game.Folder.StartsWith(known.Folder, StringComparison.OrdinalIgnoreCase))).ToArray());
+        games.AddRange(seen.Where(game => !games.Any(known => game.Folder.StartsWith(known.Folder, StringComparison.OrdinalIgnoreCase))).ToArray());
         cancellationToken.ThrowIfCancellationRequested();
 
         var crashes = Crashes(period);
@@ -202,7 +203,7 @@ public sealed class CrashReader(IRegistryStore registry, string localData) : ICr
                 if (key?.GetValue("MatchedExeFullPath") is string path && Path.GetDirectoryName(path) is { Length: > 3 } folder
                     && !Path.GetFileName(path).StartsWith("java", StringComparison.OrdinalIgnoreCase))
                 {
-                    games.Add(new InstalledGame(Path.GetFileNameWithoutExtension(path), folder) { IsGuess = true });
+                    games.Add(new InstalledGame(Path.GetFileNameWithoutExtension(path), folder) { IsGuess = true, Programs = [path] });
                 }
             }
         }
@@ -211,6 +212,16 @@ public sealed class CrashReader(IRegistryStore registry, string localData) : ICr
         }
 
         return games;
+    }
+
+    /// <summary>What Windows saw of a game, or the program of an Unreal game at its usual place.</summary>
+    private static IReadOnlyList<string> ProgramsOf(InstalledGame game, IEnumerable<InstalledGame> seen)
+    {
+        var folder = game.Folder.TrimEnd('\\') + "\\";
+        var unreal = Folders(game.Folder).Where(item => !item.Name.Equals("Engine", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(item => new[] { "Win64", "WinGDK" }.SelectMany(platform => Files(Path.Combine(item.FullName, "Binaries", platform), "*-Shipping.exe")));
+        return seen.SelectMany(item => item.Programs).Where(path => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+            .Concat(unreal).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     private bool? Recording()

@@ -65,9 +65,9 @@ public sealed class GameSettingsFolder(string localData)
     }
 
     /// <summary>The name comes from a crash report, so it must be one plain folder name.</summary>
-    private string? Folder(string project) =>
+    private string? Folder(string project) => IsName(project) ? Path.Combine(localData, project, "Saved") : null;
+
+    internal static bool IsName(string project) =>
         project.Trim(' ', '.').Length > 0 && project.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && project == Path.GetFileName(project)
-            && !project.EndsWith('.')
-            ? Path.Combine(localData, project, "Saved")
-            : null;
+        && !project.EndsWith('.');
 }
