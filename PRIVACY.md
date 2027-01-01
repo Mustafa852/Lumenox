@@ -5,7 +5,7 @@ Lumenox reads hardware, display, process, network adapter and startup informatio
 ## Network use
 
 - **Updates.** When it starts and every four hours, Lumenox asks the public GitHub Releases API for the newest version. In the default *Install automatically* mode it then downloads the installer (or portable archive) and its checksum from GitHub over HTTPS, verifies the SHA-256 and installs it. In *Tell me* mode nothing is downloaded until you ask. *Don't check* turns these requests off; the change is under Settings → Updates.
-- **Newer versions on the My PC page.** Off until you press *Allow and check*. After that, at most once a day when you open the page, and whenever you press *Check now*:
+- **Newer versions on the My PC page.** Off until you press *Allow and check*. After that, once a day when you open the page, again after the next start if a source did not answer, and whenever you press *Check now*:
   - `nvidia.com` and `gfwsl.geforce.com`, only with an NVIDIA card: Lumenox downloads NVIDIA's public product list, finds your card in it on your computer, and asks for the newest driver with that product number and your Windows generation (10 or 11).
   - `amd.com`, only with a known AMD chipset: the public page of that chipset, for example B550.
   - Windows Update: Windows itself asks Microsoft which drivers fit your hardware. Nothing is installed.
