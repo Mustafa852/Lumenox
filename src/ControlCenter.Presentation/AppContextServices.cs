@@ -41,6 +41,7 @@ public sealed class AppServices
     public required IProgramService Programs { get; init; }
     public required Measurer Measurer { get; init; }
     public required IRepairService Repair { get; init; }
+    public required ISoftwareInstaller Installer { get; init; }
 
     /// <summary>Null when Windows does not say. It only changes with a restart, so it is read once.</summary>
     public GpuScheduling? Scheduling { get; init; }

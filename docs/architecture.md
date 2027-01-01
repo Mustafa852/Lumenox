@@ -62,6 +62,16 @@ Known limit: Lumenox installs per user, so a program already running as that use
 
 Start-up time is the gap between the first process of the kernel and `services.exe`. The exact boot log of Windows needs an administrator. Two measurements of the same start are not compared.
 
+## Updates
+
+`UpdatePlan` is pure: it turns the answers of winget and Windows Update into a list and marks what should not be ticked from the start. `UpdateRunner` installs the choice one after the other. Programs registered for the whole computer and drivers go to the elevated helper in one request; programs of the user are updated without elevation.
+
+- The request holds ids only. A program id has to match a strict pattern, so it can never be read as an option, and a driver id has to be a GUID. The helper writes the command itself.
+- The helper starts `winget.exe` from the protected package folder, not the alias in the user's profile, which any program of the user could replace.
+- winget's hash check, pins and policies stay on. `--force`, `--ignore-security-hash` and `--allow-reboot` are never used.
+- Firmware is left out. Stopping lets the current installer finish.
+- After the run the sources are asked again. A program that is still offered is shown as not updated, whatever its installer said.
+
 `RepairRunner` is the elevated side of a repair. Programs and arguments are constants from System32. It writes its progress to `%ProgramData%\Lumenox\repair.json`, so the window can be closed and opened again meanwhile. SFC's result comes from the `[SR]` lines of `CBS.log`, because its screen output is translated and its exit code is not documented.
 
 ## Updating

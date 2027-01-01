@@ -11,7 +11,7 @@ namespace ControlCenter.Tests;
 internal sealed class LocalizationTests
 {
     private static readonly Regex Literal = new(
-        "\"((?:App|Welcome|Nav|Subtitle|Computer|Game|Repair|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
+        "\"((?:App|Welcome|Nav|Subtitle|Computer|Game|Repair|Common|Confirm|Time|Dashboard|Gauge|System|Health|Monitors|Sensor|Hardware|Fans|Processes|Startup|Cleaner|Memory|Network|Category|Tweak|Tweaks|Power|History|Settings|Update|Tray|Error|Updates)\\.[A-Za-z0-9.]*[A-Za-z0-9])\"",
         RegexOptions.Compiled);
 
     private static readonly Regex Markup = new(@"\{app:T ([A-Za-z0-9.]+)\}", RegexOptions.Compiled);
@@ -97,6 +97,8 @@ internal sealed class LocalizationTests
         keys.AddRange(Enum.GetNames<MeasureVerdict>().Where(name => name != nameof(MeasureVerdict.Incomplete)).Select(name => "Game.Measure.Verdict." + name));
         keys.AddRange(Enum.GetNames<SystemFileResult>().Select(name => "Repair.Files." + name));
 
+        keys.AddRange(Enum.GetValues<UpdateCaution>().Where(caution => caution != UpdateCaution.None).Select(caution => "Updates.Caution." + caution));
+        keys.AddRange(Enum.GetNames<UpdateOutcome>().Select(name => "Updates.State." + name));
         keys.AddRange(Enum.GetNames<WelcomeStep>().SelectMany(name => new[] { $"Welcome.{name}.Title", $"Welcome.{name}.Body", $"Welcome.{name}.Next" }));
         keys.AddRange(Enum.GetNames<CheckState>().Select(name => "Welcome.Check." + name));
         keys.AddRange(new[] { "Computer", "Displays", "Startup" }.SelectMany(name => new[] { $"Welcome.Check.{name}.Title", $"Welcome.Check.{name}.Body" }));

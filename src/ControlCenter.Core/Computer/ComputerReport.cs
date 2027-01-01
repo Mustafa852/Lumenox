@@ -42,7 +42,11 @@ public sealed record PartCard(
     Phrase Title,
     IReadOnlyList<Phrase> Lines,
     Phrase? Note = null,
-    PartLink? Link = null);
+    PartLink? Link = null)
+{
+    /// <summary>Lumenox can install what this card offers.</summary>
+    public bool CanInstall { get; init; }
+}
 
 /// <summary>Turns facts and answers into one card per part. Only states what was actually read.</summary>
 public static class ComputerReport
@@ -155,7 +159,10 @@ public static class ComputerReport
         return mine.Length == 0
             ? new PartCard(part, whenNothingOffered, title, lines, nothingOffered, link)
             : new PartCard(part, PartState.UpdateAvailable, title,
-                mine.Select(offer => new Phrase("Computer.Offered", offer.Title)).Concat(lines).ToArray(), null, WindowsUpdateLink);
+                mine.Select(offer => new Phrase("Computer.Offered", offer.Title)).Concat(lines).ToArray(), null, WindowsUpdateLink)
+            {
+                CanInstall = mine.Any(offer => offer.CanInstall)
+            };
     }
 
     private static PartCard Chipset(ComputerFacts facts, OnlineAnswers? answers)
@@ -388,6 +395,9 @@ public static class ComputerReport
             _ => new PartCard(ComputerPart.Programs, PartState.UpdateAvailable, new Phrase("Computer.ProgramCount", answers.Programs.Count),
                 answers.Programs.Select(program => new Phrase("Computer.Program", program.Name, program.Installed, program.Available)).ToArray(),
                 new Phrase("Computer.ProgramsNote"))
+            {
+                CanInstall = true
+            }
         };
     }
 }

@@ -37,6 +37,8 @@ public sealed class ComputerCardItem : ObservableObject
 
     public PartCard Card { get; }
 
+    public bool CanInstall => Card.CanInstall;
+
     public string Icon { get; }
 
     /// <summary>The kind of part. Empty when the title already says it.</summary>
@@ -87,7 +89,10 @@ public sealed class ComputerViewModel : PageViewModel
     {
         AllowCommand = Command(AllowAsync);
         CheckCommand = Command(CheckAsync);
+        Updates = new SoftwareUpdatesViewModel(shell);
     }
+
+    public SoftwareUpdatesViewModel Updates { get; }
 
     public AsyncCommand AllowCommand { get; }
 
@@ -151,8 +156,12 @@ public sealed class ComputerViewModel : PageViewModel
         }
     }
 
+    /// <summary>The list of updates asked the sources again.</summary>
+    internal void OnUpdatesChecked() => Build();
+
     public override void OnLanguageChanged()
     {
+        Updates.OnLanguageChanged();
         Build();
         base.OnLanguageChanged();
     }
@@ -183,6 +192,12 @@ public sealed class ComputerViewModel : PageViewModel
     {
         if (!IsAllowed)
         {
+            return;
+        }
+
+        if (Updates.IsRunning)
+        {
+            // winget and Windows Update are at work; the list is read again when they are done.
             return;
         }
 

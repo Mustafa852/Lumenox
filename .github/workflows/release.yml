@@ -297,6 +297,7 @@ jobs:
           - **Grouped menu**: Status, Performance, Maintenance and Personalisation instead of one long list.
           - **Overview**: a health score that explains every lost point, live CPU, memory, GPU and disk gauges, and one-click actions.
           - **My PC**: one card per part with BIOS, drivers, memory speed, drive health and problem devices, and a look for newer versions once you allow it.
+          - **Updates**: choose from the programs and drivers that have a newer version and install them in one go, with one permission prompt and a restore point first. Anything risky starts unticked, the BIOS is never touched, and the PC is never restarted on its own.
           - **Gaming**: finds what holds games back, offers three packages of settings that list every change first, closes the programs you pick, and measures before and after.
           - **Displays**: brightness, contrast, sharpness, volume, colour preset, input source, refresh rate and HDR, with Game, Night, Standard and your own profile.
           - **Hardware**: temperatures, loads, clocks and fan speeds, drive usage, a saveable report, and optional fan control that returns to automatic when it gets hot.
