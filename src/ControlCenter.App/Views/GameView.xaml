@@ -255,6 +255,59 @@
                 </Border>
                 <ItemsControl ItemsSource="{Binding SwitchCards}" Focusable="False" ItemTemplate="{StaticResource CrashCard}" />
 
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="{app:T Graphics.Title}" Style="{StaticResource Text.Heading}" />
+                        <TextBlock Text="{app:T Graphics.Body}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="{app:T AltTab.Look}" Command="{Binding GraphicsCommand}" Style="{StaticResource Button.Base}"
+                                    AutomationProperties.HelpText="{app:T Graphics.Title}" />
+                            <ui:ProgressRing Width="18" Height="18" IsIndeterminate="True" Margin="12,0,0,0"
+                                             Visibility="{Binding IsLooking, Converter={StaticResource Visible}}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,16,0,0" Visibility="{Binding HasGraphics, Converter={StaticResource Visible}}">
+                            <TextBlock Text="{Binding GraphicsCause}" Style="{StaticResource Text.Body}" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource App.Warning}" app:Spoken.Text="{Binding GraphicsCause}" />
+                            <TextBlock Text="{Binding GraphicsText}" Style="{StaticResource Text.Body}" />
+                            <StackPanel Margin="0,10,0,0" Visibility="{Binding GraphicsEvidence, Converter={StaticResource Visible}}">
+                                <TextBlock Text="{app:T Crash.Evidence}" Style="{StaticResource Text.Muted}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding GraphicsEvidence}" Style="{StaticResource Text.Muted}" />
+                            </StackPanel>
+                            <TextBlock Text="{app:T Graphics.Steps}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,14,0,0" />
+                            <TextBlock Text="{Binding GraphicsNext}" Style="{StaticResource Text.Body}" />
+                            <ItemsControl ItemsSource="{Binding GraphicsSteps}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,10,0,0">
+                                            <TextBlock x:Name="Name" Text="{Binding Title}" Style="{StaticResource Text.Body}" />
+                                            <TextBlock Text="{Binding Result}" Style="{StaticResource Text.Muted}" Margin="20,0,0,0"
+                                                       Visibility="{Binding Result, Converter={StaticResource Visible}}" />
+                                            <StackPanel Margin="20,2,0,4" Visibility="{Binding IsCurrent, Converter={StaticResource Visible}}">
+                                                <TextBlock Text="{Binding Text}" Style="{StaticResource Text.Body}" />
+                                                <WrapPanel Margin="0,10,0,0">
+                                                    <Button Content="{Binding ActionText}" Command="{Binding ActionCommand}" Style="{StaticResource Button.Base}"
+                                                            Margin="0,0,8,0" Visibility="{Binding ActionText, Converter={StaticResource Visible}}" />
+                                                    <Button Content="{app:T Graphics.Done}" Command="{Binding DoneCommand}" Style="{StaticResource Button.Base}"
+                                                            Margin="0,0,8,0" AutomationProperties.HelpText="{Binding Title}" />
+                                                    <Button Content="{app:T Graphics.Skip}" Command="{Binding SkipCommand}" Style="{StaticResource Button.Base}"
+                                                            AutomationProperties.HelpText="{Binding Title}" />
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                <Setter TargetName="Name" Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="{app:T Graphics.Again}" Command="{Binding GraphicsAgainCommand}" Style="{StaticResource Button.Base}"
+                                    HorizontalAlignment="Left" Margin="0,14,0,0" Visibility="{Binding HasTried, Converter={StaticResource Visible}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <ItemsControl ItemsSource="{Binding Cards}" Focusable="False" ItemTemplate="{StaticResource CrashCard}" />
 
                 <Border Style="{StaticResource Card}" Visibility="{Binding Notes, Converter={StaticResource Visible}}">

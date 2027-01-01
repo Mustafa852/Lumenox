@@ -104,15 +104,22 @@ public static partial class CrashReport
 
     private static readonly string[] Runtimes = ["vcruntime", "msvcp", "concrt", "vccorlib"];
 
-    public static CrashSummary Build(CrashRecords records)
+    /// <summary>Every crash of a game, with the name of the game.</summary>
+    internal static IEnumerable<(string Name, CrashRecord Crash, InstalledGame? Installed)> Games(CrashRecords records)
     {
-        var events = records.Events ?? [];
         var all = Merge(records.Crashes ?? []).Select(crash => (Crash: crash, Installed: FindGame(crash, records.Games))).ToArray();
         // One crash in the engine gives a game away; its other crashes may have happened in the driver.
         var programs = all.Where(item => IsGame(item.Crash, item.Installed)).Select(item => item.Crash.ProgramPath ?? item.Crash.Program)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var games = all.Where(item => programs.Contains(item.Crash.ProgramPath ?? item.Crash.Program))
-            .GroupBy(item => item.Installed is { IsGuess: false } game ? game.Name : NameOf(item.Crash), StringComparer.OrdinalIgnoreCase)
+        return all.Where(item => programs.Contains(item.Crash.ProgramPath ?? item.Crash.Program))
+            .Select(item => (item.Installed is { IsGuess: false } game ? game.Name : NameOf(item.Crash), item.Crash, item.Installed));
+    }
+
+    public static CrashSummary Build(CrashRecords records)
+    {
+        var events = records.Events ?? [];
+        var games = Games(records)
+            .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
             .Select(group => Describe(group.Key, group.Select(item => item.Crash).ToArray(),
                 group.Select(item => item.Installed).FirstOrDefault(game => game is not null), events, records.WindowsManagesPageFile))
             .OrderBy(game => game.IsGone).ThenByDescending(game => game.Last)
@@ -129,6 +136,7 @@ public static partial class CrashReport
 
         Note(SystemEventKind.SuddenRestart, "Crash.Note.Restart");
         Note(SystemEventKind.GraphicsReset, "Crash.Note.Graphics");
+        Note(SystemEventKind.GraphicsStop, "Crash.Note.GraphicsStop");
         Note(SystemEventKind.HardwareError, "Crash.Note.Hardware");
         Note(SystemEventKind.MemoryShortage, "Crash.Note.Memory");
         Note(SystemEventKind.DiskError, "Crash.Note.Disk");
@@ -336,6 +344,11 @@ public static partial class CrashReport
             .Select(group => group.Key.Code is { } code
                 ? new Phrase("Crash.Evidence.Module", group.First().Module!, code.ToString("X8"), group.Count())
                 : new Phrase("Crash.Evidence.ModuleOnly", group.First().Module!, group.Count())));
+        if (crashes.Max(crash => crash.GpuTemperature) is { } degrees)
+        {
+            evidence.Add(new Phrase("Crash.Evidence.Heat", degrees));
+        }
+
         if (crashes.Count(crash => crash.Froze) is > 0 and var frozen)
         {
             evidence.Add(new Phrase("Crash.Evidence.Frozen", frozen));

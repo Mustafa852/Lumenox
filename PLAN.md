@@ -108,6 +108,7 @@ Yaparken alınan kararlar:
 - [x] Basit / Uzman görünümü (2.9.0): dışarıda kalan yerinde yazar ve oradan açılır, arama her şeyi bulur, eski kullanıcılar Uzman görünümde kalır
 - [x] Klavye, ekran okuyucu ve yüksek kontrast kontrolü (2.9.0): her derlemede otomatik denetlenir
 - [x] Alt+Tab yapınca kapanan oyunlar (2.10.0, kullanıcı istedi): oyun seçilir, ekran kipine, üstüne çizim yapan programlara ve kayıtlara bakılır. Unreal oyunları kenarlıksız pencereye geçirilir, geri alınır. MPO kapatma eklenmedi: yeni Windows sürümlerinde işe yaradığı doğrulanamadı.
+- [x] Sürekli çöken ekran kartı (2.11.0, kullanıcı istedi): 90 günlük hatalara, sürücünün kurulduğu güne, oyunlara, donanım hatalarına ve sıcaklığa bakar; ilk şüpheliyi söyler, adımları tek tek denetir ve sonucunu sayar. TdrDelay ayarı eklenmedi: Microsoft bunun kullanıcılar için olmadığını söylüyor, hatayı çözmez, gizler.
 
 ## Faz 5: Yayın
 

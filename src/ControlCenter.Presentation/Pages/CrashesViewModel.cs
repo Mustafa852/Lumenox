@@ -62,7 +62,7 @@ public sealed class CrashCard(GameCrash source) : ObservableObject
 public sealed record PutAside(string Title, AsyncCommand RestoreCommand);
 
 /// <summary>Which games closed by themselves, the likely reason, and what can be done about it.</summary>
-public sealed class CrashesViewModel : GameSection
+public sealed partial class CrashesViewModel : GameSection
 {
     public static readonly TimeSpan Period = TimeSpan.FromDays(30);
     private static readonly string[] RuntimePackages = ["Microsoft.VCRedist.2015+.x64", "Microsoft.VCRedist.2015+.x86"];
@@ -85,6 +85,8 @@ public sealed class CrashesViewModel : GameSection
         ScanCommand = Command(ScanAsync);
         RecordCommand = Command(RecordAsync);
         SwitchCommand = Command(ShowSwitchAsync);
+        GraphicsCommand = Command(LookAtGraphicsAsync);
+        GraphicsAgainCommand = Command(StartOverAsync);
     }
 
     /// <summary>A game crashed while Lumenox was open. Carries a sentence about the likely reason.</summary>
@@ -165,6 +167,7 @@ public sealed class CrashesViewModel : GameSection
     public override void OnLanguageChanged()
     {
         Build();
+        BuildGraphics();
         base.OnLanguageChanged();
     }
 
@@ -201,7 +204,7 @@ public sealed class CrashesViewModel : GameSection
         Build();
     }
 
-    private async Task<CrashRecords> ReadAsync() => Services.Switches.Mark(await Services.Crashes.ReadAsync(Period));
+    private async Task<CrashRecords> ReadAsync() => Services.Heat.Mark(Services.Switches.Mark(await Services.Crashes.ReadAsync(Period)));
 
     private async Task ShowSwitchAsync()
     {

@@ -29,6 +29,9 @@ public sealed record CrashRecord(
 
     /// <summary>The user had just gone to another window, for example with Alt+Tab. Null when that is not known.</summary>
     public int? SecondsAfterSwitch { get; init; }
+
+    /// <summary>The highest temperature of the graphics card in the minute before. Null when it was not measured.</summary>
+    public int? GpuTemperature { get; init; }
 }
 
 public enum SystemEventKind
@@ -44,10 +47,21 @@ public enum SystemEventKind
     DiskError,
 
     /// <summary>The computer went off without shutting down. A power cut looks the same.</summary>
-    SuddenRestart
+    SuddenRestart,
+
+    /// <summary>Windows stopped with a blue screen because the graphics driver did not come back.</summary>
+    GraphicsStop
 }
 
-public sealed record SystemEvent(DateTimeOffset At, SystemEventKind Kind);
+public sealed record SystemEvent(DateTimeOffset At, SystemEventKind Kind)
+{
+    /// <summary>The highest temperature of the graphics card in the minute before. Null when it was not measured.</summary>
+    public int? GpuTemperature { get; init; }
+
+    /// <param name="code">What Windows stopped with, zero when it did not stop itself.</param>
+    public static SystemEventKind AfterRestart(uint code) =>
+        code is 0x113 or 0x116 or 0x117 or 0x119 or 0xEA or 0x10E ? SystemEventKind.GraphicsStop : SystemEventKind.SuddenRestart;
+}
 
 /// <param name="SteamId">Null when the game does not come from Steam.</param>
 public sealed record InstalledGame(string Name, string Folder, string? SteamId = null)
@@ -63,6 +77,9 @@ public sealed record InstalledGame(string Name, string Folder, string? SteamId =
 public sealed record CrashRecords(
     IReadOnlyList<CrashRecord>? Crashes, IReadOnlyList<SystemEvent>? Events, IReadOnlyList<InstalledGame> Games)
 {
+    /// <summary>How far back the events reach. Before that, nothing is known. Null when unknown.</summary>
+    public DateTimeOffset? EventsFrom { get; init; }
+
     /// <summary>False when the service that writes crashes down is switched off, so newer ones are missing. Null when unknown.</summary>
     public bool? IsRecording { get; init; }
 

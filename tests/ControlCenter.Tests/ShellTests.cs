@@ -79,6 +79,7 @@ internal sealed class ShellTests : IDisposable
             GameSettings = new GameSettingsFolder(Path.Combine(_folder.Path, "l")),
             GameScreen = new GameScreen(_registry, Path.Combine(_folder.Path, "l"), Path.Combine(_folder.Path, "data", "game-changes.json")),
             Switches = new SwitchLog(Path.Combine(_folder.Path, "data", "game-switches.json")),
+            Heat = new HeatLog(Path.Combine(_folder.Path, "data", "crash-heat.json")),
             Scheduling = new GpuScheduling(true, false),
             Startup = new StartupManager(_registry, Path.Combine(_folder.Path, "startup"), string.Empty),
             Autostart = new AutostartSetting(_registry, "Lumenox.exe"),
@@ -1126,6 +1127,65 @@ internal sealed class ShellTests : IDisposable
         await page.ScanCommand.ExecuteAsync();
         Assert.True(page.Cards.Single().AfterFix.Contains("yine çöktü"), page.Cards.Single().AfterFix);
         NoErrors(shell);
+    }
+
+    [Test]
+    public async Task A_crashing_graphics_card_is_taken_through_one_step_at_a_time()
+    {
+        SystemEvent Error(double daysAgo) => new(DateTimeOffset.Now.AddDays(-daysAgo), SystemEventKind.GraphicsReset);
+        _crashes.Records = new CrashRecords([], [Error(1), Error(4)], [Ships]) { EventsFrom = DateTimeOffset.Now.AddDays(-90) };
+        _programs.Programs.Add(new OpenProgram("MSIAfterburner", "MSI Afterburner", @"C:\Apps\MSIAfterburner.exe", [30], 1, true));
+        var shell = Build();
+        await shell.NavigateAsync(shell.Game);
+        await shell.Game.SelectAsync(shell.Game.Crashes);
+        var page = shell.Game.Crashes;
+        Assert.False(page.HasGraphics);
+        await page.GraphicsCommand.ExecuteAsync();
+        Assert.True(page.HasGraphics && page.GraphicsEvidence.Contains("MSI Afterburner") && page.GraphicsEvidence.Contains("bilinmiyor"), page.GraphicsEvidence);
+        GraphicsStepCard Current() => page.GraphicsSteps.Single(step => step.IsCurrent);
+
+        // The driver is old, so it comes first. Opening the page that helps does not count as having done it.
+        Assert.Equal(GraphicsStep.Driver, Current().Step);
+        await Current().ActionCommand.ExecuteAsync();
+        Assert.Equal(shell.Computer, shell.Current);
+        Assert.Equal(GraphicsStep.Driver, Current().Step);
+        await Current().DoneCommand.ExecuteAsync();
+        Assert.Equal(GraphicsStep.Tuning, Current().Step);
+        Assert.True(page.GraphicsSteps[0].Result.Contains("yok") && page.GraphicsNext.Contains("birkaç gün"), page.GraphicsSteps[0].Result);
+
+        _crashes.Records = _crashes.Records with { Events = [new SystemEvent(DateTimeOffset.Now.AddMinutes(1), SystemEventKind.GraphicsReset)] };
+        await page.GraphicsCommand.ExecuteAsync();
+        Assert.True(page.GraphicsSteps.Single(step => step.Step == GraphicsStep.Driver).Result.Contains("yine oldu: 1"), page.GraphicsSteps[0].Result);
+
+        await Current().SkipCommand.ExecuteAsync();
+        Assert.Equal(GraphicsStep.ShaderCache, Current().Step);
+        _accept = false;
+        await Current().ActionCommand.ExecuteAsync();
+        Assert.Equal(GraphicsStep.ShaderCache, Current().Step);
+        _accept = true;
+        await Current().ActionCommand.ExecuteAsync();
+        Assert.Equal(GraphicsStep.Heat, Current().Step);
+
+        // It is remembered, in both languages every text is there, and it can be started again.
+        var again = Build();
+        await again.Game.Crashes.GraphicsCommand.ExecuteAsync();
+        Assert.Equal(GraphicsStep.Heat, again.Game.Crashes.GraphicsSteps.Single(step => step.IsCurrent).Step);
+        await again.Game.Crashes.GraphicsAgainCommand.ExecuteAsync();
+        Assert.False(again.Game.Crashes.HasTried);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public void Every_reason_and_step_of_the_graphics_check_has_its_text()
+    {
+        var keys = Enum.GetNames<GraphicsSuspect>().SelectMany(name => new[] { $"Graphics.Suspect.{name}.Title", $"Graphics.Suspect.{name}.Body" })
+            .Concat(Enum.GetNames<GraphicsStep>().Append("PowerLaptop").SelectMany(name => new[] { $"Graphics.Step.{name}.Title", $"Graphics.Step.{name}.Body" }));
+        foreach (var language in new[] { "tr", "en" })
+        {
+            var text = new Localizer(language);
+            var missing = keys.Where(key => text[key] == key || text[key].Contains(key)).ToArray();
+            Assert.True(missing.Length == 0, string.Join(", ", missing));
+        }
     }
 
     private const string ShipsIni = "l/Ships/Saved/Config/WindowsNoEditor/GameUserSettings.ini";

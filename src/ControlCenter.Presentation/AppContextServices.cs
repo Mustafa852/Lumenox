@@ -61,6 +61,7 @@ public sealed class AppServices
     public required GameSettingsFolder GameSettings { get; init; }
     public required GameScreen GameScreen { get; init; }
     public required SwitchLog Switches { get; init; }
+    public required HeatLog Heat { get; init; }
 
     /// <summary>Null when Windows does not say. It only changes with a restart, so it is read once.</summary>
     public GpuScheduling? Scheduling { get; init; }

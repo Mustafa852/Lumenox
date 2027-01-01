@@ -32,7 +32,11 @@ public sealed record ProcessorFacts(string Name, int Cores, int Threads, int Usa
 /// <param name="Speed">The highest speed the module reports, in MT/s. Zero when unknown.</param>
 public sealed record MemoryModule(long Bytes, string? Generation, string? PartNumber, int Speed, int RunningSpeed);
 
-public sealed record GraphicsCard(string Name, string DriverVersion, DateOnly? DriverDate, int ErrorCode);
+public sealed record GraphicsCard(string Name, string DriverVersion, DateOnly? DriverDate, int ErrorCode)
+{
+    /// <summary>When this driver was put on this computer, which is later than the date of the driver.</summary>
+    public DateTimeOffset? InstalledAt { get; init; }
+}
 
 public enum DiskKind
 {

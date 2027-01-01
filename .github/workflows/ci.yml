@@ -52,7 +52,7 @@ jobs:
           $focus
           if ($focus -notmatch 'left: \S+\.exe') { throw 'Leaving a program for another window was not noticed.' }
           # A picture of an opened row needs a program with a window and something to clean, which a fresh computer may not have.
-          if ($pictures -lt 74) { throw "Expected at least 74 page pictures, got $pictures." }
+          if ($pictures -lt 76) { throw "Expected at least 76 page pictures, got $pictures." }
           # Everything needs a name for a screen reader, a visible keyboard mark and a place in the Tab order.
           $unreachable = Get-Content -LiteralPath (Join-Path $out 'access-problems.log') | Where-Object { $_ }
           if ($unreachable) { throw "$(@($unreachable).Count) things cannot be used without a mouse or a screen, see access-problems.log above." }

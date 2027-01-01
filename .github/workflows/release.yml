@@ -294,7 +294,8 @@ jobs:
           ### What is in Lumenox
 
           - **The PC on screen**: a drawing of the computer shows what Lumenox is really doing: blocks leave the drive as files are deleted, and the check passes over the parts it looks at. It rests while you play, and Settings can turn it off.
-          - **Games that close with Alt+Tab**, new in 2.10: pick the game on the Gaming page and see what is likely behind it. Lumenox can switch an Unreal game to a borderless window and give a game back the full screen optimizations of Windows; both can be undone. From the tray it notices when a game crashes right after you left it.
+          - **A graphics card that keeps crashing**, new in 2.11: looks at the errors of the last 90 days, the driver, the games it happens in and how hot the card was, names the first suspect, and takes you through the steps one at a time. After each it says whether it happened again.
+          - **Games that close with Alt+Tab**: pick the game on the Gaming page and see what is likely behind it. Lumenox can switch an Unreal game to a borderless window and give a game back the full screen optimizations of Windows; both can be undone. From the tray it notices when a game crashes right after you left it.
           - **Simple or expert view**: the simple view shows what helps most people, names what it leaves out and opens it there. If you already use Lumenox, nothing disappears: you start in the expert view.
           - **For everyone**: works with the keyboard alone, names everything for a screen reader and follows the high contrast colours of Windows.
           - **Search**: Ctrl+K finds every page, setting and repair.

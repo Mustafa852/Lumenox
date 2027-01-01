@@ -72,6 +72,10 @@ If the Windows Error Reporting service is switched off, nothing new is written d
 
 `FocusWatcher` is told by Windows when another window comes to the front and passes on the file name of the program that was left. `SwitchLog` keeps the last time per program in memory and marks a crash that follows within 30 seconds; only marked crashes are saved. A program that has already ended, one that hangs and a window of a crash reporter do not count, because then the crash took the window away and not the user.
 
+`GraphicsCheck` answers why the graphics card keeps crashing. It is pure: 90 days of records and the facts of the computer in, one suspect, the evidence and an order of steps out. Errors within five minutes are one crash. A driver is suspected only if the log shows two quiet weeks before it was installed and the errors began within two weeks after. The page keeps what was tried in `graphics-steps.json` and counts what happened since. `TdrDelay` is not offered: Microsoft says it is for driver developers, and it hides the error instead of solving it.
+
+`HeatLog` holds the temperature of the graphics card for ten minutes, measured every 10 seconds and only while something fills the screen, so that a sleeping card of a laptop is left asleep. Only the value before a crash is saved.
+
 `GameScreen` changes two things that matter for Alt+Tab: the screen mode in `GameUserSettings.ini` of an Unreal game, and the switched-off full screen optimizations of a program. The old values are saved first, only those lines are changed, every other byte stays, and undoing puts back just those lines. A game that is open is left alone.
 
 In the tray `QuietMode` gives memory back and asks Windows for the efficient cores and a low memory priority. The two-second timer stops, unless a fan is controlled by hand. The smoke test writes what this costs to `background.txt`.
