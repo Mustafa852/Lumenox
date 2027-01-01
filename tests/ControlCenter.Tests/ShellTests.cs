@@ -791,5 +791,54 @@ internal sealed class ShellTests : IDisposable
         Assert.Equal(1, shell.Toasts.Items.Count(toast => toast.Kind == ToastKind.Error));
     }
 
+    [Test]
+    public async Task Settings_say_what_they_cost_and_whether_they_suit_this_computer()
+    {
+        var shell = Build();
+        await shell.NavigateAsync(shell.Tweaks);
+        TweakItem Item(string id) => shell.Tweaks.Sections.SelectMany(section => section.Items).Single(item => item.Definition.Id == id);
+        Assert.Equal("Yan etkisi: Bilgisayarın açılışı biraz uzayabilir.", Item("fast-startup-off").Notes!.SideEffect);
+        Assert.Equal("Bu bilgisayar için şart değil: belleğin 16,0 GB, fark etmeyebilirsin.", Item("background-apps-off").Notes!.Advice);
+        Assert.Equal(string.Empty, Item("dark-mode").Notes!.SideEffect + Item("dark-mode").Notes!.Advice);
+
+        await shell.NavigateAsync(shell.Game);
+        await shell.Game.SelectAsync(shell.Game.Packages);
+        PackageLine Line(string id) => shell.Game.Packages.Lines.Single(line => line.Definition.Id == id);
+        Assert.False(Line("background-apps-off").IsSelected);
+        Assert.True(shell.Game.Packages.Basis.Contains("AMD Ryzen 5 5500"));
+
+        // The same package on a small laptop: other ticks, until the user sets them.
+        _computer.Facts = FakeComputer.Desktop with { IsLaptop = true, Memory = [new MemoryModule(8L << 30, "DDR4", null, 3200, 3200)] };
+        await shell.Computer.GetFactsAsync(true);
+        await shell.Game.SelectAsync(shell.Game.Packages);
+        Assert.True(Line("background-apps-off").IsSelected);
+        Assert.Equal(TweakFit.NotRecommended, Line("power-throttling-off").Notes.Fit);
+        Line("background-apps-off").IsSelected = false;
+        await shell.Game.SelectAsync(shell.Game.Packages);
+        Assert.False(Line("background-apps-off").IsSelected);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public void Advice_is_given_only_for_parts_that_were_read()
+    {
+        foreach (var tweak in TweakCatalog.All.Where(tweak => tweak.Id != "power-throttling-off"))
+        {
+            Assert.True(TweakAdvice.For(tweak.Id, new ComputerFacts()) is null, tweak.Id);
+        }
+
+        TweakFit? Scheduling(string card) => TweakAdvice.For(TweakCatalog.GpuSchedulingId,
+            new ComputerFacts { Graphics = [new GraphicsCard(card, "1", null, 0)] })?.Fit;
+        Assert.Equal<TweakFit?>(TweakFit.Recommended, Scheduling("NVIDIA GeForce RTX 4060 Laptop GPU"));
+        Assert.Equal<TweakFit?>(TweakFit.Recommended, Scheduling("NVIDIA GeForce RTX 5090"));
+        Assert.Equal<TweakFit?>(TweakFit.Optional, Scheduling("NVIDIA GeForce RTX 3050"));
+        Assert.Equal<TweakFit?>(TweakFit.Optional, Scheduling("NVIDIA GeForce GTX 1060"));
+        Assert.Equal<TweakFit?>(null, Scheduling("AMD Radeon RX 6600"));
+        Assert.Equal<TweakFit?>(TweakFit.NotRecommended, TweakAdvice.For("fast-startup-off", new ComputerFacts
+        {
+            Disks = [new DiskFacts("d", DiskKind.HardDisk, DiskHealth.Healthy, 1) { HoldsWindows = true }]
+        })?.Fit);
+    }
+
     public void Dispose() => _folder.Dispose();
 }

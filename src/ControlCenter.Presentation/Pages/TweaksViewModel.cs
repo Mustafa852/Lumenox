@@ -10,6 +10,7 @@ public sealed class TweakItem : ObservableObject
     private readonly Func<TweakItem, bool, Task> _change;
     private bool _isOn;
     private bool _hasBackup;
+    private TweakNotes? _notes;
 
     public TweakItem(TweakDefinition definition, Func<TweakItem, bool, Task> change)
     {
@@ -23,8 +24,14 @@ public sealed class TweakItem : ObservableObject
     public required string Description { get; init; }
     public bool NeedsSignOut => Definition.NeedsSignOut;
     public bool NeedsRestart => Definition.NeedsRestart;
-    public bool HasSideEffect => Definition.Risk != TweakRisk.Low;
     public bool NeedsAdministrator => Definition.RequiresAdministrator;
+
+    /// <summary>Side effect and advice; the advice follows once the hardware has been read.</summary>
+    public TweakNotes? Notes
+    {
+        get => _notes;
+        set => Set(ref _notes, value);
+    }
 
     public bool HasBackup
     {
@@ -106,6 +113,21 @@ public sealed class TweaksViewModel : PageViewModel
         Services.Tweaks.Refresh();
         ReflectState();
         await LoadPowerPlansAsync();
+        if (Shell.Computer.KnownFacts is null)
+        {
+            // Takes a few seconds, and the page is usable without it.
+            await Shell.Computer.GetFactsAsync(false);
+        }
+
+        WriteNotes();
+    }
+
+    private void WriteNotes()
+    {
+        foreach (var item in _all)
+        {
+            item.Notes = TweakNotes.For(item.Definition, T, Shell.Computer.KnownFacts, Write);
+        }
     }
 
     public override void OnLanguageChanged()
@@ -124,6 +146,7 @@ public sealed class TweaksViewModel : PageViewModel
             Title = T[$"Tweak.{definition.Id}.Title"],
             Description = T[$"Tweak.{definition.Id}.Body"]
         }));
+        WriteNotes();
         BuildSections();
     }
 
@@ -155,7 +178,8 @@ public sealed class TweaksViewModel : PageViewModel
             var id = item.Definition.Id;
             var confirmed = await Shell.History.IsForeignAsync(id)
                 ? await Shell.History.ConfirmForeignAsync(id)
-                : await ConfirmChangeAsync(T.Format(enabled ? "Tweaks.ConfirmOn" : "Tweaks.ConfirmOff", item.Title, item.Description));
+                : await ConfirmChangeAsync(T.Format(enabled ? "Tweaks.ConfirmOn" : "Tweaks.ConfirmOff", item.Title,
+                    enabled && item.Notes is { SideEffect.Length: > 0 } notes ? $"{item.Description}\n\n{notes.SideEffect}" : item.Description));
             if (confirmed)
             {
                 var restorePoint = item.NeedsAdministrator && Services.Settings.Current.CreateRestorePoint;

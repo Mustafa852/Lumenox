@@ -35,15 +35,13 @@
                                                 <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" />
                                                     <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Muted}" />
+                                                    <ContentControl Content="{Binding Notes}" ContentTemplate="{StaticResource TweakNotes}" Focusable="False" />
                                                     <TextBlock Text="{app:T Tweaks.SignOutNote}" Style="{StaticResource Text.Muted}"
                                                                Foreground="{DynamicResource App.Warning}"
                                                                Visibility="{Binding NeedsSignOut, Converter={StaticResource Visible}}" />
                                                     <TextBlock Text="{app:T Tweaks.RestartNote}" Style="{StaticResource Text.Muted}"
                                                                Foreground="{DynamicResource App.Warning}"
                                                                Visibility="{Binding NeedsRestart, Converter={StaticResource Visible}}" />
-                                                    <TextBlock Text="{app:T Tweaks.SideEffectNote}" Style="{StaticResource Text.Muted}"
-                                                               Foreground="{DynamicResource App.Warning}"
-                                                               Visibility="{Binding HasSideEffect, Converter={StaticResource Visible}}" />
                                                     <TextBlock Text="{app:T Tweaks.AdministratorNote}" Style="{StaticResource Text.Muted}"
                                                                Foreground="{DynamicResource App.Warning}"
                                                                Visibility="{Binding NeedsAdministrator, Converter={StaticResource Visible}}" />
