@@ -18,6 +18,7 @@ internal sealed class ShellTests : IDisposable
     private readonly FakeHardware _hardware = new();
     private readonly FakeDisplays _displays = new();
     private readonly FakeMemory _memory = new();
+    private readonly FakeProcesses _processes = new();
     private readonly FakeAppearance _appearance = new();
     private readonly FakeGitHub _github = new();
     private readonly List<string> _launched = new();
@@ -42,7 +43,7 @@ internal sealed class ShellTests : IDisposable
             Hardware = _hardware,
             Fans = _fans,
             Displays = _displays,
-            Processes = new FakeProcesses(),
+            Processes = _processes,
             Memory = _memory,
             Power = power,
             Shell = _windows,
@@ -236,6 +237,64 @@ internal sealed class ShellTests : IDisposable
         Assert.Equal(1, page.Items.Count);
         await page.Items[0].EndCommand.ExecuteAsync();
         NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Services_of_other_sessions_offer_no_end_button()
+    {
+        var shell = Build();
+        var page = shell.Pages.OfType<ProcessesViewModel>().Single();
+        await shell.NavigateAsync(page);
+        Assert.False(page.Items.Single(item => item.Name == "backup-service").CanEnd);
+        Assert.True(page.Items.Single(item => item.Name == "editor").CanEnd);
+    }
+
+    [Test]
+    public async Task Rows_stay_put_while_the_pointer_is_on_the_list()
+    {
+        var shell = Build();
+        var page = shell.Pages.OfType<ProcessesViewModel>().Single();
+        await shell.NavigateAsync(page);
+        string Names() => string.Join(' ', page.Items.Select(item => item.Name));
+
+        page.HoldOrder = true;
+        _processes.Groups[1] = _processes.Groups[1] with { MemoryBytes = 2000L << 20 };
+        _processes.Groups.RemoveAt(2);
+        _processes.Groups.Add(new("new-app", [20], 5000L << 20, 0));
+        await page.TickAsync();
+        await page.TickAsync();
+        Assert.Equal("browser editor backup-service new-app", Names());
+
+        page.HoldOrder = false;
+        Assert.Equal("new-app editor browser backup-service", Names());
+    }
+
+    [Test]
+    public async Task Health_is_not_claimed_before_the_checks_have_run()
+    {
+        var shell = Build();
+        Assert.False(shell.Dashboard.IsHealthy);
+        Assert.Equal("—", shell.Dashboard.HealthText);
+        Assert.Equal("—", shell.Dashboard.CpuText);
+        Assert.Equal("Kontrol ediliyor…", shell.Dashboard.HealthRating);
+
+        await shell.ActivateCurrentAsync();
+        Assert.Equal(shell.Dashboard.HealthScore.ToString(), shell.Dashboard.HealthText);
+        Assert.False(shell.Dashboard.HealthRating == "Kontrol ediliyor…");
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task A_profile_that_changes_nothing_does_not_report_success()
+    {
+        var shell = Build();
+        var result = await shell.Monitors.ApplyProfileAsync("Custom");
+        Assert.False(result.Applied);
+        Assert.Equal(0, _displays.Brightness.Count);
+
+        result = await shell.Monitors.ApplyProfileAsync("Night");
+        Assert.True(result.Applied);
+        Assert.Equal(2, _displays.Brightness.Count);
     }
 
     [Test]

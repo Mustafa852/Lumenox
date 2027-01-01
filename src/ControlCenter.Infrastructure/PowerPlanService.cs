@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Localization;
 
 namespace ControlCenter.Infrastructure;
 
@@ -39,7 +40,7 @@ public sealed partial class PowerPlanService : IPowerPlanService
 
         var plans = await ListCoreAsync(cancellationToken);
         var previous = plans.FirstOrDefault(item => item.IsActive)?.Id
-            ?? throw new InvalidOperationException("Windows did not report the active power plan.");
+            ?? throw new InvalidOperationException(Localizer.Instance["Error.PowerPlanRead"]);
 
         var existing = plans.FirstOrDefault(item => item.Id.Equals(template, StringComparison.OrdinalIgnoreCase))
             ?? plans.FirstOrDefault(item => item.Id.Equals(copy, StringComparison.OrdinalIgnoreCase));
@@ -100,7 +101,7 @@ public sealed partial class PowerPlanService : IPowerPlanService
         try
         {
             using var process = Process.Start(start)
-                ?? throw new InvalidOperationException("The Windows power utility could not be started.");
+                ?? throw new InvalidOperationException(Localizer.Instance["Error.PowerUtility"]);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
             var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
@@ -112,7 +113,7 @@ public sealed partial class PowerPlanService : IPowerPlanService
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 process.Kill(entireProcessTree: true);
-                throw new InvalidOperationException("The Windows power utility did not finish in time.");
+                throw new InvalidOperationException(Localizer.Instance["Error.PowerUtilityTimeout"]);
             }
 
             var text = await output;
@@ -129,7 +130,7 @@ public sealed partial class PowerPlanService : IPowerPlanService
         }
         catch (Win32Exception exception)
         {
-            throw new InvalidOperationException("The Windows power utility could not be started.", exception);
+            throw new InvalidOperationException(Localizer.Instance["Error.PowerUtility"], exception);
         }
     }
 

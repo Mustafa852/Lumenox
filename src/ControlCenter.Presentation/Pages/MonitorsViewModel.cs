@@ -165,9 +165,12 @@ public sealed class DisplayItem : ObservableObject
     }
 }
 
+public sealed record ProfileResult(bool Applied, string Message);
+
 public sealed class MonitorsViewModel : PageViewModel
 {
     private const int RevertSeconds = 15;
+    private Task _load = Task.CompletedTask;
     private bool _loading;
     private bool _isEmpty;
 
@@ -218,13 +221,10 @@ public sealed class MonitorsViewModel : PageViewModel
         }
     }
 
-    private async Task LoadAsync()
-    {
-        if (IsLoading)
-        {
-            return;
-        }
+    private Task LoadAsync() => _load.IsCompleted ? _load = DiscoverAsync() : _load;
 
+    private async Task DiscoverAsync()
+    {
         IsLoading = true;
         IsEmpty = false;
         try
@@ -378,7 +378,7 @@ public sealed class MonitorsViewModel : PageViewModel
     }
 
     /// <summary>Applies a brightness profile. Also used by the tray menu, so displays load on demand.</summary>
-    public async Task ApplyProfileAsync(string profile)
+    public async Task<ProfileResult> ApplyProfileAsync(string profile)
     {
         if (Displays.Count == 0)
         {
@@ -388,10 +388,10 @@ public sealed class MonitorsViewModel : PageViewModel
         var targets = Displays.Where(display => display.Brightness is not null).ToArray();
         if (targets.Length == 0)
         {
-            Shell.Toasts.Error(T["Monitors.NoBrightness"]);
-            return;
+            return Report(false, T["Monitors.NoBrightness"]);
         }
 
+        var applied = 0;
         foreach (var display in targets)
         {
             var slider = display.Brightness!;
@@ -423,9 +423,28 @@ public sealed class MonitorsViewModel : PageViewModel
                 await Services.Displays.SetFeatureAsync(display.Id, Mccs.Contrast, level);
                 contrastSlider.Reflect(level);
             }
+
+            applied++;
         }
 
-        Shell.Toasts.Success(T.Format("Monitors.ProfileApplied", T["Monitors.Profile." + profile]));
+        // Only "Custom" can skip every screen: nothing has been saved for the ones connected now.
+        return applied == 0
+            ? Report(false, T["Monitors.NoCustomProfile"])
+            : Report(true, T.Format("Monitors.ProfileApplied", T["Monitors.Profile." + profile]));
+    }
+
+    private ProfileResult Report(bool applied, string message)
+    {
+        if (applied)
+        {
+            Shell.Toasts.Success(message);
+        }
+        else
+        {
+            Shell.Toasts.Error(message);
+        }
+
+        return new ProfileResult(applied, message);
     }
 
     private Task SaveProfileAsync()

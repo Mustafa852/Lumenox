@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.SystemTools;
 using ControlCenter.Core.Tweaks;
+using ControlCenter.Presentation.Pages;
 
 namespace ControlCenter.Tests;
 
@@ -68,6 +69,7 @@ internal sealed class LocalizationTests
         keys.AddRange(Enum.GetNames<StartupSource>().Select(name => "Startup.Source." + name));
         keys.AddRange(new[] { "Temperature", "Load", "Fan", "Clock", "Power" }.Select(name => "Sensor." + name));
         keys.AddRange(new[] { "Game", "Night", "Standard", "Custom" }.Select(name => "Monitors.Profile." + name));
+        keys.AddRange(SettingsViewModel.Accents.Select(accent => "Settings.Accent." + accent.Id));
         foreach (var page in new[] { "Dashboard", "Monitors", "Hardware", "Processes", "Startup", "Cleaner", "Network", "Tweaks", "Settings" })
         {
             keys.Add("Nav." + page);

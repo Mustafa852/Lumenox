@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using ControlCenter.App.Platform;
 using ControlCenter.Core.Settings;
 using ControlCenter.Presentation;
 using Wpf.Ui.Controls;
@@ -21,6 +22,7 @@ public partial class MainWindow : FluentWindow
         DataContext = shell;
         StateChanged += OnWindowStateChanged;
         shell.Dialog.PropertyChanged += OnDialogChanged;
+        shell.PropertyChanged += OnShellChanged;
     }
 
     /// <summary>Keeps the whole window, title bar included, on screens smaller than its default size.</summary>
@@ -63,6 +65,14 @@ public partial class MainWindow : FluentWindow
         if (WindowState == WindowState.Minimized && _settings.MinimizeToTray)
         {
             Hide();
+        }
+    }
+
+    private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Shell.Current))
+        {
+            Motion.Play(PageHost);
         }
     }
 

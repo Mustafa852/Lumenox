@@ -4,56 +4,116 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:app="clr-namespace:ControlCenter.App.Platform"
              xmlns:c="clr-namespace:ControlCenter.App.Controls">
+    <UserControl.Resources>
+        <!-- A column title that sorts the list when clicked. -->
+        <Style x:Key="SortHeader" TargetType="Button" BasedOn="{StaticResource Button.Ghost}">
+            <Setter Property="Foreground" Value="{DynamicResource App.Muted}" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Margin" Value="0,0,-6,0" />
+        </Style>
+    </UserControl.Resources>
     <DockPanel Margin="28,0,28,12">
         <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="300" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{app:T Common.Search}"
                         Icon="{ui:SymbolIcon Search24}" />
             <TextBlock Grid.Column="1" Text="{Binding Summary}" Style="{StaticResource Text.Muted}" Margin="16,0" VerticalAlignment="Center" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <TextBlock Text="{app:T Processes.Sort}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                <RadioButton Content="{app:T Processes.Memory}" IsChecked="{Binding SortByMemory, Mode=OneWay}"
-                             Command="{Binding SortByMemoryCommand}" MinWidth="0" Margin="0,0,14,0" />
-                <RadioButton Content="CPU" IsChecked="{Binding SortByCpu, Mode=OneWay}" Command="{Binding SortByCpuCommand}" MinWidth="0" />
-            </StackPanel>
         </Grid>
         <Border Style="{StaticResource Card}" Padding="8" Margin="0">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding Items}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border x:Name="Row" CornerRadius="8" Padding="12,6" Background="Transparent">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="70" />
-                                        <ColumnDefinition Width="90" />
-                                        <ColumnDefinition Width="110" />
-                                        <ColumnDefinition Width="110" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" VerticalAlignment="Center"
-                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Count}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="2" Text="{Binding Cpu}" Style="{StaticResource Text.Body}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="3" Text="{Binding Memory}" Style="{StaticResource Text.Body}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                    <Button Grid.Column="4" Content="{app:T Processes.End}" Command="{Binding EndCommand}" Margin="0"
-                                            HorizontalAlignment="Right" Style="{StaticResource Button.Ghost}" Foreground="{DynamicResource App.Danger}"
-                                            Visibility="{Binding CanEnd, Converter={StaticResource Visible}}" />
-                                </Grid>
-                            </Border>
-                            <DataTemplate.Triggers>
-                                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource App.Hover}" />
-                                </Trigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+            <DockPanel>
+                <!-- Bound to the list width, so the titles line up whether or not a scroll bar is showing. -->
+                <Border DockPanel.Dock="Top" Padding="12,0,12,4" HorizontalAlignment="Left"
+                        Width="{Binding ActualWidth, ElementName=List}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="70" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="110" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{app:T Processes.Name}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Command="{Binding SortByCpuCommand}" AutomationProperties.Name="CPU">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SortHeader}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SortByCpu}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource App.Accent}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="↓ " Visibility="{Binding SortByCpu, Converter={StaticResource Visible}}" />
+                                <TextBlock Text="CPU" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="3" Command="{Binding SortByMemoryCommand}" AutomationProperties.Name="{app:T Processes.Memory}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SortHeader}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SortByMemory}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource App.Accent}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="↓ " Visibility="{Binding SortByMemory, Converter={StaticResource Visible}}" />
+                                <TextBlock Text="{app:T Processes.Memory}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+                <Grid>
+                    <TextBlock Text="{app:T Processes.Loading}" Style="{StaticResource Text.Muted}" Margin="12"
+                               Visibility="{Binding IsLoading, Converter={StaticResource Visible}}" />
+                    <TextBlock Text="{app:T Processes.NoMatch}" Style="{StaticResource Text.Muted}" Margin="12"
+                               Visibility="{Binding NoMatch, Converter={StaticResource Visible}}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" MouseEnter="OnListEntered" MouseLeave="OnListLeft">
+                        <ItemsControl x:Name="List" ItemsSource="{Binding Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Row" CornerRadius="8" Padding="12,6" Background="Transparent">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="70" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="110" />
+                                                <ColumnDefinition Width="110" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" VerticalAlignment="Center"
+                                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Count}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Cpu}" Style="{StaticResource Text.Body}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Memory}" Style="{StaticResource Text.Body}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <!-- Shown on the row being pointed at or reached by keyboard, so the list is not a wall of red. -->
+                                            <Button x:Name="End" Grid.Column="4" Content="{app:T Processes.End}" Command="{Binding EndCommand}" Margin="0"
+                                                    Opacity="0" HorizontalAlignment="Right" Style="{StaticResource Button.Ghost}"
+                                                    Foreground="{DynamicResource App.Danger}"
+                                                    Visibility="{Binding CanEnd, Converter={StaticResource Visible}}" />
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource App.Hover}" />
+                                            <Setter TargetName="End" Property="Opacity" Value="1" />
+                                        </Trigger>
+                                        <Trigger SourceName="End" Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="End" Property="Opacity" Value="1" />
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
         </Border>
     </DockPanel>
 </UserControl>

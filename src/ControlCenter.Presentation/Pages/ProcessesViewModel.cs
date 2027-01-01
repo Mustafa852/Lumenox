@@ -9,9 +9,16 @@ public sealed class ProcessItem : ObservableObject
     private string _memory = string.Empty;
     private string _cpu = string.Empty;
     private string _count = string.Empty;
+    private bool _canEnd;
 
     public required string Name { get; init; }
-    public required bool CanEnd { get; init; }
+
+    public bool CanEnd
+    {
+        get => _canEnd;
+        set => Set(ref _canEnd, value);
+    }
+
     public required AsyncCommand EndCommand { get; init; }
     public ProcessGroup Group { get; set; } = null!;
 
@@ -49,6 +56,7 @@ public sealed class ProcessesViewModel : PageViewModel
     private IReadOnlyList<ProcessGroup> _latest = Array.Empty<ProcessGroup>();
     private string _search = string.Empty;
     private bool _sortByCpu;
+    private bool _holdOrder;
     private int _ticks;
 
     public ProcessesViewModel(Shell shell) : base(shell, "Processes", "Apps24")
@@ -91,7 +99,35 @@ public sealed class ProcessesViewModel : PageViewModel
 
     public string Summary { get; private set; } = string.Empty;
 
-    public override Task ActivateAsync() => SampleAsync();
+    /// <summary>Nothing has been read yet.</summary>
+    public bool IsLoading => _latest.Count == 0;
+
+    public bool NoMatch => _latest.Count > 0 && Items.Count == 0;
+
+    /// <summary>Set while the pointer is over the list, so a row does not move away from under a click.</summary>
+    public bool HoldOrder
+    {
+        get => _holdOrder;
+        set
+        {
+            if (_holdOrder == value)
+            {
+                return;
+            }
+
+            _holdOrder = value;
+            if (!value)
+            {
+                Render();
+            }
+        }
+    }
+
+    public override Task ActivateAsync()
+    {
+        _holdOrder = false;
+        return SampleAsync();
+    }
 
     public override Task TickAsync() => ++_ticks % 2 == 0 ? SampleAsync() : Task.CompletedTask;
 
@@ -104,10 +140,10 @@ public sealed class ProcessesViewModel : PageViewModel
     private async Task SampleAsync()
     {
         _latest = await Services.Processes.SampleAsync();
-        Render();
+        Render(HoldOrder);
     }
 
-    private void Render()
+    private void Render(bool keepOrder = false)
     {
         var filtered = _latest
             .Where(group => Search.Length == 0 || group.Name.Contains(Search, StringComparison.OrdinalIgnoreCase));
@@ -116,6 +152,10 @@ public sealed class ProcessesViewModel : PageViewModel
                 : filtered.OrderByDescending(group => group.MemoryBytes))
             .Take(MaximumRows)
             .ToArray();
+        if (keepOrder)
+        {
+            ordered = InShownOrder(filtered, ordered);
+        }
 
         var existing = Items.ToDictionary(item => item.Name, StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < ordered.Length; i++)
@@ -136,6 +176,7 @@ public sealed class ProcessesViewModel : PageViewModel
             }
 
             item.Group = group;
+            item.CanEnd = group.InSession && !Protected.Contains(group.Name);
             item.Memory = Formatting.Bytes(group.MemoryBytes);
             item.Cpu = $"{group.CpuPercent:0.0}%";
             item.Count = group.ProcessIds.Count > 1 ? $"× {group.ProcessIds.Count}" : string.Empty;
@@ -150,6 +191,18 @@ public sealed class ProcessesViewModel : PageViewModel
             _latest.Sum(group => group.ProcessIds.Count),
             Formatting.Bytes(_latest.Sum(group => group.MemoryBytes)));
         Raise(nameof(Summary));
+        Raise(nameof(IsLoading));
+        Raise(nameof(NoMatch));
+    }
+
+    /// <summary>The rows already on screen stay where they are; newcomers join at the end.</summary>
+    private ProcessGroup[] InShownOrder(IEnumerable<ProcessGroup> all, ProcessGroup[] ordered)
+    {
+        var present = all.ToDictionary(group => group.Name, StringComparer.OrdinalIgnoreCase);
+        var kept = Items.Where(item => present.ContainsKey(item.Name)).Select(item => present[item.Name]).ToList();
+        var names = kept.Select(group => group.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        kept.AddRange(ordered.Where(group => !names.Contains(group.Name)).Take(Math.Max(0, MaximumRows - kept.Count)));
+        return kept.ToArray();
     }
 
     private ProcessItem Create(string name)
@@ -158,7 +211,6 @@ public sealed class ProcessesViewModel : PageViewModel
         item = new ProcessItem
         {
             Name = name,
-            CanEnd = !Protected.Contains(name),
             EndCommand = Command(() => EndAsync(item!))
         };
         return item;

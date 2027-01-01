@@ -87,7 +87,7 @@ public sealed class TaskbarEffectService : ITaskbarEffectService, IDisposable
         {
             if (!TrySetAccent(window, acrylic))
             {
-                throw new InvalidOperationException("Windows Explorer did not accept the taskbar effect.");
+                throw new InvalidOperationException(Localizer.Instance["Error.TaskbarRefused"]);
             }
         }
 

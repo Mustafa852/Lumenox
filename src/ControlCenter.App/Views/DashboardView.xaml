@@ -14,10 +14,10 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Grid Width="150" Height="150">
-                            <c:RingGauge Value="{Binding HealthScore, Mode=OneWay}" Thickness="12"
+                            <c:RingGauge Value="{Binding HealthRing, Mode=OneWay}" Thickness="12"
                                          TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <TextBlock Text="{Binding HealthScore, Mode=OneWay}" Style="{StaticResource Text.Metric}"
+                                <TextBlock Text="{Binding HealthText}" Style="{StaticResource Text.Metric}"
                                            FontSize="42" HorizontalAlignment="Center" />
                                 <TextBlock Text="{app:T Dashboard.Health}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
                             </StackPanel>
@@ -64,7 +64,7 @@
                     <Grid Width="118" Height="118" Margin="0,14,0,8">
                         <c:RingGauge Value="{Binding CpuPercent, Mode=OneWay}" Thickness="10"
                                      TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
-                        <TextBlock Text="{Binding CpuPercent, StringFormat={}{0:0}%}" Style="{StaticResource Text.Metric}"
+                        <TextBlock Text="{Binding CpuText}" Style="{StaticResource Text.Metric}"
                                    FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock Text="{Binding CpuDetail}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center"
@@ -78,7 +78,7 @@
                     <Grid Width="118" Height="118" Margin="0,14,0,8">
                         <c:RingGauge Value="{Binding MemoryPercent, Mode=OneWay}" Thickness="10"
                                      TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
-                        <TextBlock Text="{Binding MemoryPercent, StringFormat={}{0:0}%}" Style="{StaticResource Text.Metric}"
+                        <TextBlock Text="{Binding MemoryText}" Style="{StaticResource Text.Metric}"
                                    FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock Text="{Binding MemoryDetail}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center"
@@ -106,7 +106,7 @@
                     <Grid Width="118" Height="118" Margin="0,14,0,8">
                         <c:RingGauge Value="{Binding DiskPercent, Mode=OneWay}" Thickness="10"
                                      TrackBrush="{DynamicResource App.Track}" ArcBrush="{DynamicResource App.Accent}" />
-                        <TextBlock Text="{Binding DiskPercent, StringFormat={}{0:0}%}" Style="{StaticResource Text.Metric}"
+                        <TextBlock Text="{Binding DiskText}" Style="{StaticResource Text.Metric}"
                                    FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock Text="{Binding DiskDetail}" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />

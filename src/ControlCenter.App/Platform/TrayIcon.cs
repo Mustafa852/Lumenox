@@ -54,7 +54,12 @@ public sealed class TrayIcon : IDisposable
         foreach (var profile in new[] { "Game", "Night", "Standard", "Custom" })
         {
             profiles.DropDownItems.Add(T["Monitors.Profile." + profile], null,
-                async (_, _) => await RunAsync(() => _shell.Monitors.ApplyProfileAsync(profile)));
+                async (_, _) => await RunAsync(async () =>
+                {
+                    // The window may be hidden, so the answer has to show up next to the clock.
+                    var result = await _shell.Monitors.ApplyProfileAsync(profile);
+                    Balloon(result.Message, result.Applied ? ToolTipIcon.Info : ToolTipIcon.Warning);
+                }));
         }
 
         menu.Items.Add(profiles);

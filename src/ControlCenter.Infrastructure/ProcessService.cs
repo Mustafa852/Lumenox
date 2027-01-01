@@ -54,7 +54,13 @@ public sealed class ProcessService : IProcessService
             var now = Stopwatch.GetTimestamp();
             var elapsed = _previousTimestamp == 0 ? 0 : Stopwatch.GetElapsedTime(_previousTimestamp, now).TotalMilliseconds;
             var current = new Dictionary<int, TimeSpan>();
-            var groups = new Dictionary<string, (List<int> Ids, long Memory, double Cpu)>(StringComparer.OrdinalIgnoreCase);
+            var groups = new Dictionary<string, (List<int> Ids, long Memory, double Cpu, bool InSession)>(StringComparer.OrdinalIgnoreCase);
+            int session;
+            using (var self = Process.GetCurrentProcess())
+            {
+                session = self.SessionId;
+            }
+
 
             foreach (var process in Process.GetProcesses())
             {
@@ -87,11 +93,12 @@ public sealed class ProcessService : IProcessService
 
                         if (!groups.TryGetValue(name, out var group))
                         {
-                            group = (new List<int>(), 0, 0);
+                            group = (new List<int>(), 0, 0, false);
                         }
 
                         group.Ids.Add(process.Id);
-                        groups[name] = (group.Ids, group.Memory + memory, group.Cpu + cpu);
+                        groups[name] = (group.Ids, group.Memory + memory, group.Cpu + cpu,
+                            group.InSession || process.SessionId == session);
                     }
                     catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
                     {
@@ -102,7 +109,8 @@ public sealed class ProcessService : IProcessService
             _previous = current;
             _previousTimestamp = now;
             return groups
-                .Select(pair => new ProcessGroup(pair.Key, pair.Value.Ids, pair.Value.Memory, Math.Clamp(pair.Value.Cpu, 0, 100)))
+                .Select(pair => new ProcessGroup(pair.Key, pair.Value.Ids, pair.Value.Memory, Math.Clamp(pair.Value.Cpu, 0, 100),
+                    pair.Value.InSession))
                 .ToArray();
         }
     }

@@ -40,7 +40,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Command="{Binding SelectCommand}" Width="34" Height="34" Margin="0,0,10,0" Cursor="Hand"
-                                            ToolTip="{Binding Id}" AutomationProperties.Name="{Binding Id}">
+                                            ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
                                         <Button.Template>
                                             <ControlTemplate TargetType="Button">
                                                 <Grid Background="Transparent">

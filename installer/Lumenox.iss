@@ -1,9 +1,9 @@
 #define AppName "Lumenox"
 #ifndef AppVersion
-  #define AppVersion "2.0.1"
+  #define AppVersion "2.1.0"
 #endif
 #ifndef AppFileVersion
-  #define AppFileVersion "2.0.1.0"
+  #define AppFileVersion "2.1.0.0"
 #endif
 #define AppExeName "Lumenox.exe"
 #ifndef PublishDir

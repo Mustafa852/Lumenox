@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Localization;
 
 namespace ControlCenter.Core.Tweaks;
 
@@ -219,7 +220,7 @@ public sealed class TweakEngine
         {
             if (activePlanId is null)
             {
-                throw new InvalidOperationException("Windows did not report the active power plan, so nothing was changed.");
+                throw new InvalidOperationException(Localizer.Instance["Error.PowerPlanRead"]);
             }
 
             backup = new TweakBackup { PowerPlanId = activePlanId, Order = NextOrder() };
@@ -233,7 +234,7 @@ public sealed class TweakEngine
     {
         if (!_taskbar.IsSupported)
         {
-            throw new NotSupportedException("This Windows version does not support the taskbar effect.");
+            throw new NotSupportedException(Localizer.Instance["Error.TaskbarUnsupported"]);
         }
 
         var snapshot = _taskbar.Capture();

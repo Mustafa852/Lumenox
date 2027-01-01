@@ -8,7 +8,7 @@ public sealed record Option(string Value, string Label)
     public override string ToString() => Label;
 }
 
-public sealed record AccentOption(string Id, string Color, bool IsSelected, RelayCommand SelectCommand);
+public sealed record AccentOption(string Id, string Name, string Color, bool IsSelected, RelayCommand SelectCommand);
 
 public sealed class SettingsViewModel : PageViewModel
 {
@@ -168,6 +168,7 @@ public sealed class SettingsViewModel : PageViewModel
 
     private void BuildAccents() => Replace(AccentOptions, Accents.Select(accent => new AccentOption(
         accent.Id,
+        T["Settings.Accent." + accent.Id],
         accent.Color,
         accent.Id == Settings.Accent,
         new RelayCommand(() =>

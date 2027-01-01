@@ -266,13 +266,16 @@ internal sealed class FakeDisplays : IDisplayControlService
 
 internal sealed class FakeProcesses : IProcessService
 {
+    public List<ProcessGroup> Groups { get; } =
+    [
+        new("browser", [10, 11], 900L << 20, 3),
+        new("editor", [12], 300L << 20, 12),
+        new("explorer", [13], 100L << 20, 0),
+        new("backup-service", [14], 50L << 20, 0, InSession: false)
+    ];
+
     public Task<IReadOnlyList<ProcessGroup>> SampleAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ProcessGroup>>(
-        [
-            new ProcessGroup("browser", [10, 11], 900L << 20, 3),
-            new ProcessGroup("editor", [12], 300L << 20, 12),
-            new ProcessGroup("explorer", [13], 100L << 20, 0)
-        ]);
+        Task.FromResult<IReadOnlyList<ProcessGroup>>(Groups.ToArray());
 
     public Task<int> EndAsync(IReadOnlyList<int> processIds, CancellationToken cancellationToken = default) =>
         Task.FromResult(processIds.Count);

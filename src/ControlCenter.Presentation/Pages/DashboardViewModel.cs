@@ -19,6 +19,9 @@ public sealed class DashboardViewModel : PageViewModel
     private int _enabledStartupEntries;
     private bool _gameModeOff;
     private string _findingsKey = string.Empty;
+    private string _ratingKey = string.Empty;
+    private bool _checked;
+    private bool _hasDrive;
 
     public DashboardViewModel(Shell shell) : base(shell, "Dashboard", "Home24")
     {
@@ -46,17 +49,30 @@ public sealed class DashboardViewModel : PageViewModel
 
     public int HealthScore { get; private set; } = 100;
 
-    public string HealthRating { get; private set; } = string.Empty;
+    /// <summary>The score appears only once every check has run.</summary>
+    public string HealthText => IsScored ? HealthScore.ToString() : "—";
+
+    public int HealthRing => IsScored ? HealthScore : 0;
+
+    public string HealthRating => T[IsScored ? _ratingKey : "Dashboard.Checking"];
+
+    private bool IsScored => _ratingKey.Length > 0;
 
     public bool HasFindings => Findings.Count > 0;
 
-    public bool IsHealthy => Findings.Count == 0;
+    public bool IsHealthy => IsScored && Findings.Count == 0;
 
     public double CpuPercent { get; private set; }
 
     public double MemoryPercent { get; private set; }
 
     public double GpuPercent { get; private set; }
+
+    public string CpuText => Shell.Telemetry.Latest?.CpuUsagePercent is null ? "—" : $"{CpuPercent:0}%";
+
+    public string MemoryText => Shell.Telemetry.Latest?.MemoryPercent is null ? "—" : $"{MemoryPercent:0}%";
+
+    public string DiskText => _hasDrive ? $"{DiskPercent:0}%" : "—";
 
     public string GpuText => HasGpuLoad ? $"{GpuPercent:0}%" : "—";
 
@@ -84,17 +100,25 @@ public sealed class DashboardViewModel : PageViewModel
         Update();
         try
         {
-            _displays = await Services.Displays.DiscoverAsync();
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException)
-        {
-            _displays = Array.Empty<DisplayDescriptor>();
-        }
+            try
+            {
+                _displays = await Services.Displays.DiscoverAsync();
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException)
+            {
+                _displays = Array.Empty<DisplayDescriptor>();
+            }
 
-        _enabledStartupEntries = await Task.Run(() => Services.Startup.List().Count(entry => entry.Enabled));
-        var gameMode = TweakCatalog.All.First(tweak => tweak.Id == TweakCatalog.GameModeId);
-        _gameModeOff = !Services.Tweaks.IsActive(gameMode);
-        Update();
+            _enabledStartupEntries = await Task.Run(() => Services.Startup.List().Count(entry => entry.Enabled));
+            var gameMode = TweakCatalog.All.First(tweak => tweak.Id == TweakCatalog.GameModeId);
+            _gameModeOff = !Services.Tweaks.IsActive(gameMode);
+        }
+        finally
+        {
+            // A check that failed is reported by the page; the others still count.
+            _checked = true;
+            Update();
+        }
     }
 
     public override async Task TickAsync()
@@ -135,12 +159,17 @@ public sealed class DashboardViewModel : PageViewModel
             : snapshot.GpuName ?? T["Common.Unavailable"];
 
         var systemDrive = SystemDrive(snapshot);
+        _hasDrive = systemDrive is not null;
         DiskPercent = systemDrive?.UsedPercent ?? 0;
         DiskDetail = systemDrive is null
             ? "—"
             : T.Format("Dashboard.DiskFree", Formatting.Bytes(systemDrive.TotalBytes - systemDrive.UsedBytes));
 
-        UpdateHealth(snapshot, systemDrive);
+        if (_checked)
+        {
+            UpdateHealth(snapshot, systemDrive);
+        }
+
         UpdateSystemLines(snapshot);
         RaiseAll();
     }
@@ -166,7 +195,7 @@ public sealed class DashboardViewModel : PageViewModel
             _gameModeOff));
 
         HealthScore = report.Score;
-        HealthRating = T[report.RatingKey];
+        _ratingKey = report.RatingKey;
 
         var messages = report.Findings.Select(finding => (finding, Message: T.Format(finding.MessageKey, finding.Arguments))).ToArray();
         var key = string.Join('|', messages.Select(item => item.Message));

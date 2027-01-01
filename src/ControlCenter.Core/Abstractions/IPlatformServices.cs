@@ -89,7 +89,9 @@ public interface IProcessService
     Task<int> EndAsync(IReadOnlyList<int> processIds, CancellationToken cancellationToken = default);
 }
 
-public sealed record ProcessGroup(string Name, IReadOnlyList<int> ProcessIds, long MemoryBytes, double CpuPercent);
+/// <param name="InSession">Whether any of the processes belongs to the signed-in user; only those can be ended.</param>
+public sealed record ProcessGroup(string Name, IReadOnlyList<int> ProcessIds, long MemoryBytes, double CpuPercent,
+    bool InSession = true);
 
 public interface ISensorControlService
 {

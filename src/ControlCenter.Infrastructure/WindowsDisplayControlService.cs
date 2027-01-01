@@ -516,7 +516,7 @@ public sealed class WindowsDisplayControlService : IDisplayControlService
         16 => "Indirect wired",
         17 => "Indirect virtual",
         18 => "DisplayPort USB tunnel",
-        0x80000000 => "Internal display",
+        0x80000000 => Localizer.Instance["Monitors.Internal"],
         _ => $"Output {technology}"
     };
 

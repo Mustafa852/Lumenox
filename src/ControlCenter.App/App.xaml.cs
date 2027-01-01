@@ -41,6 +41,7 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandledException;
         var smokeFolder = Argument(e.Args, "--smoke-test");
         _smokeTest = smokeFolder is not null;
+        Motion.Disabled = _smokeTest;
         _dataDirectory = smokeFolder is not null
             ? Path.GetFullPath(smokeFolder)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lumenox");
