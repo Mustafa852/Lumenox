@@ -305,6 +305,7 @@ jobs:
           - **Cleaner and network**: preview and clean temporary files and caches, relieve memory, watch speeds and test latency.
           - **Repair**: Windows' own DISM and SFC, and a network reset. These cannot be undone and always ask first.
           - **Tweaks and history**: about thirty reversible Windows settings and power plans. Every old value is backed up first and can be restored line by line.
+          - **Advice for your PC**: settings name their side effect, and say whether they suit your processor, memory, graphics card and disk.
           - **Turkish and English**, dark and light theme, and automatic updates verified with SHA-256.
 
           Sensor, DDC/CI, HDR and refresh-rate support depends on the computer, monitor, driver and Windows version.

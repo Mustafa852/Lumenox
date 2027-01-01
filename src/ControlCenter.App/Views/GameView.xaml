@@ -58,7 +58,8 @@
 
         <DataTemplate DataType="{x:Type pages:PackagesViewModel}">
             <StackPanel>
-                <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Muted}" Margin="0,0,0,12" />
+                <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Muted}" />
+                <TextBlock Text="{Binding Basis}" Style="{StaticResource Text.Muted}" Margin="0,2,0,12" />
                 <ItemsControl ItemsSource="{Binding Cards}" Focusable="False" Margin="0,0,-12,0">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -117,6 +118,7 @@
                                     <StackPanel Grid.Column="1" Margin="10,4,0,0">
                                         <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Heading}" />
                                         <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Muted}" />
+                                        <ContentControl Content="{Binding Notes}" ContentTemplate="{StaticResource TweakNotes}" Focusable="False" />
                                         <WrapPanel Margin="0,6,0,0">
                                             <Border Style="{StaticResource NoteChip}" Visibility="{Binding IsActive, Converter={StaticResource Visible}}">
                                                 <TextBlock Text="{app:T Game.Packages.Active}" Style="{StaticResource Text.Muted}" FontSize="11"
@@ -125,10 +127,6 @@
                                             <Border Style="{StaticResource NoteChip}" Visibility="{Binding DeletesData, Converter={StaticResource Visible}}">
                                                 <TextBlock Text="{app:T Game.Packages.Deletes}" Style="{StaticResource Text.Muted}" FontSize="11"
                                                            Foreground="{DynamicResource App.Danger}" />
-                                            </Border>
-                                            <Border Style="{StaticResource NoteChip}" Visibility="{Binding HasSideEffect, Converter={StaticResource Visible}}">
-                                                <TextBlock Text="{app:T Game.Packages.SideEffect}" Style="{StaticResource Text.Muted}" FontSize="11"
-                                                           Foreground="{DynamicResource App.Warning}" />
                                             </Border>
                                             <Border Style="{StaticResource NoteChip}" Visibility="{Binding NeedsAdministrator, Converter={StaticResource Visible}}">
                                                 <TextBlock Text="{app:T Game.Packages.Administrator}" Style="{StaticResource Text.Muted}" FontSize="11" />

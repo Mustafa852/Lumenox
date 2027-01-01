@@ -24,6 +24,8 @@ public sealed class Localizer : ObservableObject
 
     public string this[string key] => _current.TryGetValue(key, out var value) ? value : key;
 
+    public bool Contains(string key) => _current.ContainsKey(key);
+
     public string Format(string key, params object?[] arguments) =>
         string.Format(CultureInfo.CurrentCulture, this[key], arguments);
 

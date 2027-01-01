@@ -97,6 +97,7 @@ Yaparken alınan kararlar:
 - [x] İlk açılışta 3 adımlık karşılama: dil/tema → tarama → bulunan en önemli 3 şey. Yalnızca yeni kullanıcıya çıkar, geçilebilir, Ayarlar'dan yeniden açılır.
 - [x] Menü gruplandı: Durum · Performans · Bakım · Kişiselleştirme. Küçük pencerede açık sayfa kendiliğinden görünür yere kayar.
 - [x] Bilgisayarım sayfasından güncelleme (kullanıcı istedi): program ve sürücüler seçmeli listeden, tek izinle ve geri yükleme noktasıyla kurulur. Riskli olanlar işaretsiz gelir, BIOS'a dokunulmaz.
+- [x] Yan etkiler ayrı satırda ve açık yazılır. Ayarlar ve paketler bu bilgisayarın parçalarına göre "öneriliyor / şart değil / önerilmiyor" der; okunamayan parça için bir şey söylemez.
 - [ ] Ctrl+K ile her ayarı ve sayfayı arama
 - [ ] Göstergelerde anlamlı renk: normal, dikkat, kritik. Şu an %46 da %100 de aynı renkte.
 - [ ] Basit / Uzman görünümü

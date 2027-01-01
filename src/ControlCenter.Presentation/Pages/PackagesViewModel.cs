@@ -31,7 +31,7 @@ public sealed class PackageLine : ObservableObject
     public bool NeedsAdministrator => Definition.RequiresAdministrator;
     public bool NeedsRestart => Definition.NeedsRestart;
     public bool NeedsSignOut => Definition.NeedsSignOut;
-    public bool HasSideEffect => Definition.Risk != TweakRisk.Low;
+    public required TweakNotes Notes { get; init; }
     public bool DeletesData => Definition.DeletesData;
 
     public bool IsSelected
@@ -76,6 +76,7 @@ public sealed class PackageCard(PackageKind kind, string icon, string title, str
 public sealed class PackagesViewModel : GameSection
 {
     private PackageKind _selected = PackageKind.Game;
+    private bool _userChose;
 
     public PackagesViewModel(Shell shell) : base(shell, "Packages", "Box24")
     {
@@ -107,12 +108,19 @@ public sealed class PackagesViewModel : GameSection
     /// <summary>Where Windows has no Copilot switch, Copilot is an app that is removed like any other.</summary>
     public bool ShowsCopilotNote => _selected == PackageKind.Privacy && Services.Tweaks.Available.All(tweak => tweak.Id != "copilot-button-off");
 
-    public override Task ActivateAsync()
+    /// <summary>The parts the advice and the ticks are based on.</summary>
+    public string Basis => Shell.Computer.KnownFacts is { } facts ? TweakNotes.Basis(facts, T) : T["Advice.Reading"];
+
+    public override async Task ActivateAsync()
     {
         Services.Tweaks.Refresh();
         BuildCards();
         Select(_selected);
-        return Task.CompletedTask;
+        if (Shell.Computer.KnownFacts is null)
+        {
+            await Shell.Computer.GetFactsAsync(false);
+            Select(_selected);
+        }
     }
 
     public override void OnLanguageChanged()
@@ -125,7 +133,8 @@ public sealed class PackagesViewModel : GameSection
     public void Select(PackageKind kind)
     {
         // Coming back to the page must not undo what the user ticked.
-        var chosen = kind == _selected ? Lines.Where(line => line.CanSelect).ToDictionary(line => line.Definition.Id, line => line.IsSelected) : new();
+        _userChose &= kind == _selected;
+        var chosen = _userChose ? Lines.Where(line => line.CanSelect).ToDictionary(line => line.Definition.Id, line => line.IsSelected) : new();
         _selected = kind;
         foreach (var card in Cards)
         {
@@ -136,8 +145,13 @@ public sealed class PackagesViewModel : GameSection
             .Select(item => (Item: item, Tweak: Services.Tweaks.Available.FirstOrDefault(tweak => tweak.Id == item.TweakId)))
             .Where(pair => pair.Tweak is not null)
             .Select(pair => new PackageLine(pair.Tweak!, Services.Tweaks.IsActive(pair.Tweak!),
-                chosen.TryGetValue(pair.Item.TweakId, out var selected) ? selected : pair.Item.Preselected, OnSelectionChanged)
+                chosen.TryGetValue(pair.Item.TweakId, out var selected) ? selected : Suggests(pair.Item), () =>
+                {
+                    _userChose = true;
+                    OnSelectionChanged();
+                })
             {
+                Notes = TweakNotes.For(pair.Tweak!, T, Shell.Computer.KnownFacts, Write),
                 Title = T[$"Tweak.{pair.Tweak!.Id}.Title"],
                 Description = T[$"Tweak.{pair.Tweak.Id}.Body"],
                 Details = Services.Tweaks.IsActive(pair.Tweak) ? []
@@ -145,7 +159,18 @@ public sealed class PackagesViewModel : GameSection
             }));
         OnSelectionChanged();
         Raise(nameof(ShowsCopilotNote));
+        Raise(nameof(Basis));
     }
+
+    /// <summary>This computer decides; without an opinion the package does. What deletes data is never ticked for the user.</summary>
+    private bool Suggests(PackageItem item) =>
+        TweakCatalog.Find(item.TweakId) is not { DeletesData: true }
+        && (Shell.Computer.KnownFacts is { } facts ? TweakAdvice.For(item.TweakId, facts)?.Fit : null) switch
+        {
+            TweakFit.Recommended => true,
+            TweakFit.NotRecommended => false,
+            _ => item.Preselected
+        };
 
     private void OnSelectionChanged()
     {
@@ -178,7 +203,8 @@ public sealed class PackagesViewModel : GameSection
         var name = T[$"Game.Package.{_selected}.Title"];
         var package = _selected.ToString();
         var administrator = chosen.Any(line => line.NeedsAdministrator);
-        var message = T.Format("Game.Packages.Confirm", name, string.Join('\n', chosen.Select(line => "• " + line.Title)));
+        var message = T.Format("Game.Packages.Confirm", name, string.Join('\n', chosen.Select(line => "• " + line.Title
+            + (line.Notes.SideEffect.Length > 0 ? $"\n   {line.Notes.SideEffect}" : string.Empty))));
         if (administrator)
         {
             message += "\n\n" + T["Game.Packages.ConfirmAdministrator"];

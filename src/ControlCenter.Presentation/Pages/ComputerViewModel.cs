@@ -168,6 +168,9 @@ public sealed class ComputerViewModel : PageViewModel
 
     private bool NeedsReading => _facts is null || DateTimeOffset.Now - _readAt > FactsLifetime;
 
+    /// <summary>What was read last. Null before the first time.</summary>
+    public ComputerFacts? KnownFacts => _facts;
+
     /// <summary>For other pages that need the same facts, so they are not read twice.</summary>
     public async Task<ComputerFacts> GetFactsAsync(bool readAgain)
     {
