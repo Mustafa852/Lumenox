@@ -798,7 +798,7 @@ internal sealed class ShellTests : IDisposable
         await shell.NavigateAsync(shell.Tweaks);
         TweakItem Item(string id) => shell.Tweaks.Sections.SelectMany(section => section.Items).Single(item => item.Definition.Id == id);
         Assert.Equal("Yan etkisi: Bilgisayarın açılışı biraz uzayabilir.", Item("fast-startup-off").Notes!.SideEffect);
-        Assert.Equal("Bu bilgisayar için şart değil: belleğin 16,0 GB, fark etmeyebilirsin.", Item("background-apps-off").Notes!.Advice);
+        Assert.Equal($"Bu bilgisayar için şart değil: belleğin {Core.Formatting.Bytes(16L << 30)}, fark etmeyebilirsin.", Item("background-apps-off").Notes!.Advice);
         Assert.Equal(string.Empty, Item("dark-mode").Notes!.SideEffect + Item("dark-mode").Notes!.Advice);
 
         await shell.NavigateAsync(shell.Game);
