@@ -115,6 +115,7 @@ Yaparken alınan kararlar:
 - [x] İzinli anonim istatistik (2.15.0, kullanıcı istedi): kapalı gelir, açılmadan önce gidecek metin gösterilir, haftada bir gönderir. Sunucu yalnızca sayaç artırır (`server/statistics`, Cloudflare, veritabanı AB'de), kişi başına satır ve adres tutmaz, beşten az kişide olan değeri göstermez.
 - [x] "Gönder" düğmesi (2.16.0, kullanıcı istedi): GitHub hesabı gerekmez, mesaj sunucu üzerinden geliştiricinin Discord kanalına düşer. Discord adresi yalnızca sunucunun gizli değeridir; bağlantı başına günde 5, toplam 100 mesaj sınırı var, IP yerine her gün değişen parmak izi tutulur, mesajlar 90 gün sonra silinir.
 - [x] İstatistik izni açıkça soruluyor (2.17.0, kullanıcı istedi): ana sayfada bir kez, "İzin ver" ve "Hayır" eşit görünür, cevapsız soru hayır sayılır, hayır diyene bir daha sorulmaz.
+- [x] Sol menüde kategori isimleri geri geldi (2.17.1, kullanıcı istedi): Durum, Performans, Bakım, Kişiselleştirme.
 
 ## Faz 5: Yayın
 
