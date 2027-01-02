@@ -220,6 +220,7 @@ public sealed class SettingsViewModel : PageViewModel
         {
             Shell.Statistics.IsOn = value;
             Persist();
+            Raise(nameof(ShareStatistics));
             _ = ShowStatisticsAsync();
         }
     }

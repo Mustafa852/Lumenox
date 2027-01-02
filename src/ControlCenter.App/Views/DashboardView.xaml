@@ -15,6 +15,24 @@
                         Foreground="{DynamicResource App.Muted}" Margin="0" />
             </StackPanel>
         </StackPanel>
+        <!-- Yes and no look alike, so nobody is pushed. -->
+        <Border DockPanel.Dock="Bottom" app:Motion.Enter="True" Style="{StaticResource Card}" Padding="16,14,16,8" Margin="0,12,0,0"
+                Visibility="{Binding AsksForStatistics, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <TextBlock Text="{app:T Statistics.Ask}" Style="{StaticResource Text.Heading}" />
+                <TextBlock Text="{app:T Statistics.AskBody}" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="96" Margin="0,8,0,0"
+                              Visibility="{Binding StatisticsText, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{Binding StatisticsText}" Style="{StaticResource Text.Muted}" />
+                </ScrollViewer>
+                <UniformGrid Rows="1" Margin="0,12,-8,0">
+                    <Button Content="{app:T Statistics.Allow}" Command="{Binding AllowStatisticsCommand}" Style="{StaticResource Button.Base}" />
+                    <Button Content="{app:T Statistics.Refuse}" Command="{Binding RefuseStatisticsCommand}" Style="{StaticResource Button.Base}" />
+                </UniformGrid>
+                <Button Content="{app:T Settings.StatisticsShow}" Command="{Binding ShowStatisticsCommand}" Style="{StaticResource Button.Ghost}"
+                        Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Left" Margin="-10,4,0,0" />
+            </StackPanel>
+        </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" VerticalAlignment="Bottom">
             <ItemsControl Tag="Findings" ItemsSource="{Binding Findings}" Focusable="False">
                 <ItemsControl.ItemTemplate>

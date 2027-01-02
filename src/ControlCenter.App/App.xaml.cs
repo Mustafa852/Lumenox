@@ -659,6 +659,11 @@ public partial class App : Application
                     await Task.Delay(400);
                     Capture(Path.Combine(folder, $"{theme}-feedback.png"));
                     shell.Feedback.CloseCommand.Execute(null);
+                    // The question about statistics waits for the one about motion.
+                    shell.Dashboard.KeepStillCommand.Execute(null);
+                    await shell.Dashboard.ShowStatisticsCommand.ExecuteAsync();
+                    await Task.Delay(400);
+                    Capture(Path.Combine(folder, $"{theme}-ask.png"));
                 }
 
                 if (page == shell.Repair && !shell.Repair.HasFine)
