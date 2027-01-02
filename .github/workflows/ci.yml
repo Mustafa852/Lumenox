@@ -161,6 +161,15 @@ jobs:
           if (Test-Path -LiteralPath "$downloads.lumenox") { throw 'The old folder was left behind.' }
           if ((Get-Service -Name wuauserv).Status -ne 'Running') { throw 'Windows Update did not start again.' }
 
+          # Windows starts this service again within moments while it looks for updates. The repair has to manage all the same.
+          $waker = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', 'while ($true) { sc.exe start wuauserv | Out-Null; Start-Sleep -Milliseconds 100 }'
+          try {
+            Set-Content -LiteralPath "$downloads\lumenox-check.txt" -Value 'old'
+            Start-Sleep 2
+            if ((Helper 'tool windows-update') -ne 0) { throw 'Windows Update was not repaired while Windows kept starting it.' }
+            if (Test-Path -LiteralPath "$downloads\lumenox-check.txt") { throw 'The old downloads are still there.' }
+          } finally { $waker.Kill() }
+
           # The time servers may be out of reach from here; then it has to say so and not claim success.
           $clock = Helper 'tool clock'
           if ($clock -notin 0, 24) { throw "The clock answered $clock." }

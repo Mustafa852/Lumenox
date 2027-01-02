@@ -45,7 +45,8 @@ internal static class RepairToolRunner
     /// Stops the services and whatever depends on them, does the work in between, and starts all that ran before.
     /// The work in between never keeps them from starting again.
     /// </summary>
-    private static MachineResult Restart(string[] names, Action? between = null, bool startsLater = false)
+    /// <param name="wakesUp">Windows starts the services again within moments, so the work is done the instant they let go.</param>
+    private static MachineResult Restart(string[] names, Action? between = null, bool wakesUp = false)
     {
         var present = names.Where(name => State(name) is not null).ToArray();
         if (present.Length == 0)
@@ -63,12 +64,20 @@ internal static class RepairToolRunner
             }
         }
 
-        Stop();
-        // Windows starts some services again by itself, and they hold on to their files. Then they are stopped once more.
-        var worked = between is null || Insist(between, Stop);
+        bool worked;
+        if (wakesUp)
+        {
+            worked = Insist(() => WhileStopping(Stop, between!));
+        }
+        else
+        {
+            Stop();
+            worked = between is null || Insist(between, Stop);
+        }
 
         // What these services are for starts again even if it was off: that is why the user is here.
-        var wanted = startsLater ? running : running.Union(present.Take(1), StringComparer.OrdinalIgnoreCase).ToArray();
+        // One that wakes up by itself needs no help.
+        var wanted = wakesUp ? running : running.Union(present.Take(1), StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (var name in wanted)
         {
             if (!SystemChecker.IsRunning(name))
@@ -82,6 +91,35 @@ internal static class RepairToolRunner
         }
 
         return worked && wanted.All(SystemChecker.IsRunning) ? MachineResult.Done : MachineResult.Failed;
+    }
+
+    /// <summary>
+    /// net.exe only looks every 2.5 seconds whether a service has stopped. Until it says so, Windows may have started the
+    /// service again, so the work is tried all the time meanwhile. It fails without harm as long as the files are held.
+    /// </summary>
+    private static void WhileStopping(Action stop, Action work)
+    {
+        var stopping = Task.Run(stop);
+        try
+        {
+            while (true)
+            {
+                var last = stopping.IsCompleted;
+                try
+                {
+                    work();
+                    return;
+                }
+                catch (Exception exception) when (!last && exception is (IOException or UnauthorizedAccessException))
+                {
+                    Thread.Sleep(20);
+                }
+            }
+        }
+        finally
+        {
+            stopping.Wait();
+        }
     }
 
     private const int Attempts = 4;
@@ -136,14 +174,15 @@ internal static class RepairToolRunner
     {
         var folder = Path.Combine(Windows, "SoftwareDistribution");
         var aside = folder + ".lumenox";
-        var result = Restart(["wuauserv", "BITS", "UsoSvc"], () =>
+        // UsoSvc is what wakes Windows Update up, so it goes first.
+        var result = Restart(["UsoSvc", "BITS", "wuauserv"], () =>
         {
             Remove(aside);
             if (Directory.Exists(folder))
             {
                 Directory.Move(folder, aside);
             }
-        }, startsLater: true);
+        }, wakesUp: true);
 
         if (result == MachineResult.Done)
         {

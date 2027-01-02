@@ -678,3 +678,25 @@ internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChi
 
     public List<ProgramUpdate> Programs { get; } = [new ProgramUpdate("7-Zip", "7zip.7zip", "26.06", "26.07")];
 }
+
+internal sealed class FakeFeedbackServer : ControlCenter.Core.Feedback.IFeedbackServer
+{
+    public bool Exists => true;
+
+    public bool Fails { get; set; }
+
+    public ControlCenter.Core.Feedback.FeedbackAnswer Answer { get; set; }
+
+    public List<ControlCenter.Core.Feedback.FeedbackMessage> Sent { get; } = new();
+
+    public Task<ControlCenter.Core.Feedback.FeedbackAnswer> SendAsync(ControlCenter.Core.Feedback.FeedbackMessage message, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            throw new HttpRequestException();
+        }
+
+        Sent.Add(message);
+        return Task.FromResult(Answer);
+    }
+}
