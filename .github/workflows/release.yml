@@ -294,6 +294,7 @@ jobs:
           ### What is in Lumenox
 
           - **The PC on screen**: a drawing of the computer shows what Lumenox is really doing: blocks leave the drive as files are deleted, and the check passes over the parts it looks at. It rests while you play, and Settings can turn it off.
+          - **Names in the menu**, back in 2.17.1: the groups on the left are called Status, Performance, Maintenance and Personalisation again.
           - **Anonymous statistics**, off until you allow them. New in 2.17: the start page asks you once, and a no stays a no. If you allow it, once a week Lumenox tells which of its pages were used and the general kind of computer. You see word for word what would be sent, and the counted results are public.
           - **Tell us what you think**, new in 2.14: report a bug, wish for a feature or say what you like. Since 2.16 *Send* brings it straight to the developer, without any account and not in public. Lumenox shows exactly what will be sent; GitHub and copying the text are still there.
           - **Two graphics cards**, fixed in 2.13: on a PC with a card of its own and graphics inside the processor, Lumenox now always shows the name, load and temperature of the card games run on. Both are on My PC, each with its own updates.

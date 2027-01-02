@@ -96,8 +96,12 @@
                         <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" VerticalAlignment="Top">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <ItemsControl ItemsSource="{Binding Pages}" ItemTemplate="{StaticResource NavItem}" Focusable="False"
-                                                  Margin="0,0,0,10" AutomationProperties.Name="{Binding Title}" />
+                                    <StackPanel Margin="0,0,0,8">
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Muted}" FontSize="12" FontWeight="SemiBold"
+                                                   Margin="12,0,0,2" />
+                                        <ItemsControl ItemsSource="{Binding Pages}" ItemTemplate="{StaticResource NavItem}" Focusable="False"
+                                                      AutomationProperties.Name="{Binding Title}" />
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
