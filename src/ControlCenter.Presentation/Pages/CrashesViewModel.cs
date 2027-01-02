@@ -87,6 +87,7 @@ public sealed partial class CrashesViewModel : GameSection
         SwitchCommand = Command(ShowSwitchAsync);
         GraphicsCommand = Command(LookAtGraphicsAsync);
         GraphicsAgainCommand = Command(StartOverAsync);
+        ReportCommand = Command(SaveReportAsync);
     }
 
     /// <summary>A game crashed while Lumenox was open. Carries a sentence about the likely reason.</summary>

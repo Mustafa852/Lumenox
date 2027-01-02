@@ -458,6 +458,7 @@ public partial class App : Application
             },
             new CrashRecord(now.AddDays(-3), "Racer.exe", @"C:\Steam\steamapps\common\Example Racer\Racer.exe", "RTSSHooks64.dll", null, 0xC0000005)
         ], [new SystemEvent(now.AddHours(-2), SystemEventKind.GraphicsReset)], games));
+        FindScroller(_window!)?.ScrollToTop();
         await Task.Delay(400);
         Capture(Path.Combine(folder, $"{theme}-Game.Crashes.Found.png"));
         FindScroller(_window!)?.ScrollToTop();

@@ -1176,6 +1176,23 @@ internal sealed class ShellTests : IDisposable
     }
 
     [Test]
+    public async Task The_crash_report_says_what_the_page_says_without_the_user_name()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        _crashes.Records = new CrashRecords([ShipCrash(DateTimeOffset.Now.AddDays(-1), $@"Assertion failed in {profile}\Saved\x.cpp")],
+            [new SystemEvent(DateTimeOffset.Now.AddDays(-2), SystemEventKind.GraphicsReset)], [Ships]) { EventsFrom = DateTimeOffset.Now.AddDays(-90) };
+        var shell = Build();
+        await shell.NavigateAsync(shell.Game);
+        await shell.Game.SelectAsync(shell.Game.Crashes);
+        await shell.Game.Crashes.ReportCommand.ExecuteAsync();
+        var text = _windows.SavedText!;
+        Assert.True(text.Contains("Ships") && text.Contains("RTX 3050") && text.Contains(shell.Game.Crashes.GraphicsCause) && text.Contains("Assertion failed"), text);
+        Assert.False(text.Contains(profile, StringComparison.OrdinalIgnoreCase), text);
+        Assert.Equal(@"D:\Users\…\a.log and %USERPROFILE%\b", PrivateText.WithoutNames(@"D:\Users\Ada Lovelace\a.log and c:\users\me too\b", @"C:\Users\Me Too\"));
+        NoErrors(shell);
+    }
+
+    [Test]
     public void Every_reason_and_step_of_the_graphics_check_has_its_text()
     {
         var keys = Enum.GetNames<GraphicsSuspect>().SelectMany(name => new[] { $"Graphics.Suspect.{name}.Title", $"Graphics.Suspect.{name}.Body" })

@@ -121,7 +121,7 @@ public static class GraphicsCheck
         }
 
         var from = records.EventsFrom ?? crashes[0].First;
-        evidence.Add(new Phrase("Graphics.Evidence.Count", Math.Max(1, (int)Math.Ceiling((now - from).TotalDays)), crashes.Count, Day(crashes[^1].Last)));
+        evidence.Add(new Phrase("Graphics.Evidence.Count", Math.Max(1, (int)Math.Round((now - from).TotalDays)), crashes.Count, Day(crashes[^1].Last)));
         if (events.Count(item => item.Kind == SystemEventKind.GraphicsStop) is > 0 and var stops)
         {
             evidence.Add(new Phrase("Graphics.Evidence.Stops", stops));
