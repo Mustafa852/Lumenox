@@ -13,12 +13,16 @@ public sealed class UsageStatistics(Shell shell)
     /// <summary>Without a server there is no switch to show.</summary>
     public bool IsOffered => shell.Services.Usage.Exists;
 
+    /// <summary>Until the user has said yes or no, once.</summary>
+    public bool Asks => IsOffered && Settings is { ShareStatistics: false, StatisticsAsked: false };
+
     public bool IsOn
     {
         get => IsOffered && Settings.ShareStatistics;
         set
         {
             Settings.ShareStatistics = value;
+            Settings.StatisticsAsked = true;
             // Starts counting now, and off also means that nothing stays behind.
             Settings.StatisticsPages.Clear();
             Settings.StatisticsSince = value ? DateTimeOffset.Now : null;

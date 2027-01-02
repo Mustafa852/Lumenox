@@ -1294,6 +1294,35 @@ internal sealed class ShellTests : IDisposable
         NoErrors(shell);
     }
 
+    [Test]
+    public async Task The_start_page_asks_once_for_statistics()
+    {
+        _usage.Exists = false;
+        Assert.False(Build().Dashboard.AsksForStatistics);
+        _usage.Exists = true;
+        var shell = Build();
+        await shell.NavigateAsync(shell.Dashboard);
+        // Asking is not a yes.
+        Assert.True(shell.Dashboard.AsksForStatistics && !shell.Statistics.IsOn);
+        await shell.Dashboard.ShowStatisticsCommand.ExecuteAsync();
+        Assert.True(shell.Dashboard.StatisticsText.Contains("version", StringComparison.Ordinal));
+        Assert.True(shell.Dashboard.AsksForStatistics && !shell.Statistics.IsOn);
+        shell.Dashboard.RefuseStatisticsCommand.Execute(null);
+        Assert.False(shell.Dashboard.AsksForStatistics || shell.Settings.ShareStatistics);
+        // Neither the next start nor an update asks again.
+        shell = Build();
+        Assert.False(shell.Dashboard.AsksForStatistics || shell.Settings.ShareStatistics);
+
+        shell.Services.Settings.Current.StatisticsAsked = false;
+        shell.Dashboard.AllowStatisticsCommand.Execute(null);
+        Assert.True(!shell.Dashboard.AsksForStatistics && shell.Settings.ShareStatistics);
+        // Who chose in the settings has answered as well, and one question comes at a time.
+        shell.Services.Settings.Current.StatisticsAsked = false;
+        shell.Settings.ShareStatistics = false;
+        Assert.False(shell.Dashboard.AsksForStatistics);
+        NoErrors(shell);
+    }
+
     /// <summary>The server refuses what it does not know, so both have to agree.</summary>
     [Test]
     public void The_server_knows_every_page()

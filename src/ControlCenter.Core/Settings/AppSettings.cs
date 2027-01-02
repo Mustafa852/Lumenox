@@ -53,6 +53,9 @@ public sealed class AppSettings
     /// <summary>Anonymous statistics once a week. Off until the user switches it on.</summary>
     public bool ShareStatistics { get; set; }
 
+    /// <summary>The user was asked for statistics, or chose in the settings. Nobody is asked twice.</summary>
+    public bool StatisticsAsked { get; set; }
+
     /// <summary>The pages opened since the last report. Empty while statistics are off.</summary>
     public List<string> StatisticsPages { get; set; } = new();
 

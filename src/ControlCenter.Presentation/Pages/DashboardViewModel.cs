@@ -68,6 +68,13 @@ public sealed class DashboardViewModel : PageViewModel
     {
         PlayMotionCommand = new RelayCommand(() => ChooseMotion(AnimationModes.On));
         KeepStillCommand = new RelayCommand(() => ChooseMotion(AnimationModes.System));
+        AllowStatisticsCommand = new RelayCommand(() => AnswerStatistics(true));
+        RefuseStatisticsCommand = new RelayCommand(() => AnswerStatistics(false));
+        ShowStatisticsCommand = Command(async () =>
+        {
+            StatisticsText = await Shell.Statistics.ReadAsync();
+            Raise(nameof(StatisticsText));
+        });
         HomeFigure Figure(StagePart part, Func<PageViewModel> page) => new(part, new RelayCommand(() => _ = Shell.NavigateAsync(page())));
         Figures =
         [
@@ -92,6 +99,18 @@ public sealed class DashboardViewModel : PageViewModel
     /// <summary>Asked once: Windows is set to stand still, and Lumenox follows unless told otherwise.</summary>
     public bool AsksForMotion => Services.Settings.Current is { Animations: AnimationModes.System, AnimationsAsked: false }
         && Services.Appearance.IsWindowsStill;
+
+    public RelayCommand AllowStatisticsCommand { get; }
+
+    public RelayCommand RefuseStatisticsCommand { get; }
+
+    public AsyncCommand ShowStatisticsCommand { get; }
+
+    /// <summary>Stays until it is answered; an unanswered question counts as a no. One question at a time.</summary>
+    public bool AsksForStatistics => Shell.Statistics.Asks && !AsksForMotion;
+
+    /// <summary>Word for word what a yes would send.</summary>
+    public string StatisticsText { get; private set; } = string.Empty;
 
     public override StageScene Scene => StageScene.Home;
 
@@ -148,6 +167,16 @@ public sealed class DashboardViewModel : PageViewModel
     {
         Shell.Settings.SetAnimations(mode);
         Raise(nameof(AsksForMotion));
+        Raise(nameof(AsksForStatistics));
+    }
+
+    private void AnswerStatistics(bool allowed)
+    {
+        Shell.Settings.ShareStatistics = allowed;
+        StatisticsText = string.Empty;
+        Raise(nameof(StatisticsText));
+        Raise(nameof(AsksForStatistics));
+        Shell.Toasts.Success(T[allowed ? "Statistics.Allowed" : "Statistics.Refused"]);
     }
 
     public override async Task TickAsync()
