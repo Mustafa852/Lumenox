@@ -32,6 +32,9 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
             // Remote desktop and virtual screens are not cards.
             item => Text(item, "PNPDeviceID")?.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase) == true && Text(item, "Name") is { } name
                 ? new GraphicsCard(name, Text(item, "DriverVersion") ?? "—", Date(item, "DriverDate"), (int)Number(item, "ConfigManagerErrorCode"))
+                {
+                    InstalledAt = DeviceDates.DriverInstalled(Text(item, "PNPDeviceID")!)
+                }
                 : null));
         var windowsDisk = Part(() => Query($"SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter = '{Environment.SystemDirectory[0]}'",
             item => Number(item, "DiskNumber").ToString(System.Globalization.CultureInfo.InvariantCulture), Storage).FirstOrDefault());

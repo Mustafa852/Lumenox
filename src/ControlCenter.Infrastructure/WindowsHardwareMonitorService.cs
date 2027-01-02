@@ -57,6 +57,41 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, ISe
     public Task<HardwareSnapshot> CaptureAsync(CancellationToken cancellationToken = default) =>
         Task.Run(() => Capture(cancellationToken), cancellationToken);
 
+    /// <summary>Asks only the graphics cards, which is cheap enough to do while a game runs. Null when none answers.</summary>
+    public Task<double?> ReadGpuTemperatureAsync() => Task.Run(() =>
+    {
+        lock (_gate)
+        {
+            try
+            {
+                if (_disposed)
+                {
+                    return null;
+                }
+
+                if (!_computerOpened)
+                {
+                    _computer.Open();
+                    _computerOpened = true;
+                }
+
+                var readings = new List<SensorReading>();
+                string? name = null;
+                foreach (var card in _computer.Hardware.Where(item => item.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel))
+                {
+                    Visit(card, readings, ref name);
+                }
+
+                // With two cards the busy one is the warmer one. Hot spot and memory run hotter by design and are left out.
+                return readings.Where(item => item.SensorType == "Temperature" && item.SensorName == "GPU Core" && item.Value is > 0 and <= 150).Max(item => item.Value);
+            }
+            catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException or ExternalException)
+            {
+                return null;
+            }
+        }
+    });
+
     public IReadOnlyList<FanChannel> GetFanChannels()
     {
         lock (_gate)

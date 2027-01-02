@@ -36,6 +36,7 @@ public partial class App : Application
     private TaskbarEffectService? _taskbar;
     private TrayIcon? _tray;
     private DispatcherTimer? _ticker;
+    private DispatcherTimer? _heat;
     private DispatcherTimer? _updateTimer;
     private CrashWatcher? _crashes;
     private FocusWatcher? _focus;
@@ -212,6 +213,7 @@ public partial class App : Application
             GameSettings = new GameSettingsFolder(localData),
             GameScreen = new GameScreen(registry, localData, Path.Combine(_dataDirectory, "game-changes.json")),
             Switches = new SwitchLog(Path.Combine(_dataDirectory, "game-switches.json")),
+            Heat = new HeatLog(Path.Combine(_dataDirectory, "crash-heat.json")),
             Scheduling = scheduling,
             DataDirectory = _dataDirectory
         };
@@ -305,12 +307,30 @@ public partial class App : Application
             _crashes = null;
             _focus?.Dispose();
             _focus = null;
+            _heat?.Stop();
+            _heat = null;
         }
         else
         {
+            if (_heat is null)
+            {
+                // Waking a sleeping card of a laptop only to measure it would cost battery, so only while something fills the screen.
+                _heat = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+                _heat.Tick += async (_, _) => await GuardAsync(MeasureHeatAsync);
+                _heat.Start();
+            }
+
             _focus ??= new FocusWatcher(program => _shell!.Services.Switches.Left(program, DateTimeOffset.Now));
             _crashes ??= new CrashWatcher(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 () => Dispatcher.BeginInvoke(() => GuardAsync(_shell!.Game.Crashes.CheckAsync)));
+        }
+    }
+
+    private async Task MeasureHeatAsync()
+    {
+        if (FullScreen.IsActive && await _hardware!.ReadGpuTemperatureAsync() is { } degrees)
+        {
+            _shell!.Services.Heat.Add(degrees, DateTimeOffset.Now);
         }
     }
 
@@ -444,6 +464,20 @@ public partial class App : Application
         await shell.Game.Crashes.SwitchCommand.ExecuteAsync();
         await Task.Delay(300);
         Capture(Path.Combine(folder, $"{theme}-Game.Crashes.AltTab.png"));
+        // Closes the answer above it, so that the picture shows the whole card.
+        shell.Game.Crashes.SwitchGame = shell.Game.Crashes.SwitchGames[^1];
+        shell.Game.Crashes.Show(GraphicsCheck.Build(
+            new CrashRecords([], new[] { 1, 3, 4, 9 }.Select(days => new SystemEvent(now.AddDays(-days), SystemEventKind.GraphicsReset) { GpuTemperature = 71 }).ToArray(), games)
+            {
+                EventsFrom = now.AddDays(-60)
+            },
+            new Core.Computer.ComputerFacts
+            {
+                Graphics = [new Core.Computer.GraphicsCard("Example RTX", "32.0.1", DateOnly.FromDateTime(now.AddDays(-20).Date), 0) { InstalledAt = now.AddDays(-12) }]
+            }, ["MSI Afterburner"], now), false);
+        FindScroller(_window!)?.ScrollToVerticalOffset(330);
+        await Task.Delay(300);
+        Capture(Path.Combine(folder, $"{theme}-Game.Crashes.Graphics.png"));
         // The switches at the end of the page.
         FindScroller(_window!)?.ScrollToEnd();
         await Task.Delay(200);

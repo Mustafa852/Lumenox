@@ -124,11 +124,14 @@ public sealed class SearchViewModel : ObservableObject
             });
         }
 
-        yield return new SearchItem(_shell.Game.Crashes.Icon, T["AltTab.Title"], _shell.Game.Title, T["AltTab.Body"], async () =>
+        foreach (var topic in new[] { "AltTab", "Graphics" })
         {
-            await _shell.NavigateAsync(_shell.Game);
-            await _shell.Game.SelectAsync(_shell.Game.Crashes);
-        });
+            yield return new SearchItem(_shell.Game.Crashes.Icon, T[$"{topic}.Title"], _shell.Game.Title, T[$"{topic}.Body"], async () =>
+            {
+                await _shell.NavigateAsync(_shell.Game);
+                await _shell.Game.SelectAsync(_shell.Game.Crashes);
+            });
+        }
 
         foreach (var tool in RepairTools.All)
         {

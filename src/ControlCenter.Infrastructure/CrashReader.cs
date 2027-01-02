@@ -11,6 +11,9 @@ namespace ControlCenter.Infrastructure;
 public sealed class CrashReader(IRegistryStore registry, string localData) : ICrashReader
 {
     private const int MostEvents = 400;
+
+    /// <summary>A driver in trouble writes several lines for one crash.</summary>
+    private const int MostSystemEvents = 2000;
     private const int MostReports = 60;
     private const long LargestReport = 8 << 20;
 
@@ -24,7 +27,12 @@ public sealed class CrashReader(IRegistryStore registry, string localData) : ICr
 
         var crashes = Crashes(period);
         crashes?.AddRange(UnrealReports(DateTimeOffset.Now - period, games));
-        return new CrashRecords(crashes, SystemEvents(period), games) { WindowsManagesPageFile = PageFile(), IsRecording = Recording() };
+        var events = SystemEvents(period);
+        return new CrashRecords(crashes, events, games)
+        {
+            WindowsManagesPageFile = PageFile(), IsRecording = Recording(),
+            EventsFrom = events is null ? null : events.Count >= MostSystemEvents ? events[^1].At : LogStart(DateTimeOffset.Now - period)
+        };
     }, cancellationToken);
 
     private static List<CrashRecord>? Crashes(TimeSpan period) => Read("Application",
@@ -45,9 +53,27 @@ public sealed class CrashReader(IRegistryStore registry, string localData) : ICr
 
     private static bool IsGone(string? path) => path is not null && !File.Exists(path);
 
-    private static List<SystemEvent>? SystemEvents(TimeSpan period) => Read("System",
-        "*[System[(Provider[@Name='nvlddmkm' or @Name='amdkmdag' or @Name='amduw23g' or @Name='amdwddmg' or @Name='igfx' or @Name='igfxn' or @Name='igfxCUIServiceN']"
-        + " and (Level=1 or Level=2)) or (Provider[@Name='Display'] and EventID=4101)"
+    /// <summary>The errors of the graphics drivers, as a part of a question to the System log.</summary>
+    internal const string GraphicsErrors =
+        "(Provider[@Name='nvlddmkm' or @Name='amdkmdag' or @Name='amduw23g' or @Name='amdwddmg' or @Name='igfx' or @Name='igfxn' or @Name='igfxCUIServiceN']"
+        + " and (Level=1 or Level=2)) or (Provider[@Name='Display'] and EventID=4101)";
+
+    private static List<SystemEvent>? SystemEvents(TimeSpan period)
+    {
+        var events = SystemLog(period);
+        events?.AddRange(GraphicsStalls(period));
+        return events;
+    }
+
+    /// <summary>Windows also writes down when it had to restart the driver in its own error reports, once per attempt to send them.</summary>
+    private static IEnumerable<SystemEvent> GraphicsStalls(TimeSpan period) => (Read("Application",
+            $"*[System[Provider[@Name='Windows Error Reporting'] and EventID=1001{Within(period)}] and EventData[Data='LiveKernelEvent']]",
+            (record, at) => record.Properties.Count > 19 && ErrorCodes.Parse(Convert.ToString(record.Properties[5].Value, CultureInfo.InvariantCulture)) is 0x117 or 0x141
+                ? Tuple.Create(at, Convert.ToString(record.Properties[19].Value, CultureInfo.InvariantCulture)) : null) ?? [])
+        .GroupBy(item => item.Item2).Select(group => new SystemEvent(group.Min(item => item.Item1), SystemEventKind.GraphicsReset));
+
+    private static List<SystemEvent>? SystemLog(TimeSpan period) => Read("System",
+        "*[System[(" + GraphicsErrors + ")"
         + " or (Provider[@Name='Microsoft-Windows-WHEA-Logger'] and (Level=1 or Level=2))"
         + " or (Provider[@Name='Microsoft-Windows-Resource-Exhaustion-Detector'] and EventID=2004)"
         + " or (Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41)"
@@ -56,23 +82,39 @@ public sealed class CrashReader(IRegistryStore registry, string localData) : ICr
         {
             "Microsoft-Windows-WHEA-Logger" => SystemEventKind.HardwareError,
             "Microsoft-Windows-Resource-Exhaustion-Detector" => SystemEventKind.MemoryShortage,
-            "Microsoft-Windows-Kernel-Power" => SystemEventKind.SuddenRestart,
+            "Microsoft-Windows-Kernel-Power" => SystemEvent.AfterRestart(
+                record.Properties.Count > 0 && record.Properties[0].Value is uint code ? code : 0),
             "disk" => SystemEventKind.DiskError,
             _ => SystemEventKind.GraphicsReset
-        }));
+        }), MostSystemEvents);
+
+    /// <summary>The log throws its oldest lines away when it is full, and a new Windows starts with an empty one.</summary>
+    private static DateTimeOffset? LogStart(DateTimeOffset asked)
+    {
+        try
+        {
+            using var reader = new EventLogReader(new EventLogQuery("System", PathType.LogName)) { BatchSize = 1 };
+            using var first = reader.ReadEvent();
+            return first?.TimeCreated is { } time ? time > asked ? time : asked : null;
+        }
+        catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     private static string Within(TimeSpan period) =>
         $" and System[TimeCreated[timediff(@SystemTime) <= {((long)period.TotalMilliseconds).ToString(CultureInfo.InvariantCulture)}]]";
 
     /// <summary>Newest first. Null when Windows does not hand over the log.</summary>
-    private static List<T>? Read<T>(string log, string query, Func<EventRecord, DateTimeOffset, T?> convert)
+    private static List<T>? Read<T>(string log, string query, Func<EventRecord, DateTimeOffset, T?> convert, int most = MostEvents)
         where T : class
     {
         try
         {
             using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, query) { ReverseDirection = true }) { BatchSize = 32 };
             var found = new List<T>();
-            while (found.Count < MostEvents && reader.ReadEvent() is { } record)
+            while (found.Count < most && reader.ReadEvent() is { } record)
             {
                 using (record)
                 {
@@ -289,7 +331,7 @@ public sealed class CrashWatcher : IDisposable
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(6);
     private readonly string _localData;
     private readonly Action _written;
-    private readonly EventLogWatcher? _log;
+    private readonly EventLogWatcher?[] _logs;
     private readonly Timer _look;
     private readonly Timer _settle;
     private DateTime _lastReport;
@@ -302,23 +344,37 @@ public sealed class CrashWatcher : IDisposable
         _lastReport = DateTime.UtcNow;
         _settle = new Timer(_ => _written());
         _look = new Timer(_ => Look(), null, LookEvery, LookEvery);
+        _logs =
+        [
+            Watch("Application", "(Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Application Hang'] and EventID=1002)"),
+            Watch("System", CrashReader.GraphicsErrors)
+        ];
+    }
+
+    private EventLogWatcher? Watch(string log, string events)
+    {
+        EventLogWatcher? watcher = null;
         try
         {
-            _log = new EventLogWatcher(new EventLogQuery("Application", PathType.LogName,
-                "*[System[(Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Application Hang'] and EventID=1002)]]"));
-            _log.EventRecordWritten += OnWritten;
-            _log.Enabled = true;
+            watcher = new EventLogWatcher(new EventLogQuery(log, PathType.LogName, $"*[System[{events}]]"));
+            watcher.EventRecordWritten += OnWritten;
+            watcher.Enabled = true;
+            return watcher;
         }
         catch (Exception exception) when (exception is EventLogException or UnauthorizedAccessException)
         {
-            _log?.Dispose();
-            _log = null;
+            watcher?.Dispose();
+            return null;
         }
     }
 
     public void Dispose()
     {
-        _log?.Dispose();
+        foreach (var log in _logs)
+        {
+            log?.Dispose();
+        }
+
         _look.Dispose();
         _settle.Dispose();
     }
