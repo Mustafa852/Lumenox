@@ -33,6 +33,14 @@ public sealed class Shell : ObservableObject
         Processes = new ProcessesViewModel(this);
         Network = new NetworkViewModel(this);
         Welcome = new WelcomeViewModel(this);
+        Feedback = new FeedbackViewModel(this);
+        Feedback.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FeedbackViewModel.IsOpen))
+            {
+                Raise(nameof(IsContentEnabled));
+            }
+        };
         Search = new SearchViewModel(this);
         Search.PropertyChanged += (_, _) => Raise(nameof(IsContentEnabled));
         Welcome.PropertyChanged += (_, e) =>
@@ -82,13 +90,15 @@ public sealed class Shell : ObservableObject
 
     public SearchViewModel Search { get; }
 
+    public FeedbackViewModel Feedback { get; }
+
     /// <summary>Something on the open page should be scrolled into view: a row, or the name of a part of the page.</summary>
     public event Action<object>? Pointed;
 
     public void Point(object target) => Pointed?.Invoke(target);
 
     /// <summary>Keyboard focus stays out of the page while a question or the welcome is open.</summary>
-    public bool IsContentEnabled => !Dialog.IsOpen && !Welcome.IsOpen && !Search.IsOpen;
+    public bool IsContentEnabled => !Dialog.IsOpen && !Welcome.IsOpen && !Search.IsOpen && !Feedback.IsOpen;
 
     public ToastViewModel Toasts { get; }
 
@@ -271,6 +281,7 @@ public sealed class Shell : ObservableObject
 
         Settings.OnLanguageChanged();
         Welcome.OnLanguageChanged();
+        Feedback.OnLanguageChanged();
         Updates.Refresh();
         Raise(nameof(LanguageButtonText));
         RaiseTheme();

@@ -1193,6 +1193,56 @@ internal sealed class ShellTests : IDisposable
     }
 
     [Test]
+    public async Task Feedback_shows_what_it_hands_over_and_sends_nothing_itself()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var shell = Build();
+        var feedback = shell.Feedback;
+        await feedback.OpenCommand.ExecuteAsync();
+        Assert.True(feedback.IsOpen && !shell.IsContentEnabled && !feedback.CanSend && feedback.IsBug);
+        feedback.Message = $@"Oyun & ses gitti: {profile}\x" + "\nİkinci satır";
+        Assert.True(feedback.CanSend && feedback.Preview.Contains("RTX 3050"), feedback.Preview);
+        Assert.False(feedback.Preview.Contains(profile, StringComparison.OrdinalIgnoreCase), feedback.Preview);
+        var question = feedback.Question;
+        feedback.IsIdea = true;
+        Assert.True(feedback.Question != question);
+        feedback.AddComputer = false;
+        Assert.False(feedback.IsBug);
+        Assert.Equal(0, _windows.Opened.Count);
+        var shown = feedback.Preview;
+        feedback.SendCommand.Execute(null);
+        var query = new Uri(_windows.Opened.Single()).Query.TrimStart('?').Split('&').Select(part => part.Split('='))
+            .ToDictionary(part => part[0], part => Uri.UnescapeDataString(part[1]));
+        Assert.Equal("idea.yml", query["template"]);
+        Assert.Equal(shown, query["text"]);
+        Assert.Equal(@"Oyun & ses gitti: %USERPROFILE%\x", query["title"]);
+        Assert.True(!feedback.IsOpen && feedback.Message.Length == 0 && shell.IsContentEnabled && _windows.Copied is null);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task A_long_report_is_copied_instead()
+    {
+        var shell = Build();
+        var feedback = shell.Feedback;
+        await feedback.OpenCommand.ExecuteAsync();
+        feedback.Message = new string('ş', 900);
+        _windows.ClipboardBusy = true;
+        feedback.SendCommand.Execute(null);
+        // Nothing was copied, so the page stays closed and the text stays here.
+        Assert.True(feedback.IsOpen && _windows.Opened.Count == 0 && feedback.Message.Length == 900);
+        _windows.ClipboardBusy = false;
+        var shown = feedback.Preview;
+        feedback.SendCommand.Execute(null);
+        Assert.Equal(shown, _windows.Copied);
+        Assert.True(_windows.Opened.Single().Length <= ControlCenter.Core.Feedback.FeedbackText.LongestAddress, _windows.Opened.Single());
+        await feedback.OpenCommand.ExecuteAsync();
+        feedback.AddCrashes = true;
+        await Until(() => !feedback.IsReading);
+        Assert.True(feedback.Preview.Contains(shell.Services.Text["Crash.Report.Title"]), feedback.Preview);
+    }
+
+    [Test]
     public void Every_reason_and_step_of_the_graphics_check_has_its_text()
     {
         var keys = Enum.GetNames<GraphicsSuspect>().SelectMany(name => new[] { $"Graphics.Suspect.{name}.Title", $"Graphics.Suspect.{name}.Body" })

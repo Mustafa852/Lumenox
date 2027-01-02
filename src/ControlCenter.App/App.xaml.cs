@@ -645,6 +645,11 @@ public partial class App : Application
                     await Task.Delay(200);
                     Capture(Path.Combine(folder, $"{theme}-search.png"));
                     shell.Search.CloseCommand.Execute(null);
+                    await shell.Feedback.OpenCommand.ExecuteAsync();
+                    shell.Feedback.Message = theme == "dark" ? "Ekranlar sayfası ikinci ekranı göstermiyor." : "The Displays page does not show my second screen.";
+                    await Task.Delay(400);
+                    Capture(Path.Combine(folder, $"{theme}-feedback.png"));
+                    shell.Feedback.CloseCommand.Execute(null);
                 }
 
                 if (page == shell.Repair && !shell.Repair.HasFine)

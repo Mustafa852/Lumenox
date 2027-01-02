@@ -41,6 +41,8 @@ public sealed class ShellService(Action requestExit) : IShellService
 
     public void RequestExit() => requestExit();
 
+    public void CopyText(string text) => System.Windows.Clipboard.SetDataObject(text, copy: true);
+
     public bool SaveTextFile(string suggestedName, string content)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog { FileName = suggestedName, Filter = "Text|*.txt", AddExtension = true };

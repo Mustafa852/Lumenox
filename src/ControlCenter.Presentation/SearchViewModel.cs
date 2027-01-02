@@ -82,7 +82,7 @@ public sealed class SearchViewModel : ObservableObject
 
     private void Open()
     {
-        if (_shell.Dialog.IsOpen || _shell.Welcome.IsOpen)
+        if (_shell.Dialog.IsOpen || _shell.Welcome.IsOpen || _shell.Feedback.IsOpen)
         {
             return;
         }
@@ -114,6 +114,8 @@ public sealed class SearchViewModel : ObservableObject
         {
             yield return new SearchItem(page.Icon, page.Title, T["Search.Page"], page.Subtitle, () => _shell.NavigateAsync(page));
         }
+
+        yield return new SearchItem("PersonFeedback24", T["Feedback.Title"], T["Search.Page"], T["Feedback.Search"], () => _shell.Feedback.OpenCommand.ExecuteAsync());
 
         foreach (var section in _shell.Game.Sections)
         {

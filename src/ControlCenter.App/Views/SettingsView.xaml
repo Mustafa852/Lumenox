@@ -207,6 +207,7 @@
                     <TextBlock Text="{app:T Settings.About}" Style="{StaticResource Text.Heading}" />
                     <TextBlock Text="{app:T Settings.AboutBody}" Style="{StaticResource Text.Muted}" Margin="0,4,0,12" />
                     <WrapPanel>
+                        <Button Content="{app:T Feedback.Title}" Command="{Binding FeedbackCommand}" Style="{StaticResource Button.Base}" />
                         <Button Content="GitHub" Command="{Binding OpenRepositoryCommand}" Style="{StaticResource Button.Base}" />
                         <Button Content="{app:T Settings.OpenData}" Command="{Binding OpenDataFolderCommand}" Style="{StaticResource Button.Base}" />
                         <Button Content="{app:T Settings.ShowWelcome}" Command="{Binding OpenWelcomeCommand}" Style="{StaticResource Button.Base}" />
