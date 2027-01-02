@@ -211,8 +211,11 @@
         <DataTemplate DataType="{x:Type pages:CrashesViewModel}">
             <StackPanel>
                 <DockPanel Margin="0,0,0,12" MinHeight="33">
-                    <Button DockPanel.Dock="Right" Content="{app:T Crash.Scan}" Command="{Binding ScanCommand}"
-                            Style="{StaticResource Button.Base}" Margin="16,0,0,0" VerticalAlignment="Top" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Top">
+                        <Button Content="{app:T Crash.Report}" Command="{Binding ReportCommand}" Style="{StaticResource Button.Base}"
+                                ToolTip="{app:T Crash.Report.Hint}" AutomationProperties.HelpText="{app:T Crash.Report.Hint}" Margin="0,0,8,0" />
+                        <Button Content="{app:T Crash.Scan}" Command="{Binding ScanCommand}" Style="{StaticResource Button.Base}" />
+                    </StackPanel>
                     <ui:ProgressRing DockPanel.Dock="Left" Width="18" Height="18" IsIndeterminate="True" Margin="0,0,10,0"
                                      Visibility="{Binding IsScanning, Converter={StaticResource Visible}}" />
                     <StackPanel VerticalAlignment="Center">
