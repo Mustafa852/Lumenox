@@ -1,0 +1,14 @@
+name = "lumenox-statistics"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Nothing about a request is written down, neither the address nor the time.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lumenox-statistics"
+# Printed by: npx wrangler d1 create lumenox-statistics
+database_id = ""

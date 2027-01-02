@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ControlCenter.App.Platform;
 using ControlCenter.Core.Computer;
+using ControlCenter.Core.Feedback;
 using ControlCenter.Core.Games;
 using ControlCenter.Core.Localization;
 using ControlCenter.Core.Settings;
@@ -150,7 +151,7 @@ public partial class App : Application
         PortableInstaller.RemoveOldFiles(applicationDirectory);
         RemoveOldDownloads(downloads, version);
 
-        var (owner, repository) = ReadUpdateRepository();
+        var (owner, repository, statistics) = ReadUpdateRepository();
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"Lumenox/{VersionNumbers.Display(version)}");
         var updates = new UpdateManager(
@@ -199,6 +200,7 @@ public partial class App : Application
             Probe = new NetworkProbe(http),
             System = SystemInformation.Read(registry, build),
             Updates = updates,
+            Usage = new UsageServer(http, statistics),
             Computer = new WindowsComputerInspector(registry, build),
             Online = new OnlineChecker(
                 new NvidiaDriverClient(http), new AmdChipsetClient(http), new AmdGraphicsClient(http), new WindowsUpdateDrivers(), new WingetPrograms(),
@@ -247,7 +249,11 @@ public partial class App : Application
         _ticker.Tick += async (_, _) => await GuardAsync(TickAsync);
         _ticker.Start();
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(4) };
-        _updateTimer.Tick += async (_, _) => await GuardAsync(shell.Updates.RunPeriodicCheckAsync);
+        _updateTimer.Tick += async (_, _) =>
+        {
+            await GuardAsync(shell.Updates.RunPeriodicCheckAsync);
+            await GuardAsync(() => shell.Statistics.SendWhenDueAsync(DateTimeOffset.Now));
+        };
         _updateTimer.Start();
 
         var version = VersionNumbers.Display(shell.Services.Updates.CurrentVersion);
@@ -270,6 +276,7 @@ public partial class App : Application
         }
 
         await GuardAsync(shell.Updates.RunStartupCheckAsync);
+        await GuardAsync(() => shell.Statistics.SendWhenDueAsync(DateTimeOffset.Now));
         if (!_window.IsVisible)
         {
             OnWindowShown(false);
@@ -909,11 +916,12 @@ public partial class App : Application
         }
     }
 
-    private static (string Owner, string Repository) ReadUpdateRepository()
+    private static (string Owner, string Repository, string Statistics) ReadUpdateRepository()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ControlCenter.App.UpdateRepository.json")
             ?? throw new InvalidOperationException("The update repository setting is missing.");
         using var document = JsonDocument.Parse(stream);
-        return (document.RootElement.GetProperty("owner").GetString()!, document.RootElement.GetProperty("repository").GetString()!);
+        return (document.RootElement.GetProperty("owner").GetString()!, document.RootElement.GetProperty("repository").GetString()!,
+            document.RootElement.GetProperty("statistics").GetString()!);
     }
 }

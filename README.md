@@ -110,7 +110,7 @@ Code signing identifies the publisher and can help reputation build over time. I
 
 ## Privacy
 
-Lumenox has no analytics or telemetry. It contacts GitHub to check for and download updates, looks up driver and program versions only after you allow it, and measures the connection only when you ask for it. Details: [privacy policy](PRIVACY.md).
+Lumenox has no ads. Anonymous statistics are off until you switch them on. It contacts GitHub to check for and download updates, looks up driver and program versions only after you allow it, and measures the connection only when you ask for it. Details: [privacy policy](PRIVACY.md).
 
 ## Project structure
 

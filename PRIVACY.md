@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Lumenox reads hardware, display, process, network adapter and startup information locally on your Windows computer to show it to you. It does not collect personal data, analytics or telemetry, and it does not send hardware readings anywhere.
+Lumenox reads hardware, display, process, network adapter and startup information locally on your Windows computer to show it to you. It does not collect personal data. Anonymous statistics are off until you switch them on.
 
 ## Network use
 
@@ -17,6 +17,10 @@ Lumenox reads hardware, display, process, network adapter and startup informatio
 - **DNS comparison.** Only when you press *Measure*. It asks the listed DNS servers (Cloudflare, Google, Quad9, OpenDNS, AdGuard and the one you use) for the addresses of seven well-known sites such as `wikipedia.org`. If you then switch to one of them, Windows sends its name questions there until you undo it.
 - **Before/after measurement.** Only when you press *Measure before* or *Measure after* on the Gaming page, Lumenox pings `1.1.1.1` thirty times.
 - **Repair.** Only when you start something on the Repair page. *Check everything* asks `speed.cloudflare.com` for an empty answer, to see whether the internet works and whether your clock is right. Windows' own DISM tool may download healthy system files from Windows Update, and *Correct the clock* lets Windows ask its time server.
+- **Statistics.** Off until you switch on *Help to improve Lumenox* in Settings. Then, once a week, Lumenox sends the version of Lumenox and of Windows, the language, whether it is a laptop, the name of the graphics card, the size class of the memory and the names of the Lumenox pages that were opened. *Show what would be sent* shows it word for word. No name, file, serial number or other number that recognises you or your computer is sent.
+  - The server is a small program at Cloudflare whose code is in [server/statistics](server/statistics). It keeps no row per report and only raises counters per week, and it neither reads nor stores your IP address. Cloudflare handles the address for a moment to deliver the request, like every website.
+  - Because nothing is tied to you, a report that was sent cannot be found again or deleted. Switching statistics off stops them at once and deletes the page names kept on your computer.
+  - Legal basis: your consent. Responsible: Mustafa852, the owner of this repository, reachable through [GitHub issues](https://github.com/Mustafa852/Lumenox/issues).
 - **Links.** Buttons that open a website use your browser.
 - **Tell us what you think.** Lumenox sends nothing. *Open on GitHub* opens GitHub's page for a new report in your browser and hands over the text shown under *What will be sent*, as part of the address or through the clipboard. It becomes public only when you submit it there. The details of your PC and the crash report can be left out, and your user name is removed from folder names.
 

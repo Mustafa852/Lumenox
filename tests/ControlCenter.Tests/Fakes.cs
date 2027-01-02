@@ -429,6 +429,26 @@ internal sealed class FakeMemory : IMemoryService
     }
 }
 
+internal sealed class FakeUsageServer : ControlCenter.Core.Feedback.IUsageServer
+{
+    public bool Exists { get; set; } = true;
+
+    public bool Fails { get; set; }
+
+    public List<string> Sent { get; } = new();
+
+    public Task SendAsync(string report, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            throw new HttpRequestException();
+        }
+
+        Sent.Add(report);
+        return Task.CompletedTask;
+    }
+}
+
 internal sealed class FakeShell : IShellService
 {
     public bool IsAdministrator { get; set; } = true;

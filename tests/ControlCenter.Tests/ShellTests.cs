@@ -25,6 +25,7 @@ internal sealed class ShellTests : IDisposable
     private readonly FakeProbe _probe = new();
     private readonly FakeAppearance _appearance = new();
     private readonly FakeGitHub _github = new();
+    private readonly FakeUsageServer _usage = new();
     private readonly FakeComputer _computer = new();
     private readonly List<string> _launched = new();
     private readonly FakePrograms _programs = new();
@@ -97,6 +98,7 @@ internal sealed class ShellTests : IDisposable
                     _launched.Add(string.Join(' ', start.ArgumentList));
                     return true;
                 }),
+            Usage = _usage,
             DataDirectory = _folder.Path,
             Computer = _computer,
             Online = new OnlineChecker(_computer, _computer, _computer, _computer, _computer, Path.Combine(_folder.Path, "online.json"))
@@ -1218,6 +1220,58 @@ internal sealed class ShellTests : IDisposable
         Assert.Equal(@"Oyun & ses gitti: %USERPROFILE%\x", query["title"]);
         Assert.True(!feedback.IsOpen && feedback.Message.Length == 0 && shell.IsContentEnabled && _windows.Copied is null);
         NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Statistics_leave_only_after_a_yes_and_once_a_week()
+    {
+        var shell = Build();
+        var now = DateTimeOffset.Now;
+        await shell.NavigateAsync(shell.Game);
+        await shell.Statistics.SendWhenDueAsync(now.AddDays(30));
+        Assert.True(_usage.Sent.Count == 0 && shell.Services.Settings.Current.StatisticsPages.Count == 0);
+        _usage.Exists = false;
+        shell.Settings.ShareStatistics = true;
+        Assert.False(shell.Settings.ShareStatistics || shell.Settings.IsStatisticsOffered);
+        _usage.Exists = true;
+        shell.Settings.ShareStatistics = true;
+        await shell.NavigateAsync(shell.Cleaner);
+        await shell.NavigateAsync(shell.Game);
+        await shell.Settings.ShowStatisticsCommand.ExecuteAsync();
+        await shell.Statistics.SendWhenDueAsync(now.AddDays(6));
+        Assert.Equal(0, _usage.Sent.Count);
+        _usage.Fails = true;
+        await shell.Statistics.SendWhenDueAsync(now.AddDays(8));
+        _usage.Fails = false;
+        await shell.Statistics.SendWhenDueAsync(now.AddDays(8));
+        await shell.Statistics.SendWhenDueAsync(now.AddDays(9));
+        // What was shown is what was sent.
+        Assert.Equal(shell.Settings.StatisticsText, _usage.Sent.Single());
+        using var report = System.Text.Json.JsonDocument.Parse(_usage.Sent[0]);
+        Assert.Equal("device,graphics,language,memory,pages,version,windows", string.Join(',', report.RootElement.EnumerateObject().Select(field => field.Name).Order()));
+        Assert.Equal("Cleaner,Game", string.Join(',', report.RootElement.GetProperty("pages").EnumerateArray()));
+        await shell.NavigateAsync(shell.Repair);
+        shell.Settings.ShareStatistics = false;
+        Assert.Equal(0, shell.Services.Settings.Current.StatisticsPages.Count);
+        NoErrors(shell);
+    }
+
+    /// <summary>The server refuses what it does not know, so both have to agree.</summary>
+    [Test]
+    public void The_server_knows_every_page()
+    {
+        var shell = Build();
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !Directory.Exists(Path.Combine(folder.FullName, "server")))
+        {
+            folder = folder.Parent;
+        }
+
+        var line = File.ReadLines(Path.Combine(folder!.FullName, "server", "statistics", "worker.js")).Single(text => text.StartsWith("export const PAGES", StringComparison.Ordinal));
+        foreach (var page in shell.Pages.Append(shell.Settings))
+        {
+            Assert.True(line.Contains($"\"{page.Key}\"", StringComparison.Ordinal), page.Key);
+        }
     }
 
     [Test]
