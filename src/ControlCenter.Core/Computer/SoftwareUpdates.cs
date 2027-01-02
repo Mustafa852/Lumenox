@@ -117,6 +117,12 @@ public sealed record UpdateResult(UpdateOutcome Outcome, int Code = 0, long Byte
 
     public bool IsSuccess => Outcome is UpdateOutcome.Done or UpdateOutcome.RestartNeeded;
 
+    /// <summary>
+    /// Something in winget's surroundings was in the way, not the program: another installer, its own database in use
+    /// (SQLite's "busy" and "locked") or its "internal error", which comes up when several of it run side by side.
+    /// </summary>
+    public bool IsWorthAnotherTry => Outcome == UpdateOutcome.Busy || unchecked((uint)Code) is 0x87AF0005 or 0x87AF0006 or 0x8A150001;
+
     /// <summary>winget's exit codes, from https://github.com/microsoft/winget-cli/blob/master/doc/windows/package-manager/winget/returnCodes.md.</summary>
     public static UpdateResult FromWinget(int code) => new(unchecked((uint)code) switch
     {
@@ -174,7 +180,7 @@ public static class UpdateQueue
         Func<string, Action<UpdateResult>, Task<UpdateResult>> install, Action<string, UpdateResult> report)
     {
         var next = -1;
-        var blocked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var blocked = new System.Collections.Concurrent.ConcurrentQueue<(string Id, UpdateResult First)>();
         async Task<UpdateResult> OneAsync(string id)
         {
             report(id, new UpdateResult(UpdateOutcome.Downloading));
@@ -194,10 +200,10 @@ public static class UpdateQueue
             while (!isStopped() && Interlocked.Increment(ref next) is var index && index < ids.Count)
             {
                 var result = await OneAsync(ids[index]);
-                if (result.Outcome == UpdateOutcome.Busy)
+                if (result.IsWorthAnotherTry)
                 {
-                    // Something else was installing just then. It gets a second chance when everything here is quiet.
-                    blocked.Enqueue(ids[index]);
+                    // It gets a second chance when everything here is quiet.
+                    blocked.Enqueue((ids[index], result));
                     result = new UpdateResult(UpdateOutcome.Waiting);
                 }
 
@@ -206,9 +212,9 @@ public static class UpdateQueue
         }
 
         await Task.WhenAll(Enumerable.Range(0, lanes).Select(_ => LaneAsync()));
-        foreach (var id in blocked)
+        foreach (var (id, first) in blocked)
         {
-            report(id, isStopped() ? new UpdateResult(UpdateOutcome.Busy) : await OneAsync(id));
+            report(id, isStopped() ? first : await OneAsync(id));
         }
     }
 }
