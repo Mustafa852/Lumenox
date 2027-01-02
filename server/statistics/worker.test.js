@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import worker, { MOST, read, week } from "./worker.js";
+import worker, { read, week } from "./worker.js";
 
 /** The part of Cloudflare's database that the worker uses, on a real SQLite in memory. */
 function database() {
@@ -42,7 +42,7 @@ test("anything unexpected is refused and counts nothing", async () => {
 
 test("a flood stops at the daily limit", async () => {
   const DB = database();
-  DB.db.prepare("INSERT INTO days VALUES (?, ?)").run(new Date().toISOString().slice(0, 10), MOST - 1);
+  DB.db.prepare("INSERT INTO days VALUES (?, ?)").run(new Date().toISOString().slice(0, 10), 1999);
   assert.equal((await worker.fetch(post(JSON.stringify(report)), { DB })).status, 204);
   assert.equal((await worker.fetch(post(JSON.stringify(report)), { DB })).status, 503);
   assert.equal(DB.db.prepare("SELECT count FROM counts WHERE name = 'reports'").get().count, 1);

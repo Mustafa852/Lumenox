@@ -1,12 +1,13 @@
 // Counts what people who switched statistics on tell Lumenox. There is no row per person: every answer only raises
 // counters such as "week 2027-01, page, Game: 41". Addresses are neither read nor stored here.
 
-export const PAGES = ["Dashboard", "Computer", "Hardware", "Game", "Processes", "Startup", "Cleaner", "Network", "Repair", "History", "Monitors", "Tweaks", "Settings"];
+// Only functions may be exported here: Cloudflare takes every export for something it can call.
+const PAGES = ["Dashboard", "Computer", "Hardware", "Game", "Processes", "Startup", "Cleaner", "Network", "Repair", "History", "Monitors", "Tweaks", "Settings"];
 const LARGEST = 2048;
 /** Values that fewer people share are not shown, so that nobody can be picked out. */
-export const FEWEST = 5;
+const FEWEST = 5;
 /** Reports taken per day. Far more than expected, and few enough that a flood cannot use up the account's free writes. */
-export const MOST = 2000;
+const MOST = 2000;
 
 const text = (pattern) => (value) => (typeof value === "string" && pattern.test(value) ? value : null);
 const FIELDS = {

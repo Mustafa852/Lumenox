@@ -1267,7 +1267,7 @@ internal sealed class ShellTests : IDisposable
             folder = folder.Parent;
         }
 
-        var line = File.ReadLines(Path.Combine(folder!.FullName, "server", "statistics", "worker.js")).Single(text => text.StartsWith("export const PAGES", StringComparison.Ordinal));
+        var line = File.ReadLines(Path.Combine(folder!.FullName, "server", "statistics", "worker.js")).Single(text => text.StartsWith("const PAGES", StringComparison.Ordinal));
         foreach (var page in shell.Pages.Append(shell.Settings))
         {
             Assert.True(line.Contains($"\"{page.Key}\"", StringComparison.Ordinal), page.Key);

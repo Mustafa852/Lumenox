@@ -112,6 +112,7 @@ Yaparken alınan kararlar:
 - [x] Çökme raporu (2.12.0): bulunanlar metin dosyası olarak kaydedilir, yardım eden birine gönderilebilir. Kullanıcı adı çıkarılır, kendiliğinden bir şey gönderilmez.
 - [x] Donanımı doğru tanıma (2.13.0, kullanıcı bildirdi: RTX 5060 yerine işlemcideki Radeon 780M yazıyordu): oyun kartı işlemcideki karttan ayrılır, dizüstü kasa türünden de anlaşılır, doldurulmamış model adları atlanır, Lenovo'da gerçek ad yazılır, NVMe disk türü bilinir. Radeon sürümleri AMD'nin sayfasından okunur, Windows'un önerdiği sürücü doğru karta yazılır, eskisi önerilmez.
 - [x] "Fikrini söyle" (2.14.0, kullanıcı istedi): menüde, Ayarlar'da ve aramada. Hata, istek ya da görüş yazılır; gidecek metin harfi harfine gösterilir, kullanıcı adı çıkarılır. Lumenox göndermez, dolu GitHub sayfasını açar ya da metni kopyalar.
+- [x] İzinli anonim istatistik (2.15.0, kullanıcı istedi): kapalı gelir, açılmadan önce gidecek metin gösterilir, haftada bir gönderir. Sunucu yalnızca sayaç artırır (`server/statistics`, Cloudflare, veritabanı AB'de), kişi başına satır ve adres tutmaz, beşten az kişide olan değeri göstermez.
 
 ## Faz 5: Yayın
 
