@@ -5,6 +5,8 @@ export const PAGES = ["Dashboard", "Computer", "Hardware", "Game", "Processes", 
 const LARGEST = 2048;
 /** Values that fewer people share are not shown, so that nobody can be picked out. */
 export const FEWEST = 5;
+/** Reports taken per day. Far more than expected, and few enough that a flood cannot use up the account's free writes. */
+export const MOST = 2000;
 
 const text = (pattern) => (value) => (typeof value === "string" && pattern.test(value) ? value : null);
 const FIELDS = {
@@ -52,9 +54,15 @@ export default {
         // Not JSON: refused below.
       }
       if (!counted) return new Response(null, { status: 400 });
+      const today = new Date().toISOString().slice(0, 10);
+      const taken = await env.DB.prepare("SELECT count FROM days WHERE day = ?1").bind(today).all();
+      if ((taken.results[0]?.count ?? 0) >= MOST) return new Response(null, { status: 503 });
       const raise = env.DB.prepare("INSERT INTO counts (week, name, value, count) VALUES (?1, ?2, ?3, 1) ON CONFLICT (week, name, value) DO UPDATE SET count = count + 1");
       const monday = week(new Date());
-      await env.DB.batch(counted.map(([name, value]) => raise.bind(monday, name, value)));
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO days (day, count) VALUES (?1, 1) ON CONFLICT (day) DO UPDATE SET count = count + 1").bind(today),
+        ...counted.map(([name, value]) => raise.bind(monday, name, value)),
+      ]);
       return new Response(null, { status: 204 });
     }
 
