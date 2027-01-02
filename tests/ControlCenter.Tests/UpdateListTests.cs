@@ -139,6 +139,17 @@ internal sealed class UpdateListTests
         Assert.Equal(("b", UpdateOutcome.Done), order[^1]);
         Assert.Equal(1, order.Count(entry => entry.Item2 == UpdateOutcome.Failed));
 
+        // winget's own database was in use, which says nothing about the program. What really failed is not tried again.
+        var calls = new List<string>();
+        var last = new Dictionary<string, UpdateResult>();
+        await UpdateQueue.RunAsync(["locked", "broken"], 1, () => false, (id, _) =>
+        {
+            calls.Add(id);
+            return Task.FromResult(UpdateResult.FromWinget(id == "broken" ? 1 : calls.Count(call => call == id) == 1 ? unchecked((int)0x87AF0005) : 0));
+        }, (id, result) => last[id] = result);
+        Assert.Equal("locked,broken,locked", string.Join(',', calls));
+        Assert.True(last["locked"].IsSuccess && last["broken"].Outcome == UpdateOutcome.Failed);
+
         // After a stop nothing new begins.
         var begun = 0;
         await UpdateQueue.RunAsync(["a", "b", "c"], 2, () => begun > 0, (_, _) =>
