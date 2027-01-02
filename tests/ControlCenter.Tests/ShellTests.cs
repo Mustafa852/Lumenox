@@ -99,7 +99,7 @@ internal sealed class ShellTests : IDisposable
                 }),
             DataDirectory = _folder.Path,
             Computer = _computer,
-            Online = new OnlineChecker(_computer, _computer, _computer, _computer, Path.Combine(_folder.Path, "online.json"))
+            Online = new OnlineChecker(_computer, _computer, _computer, _computer, _computer, Path.Combine(_folder.Path, "online.json"))
         });
 
         // Say yes to every question, as the user would.

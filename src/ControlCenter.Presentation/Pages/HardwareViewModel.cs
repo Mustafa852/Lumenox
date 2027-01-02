@@ -176,7 +176,7 @@ public sealed class HardwareViewModel : PageViewModel
             return;
         }
 
-        if (FanSafety.MustReturnToAutomatic(snapshot.CpuTemperature, snapshot.GpuTemperature))
+        if (FanSafety.MustReturnToAutomatic(snapshot.CpuTemperature, snapshot.HottestGpuTemperature))
         {
             ResetFans();
             Shell.Toasts.Error(T["Fans.Overheat"]);

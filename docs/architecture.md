@@ -42,7 +42,7 @@ Known limit: Lumenox installs per user, so a program already running as that use
 
 - Anything that could not be read or asked is null. A null never becomes "up to date"; the card says it could not be checked.
 - "Nothing offered by Windows Update" is not shown as "up to date" either, because a maker may have a newer version.
-- NVIDIA's lookup is not documented and AMD's version is read from a web page. Either may change; the card then says so and links to the maker's page.
+- NVIDIA's lookup is not documented and AMD's versions (chipset and Radeon) are read from web pages. Either may change; the card then says so and links to the maker's page.
 - Motherboard makers block automatic BIOS queries. Lumenox does not work around that and links to the support page of the board. It never writes a BIOS.
 - No driver or program is downloaded or installed. Links open the maker's page, and one taken from an answer must be on `www.nvidia.com`.
 

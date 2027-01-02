@@ -133,7 +133,7 @@ public sealed class ComputerViewModel : PageViewModel
     public string StatusText => IsChecking ? T["Computer.Checking"]
         : !IsAllowed ? T["Computer.Hint"]
         : Services.Online.Answers.CheckedAt is { } time
-            ? T.Format("Computer.LastCheck", time.ToLocalTime().ToString("d MMMM HH:mm", Culture))
+            ? T.Format(Services.Online.Answers.IsComplete ? "Computer.LastCheck" : "Computer.LastCheckPartly", time.ToLocalTime().ToString("d MMMM HH:mm", Culture))
             : T["Computer.NeverChecked"];
 
     public override async Task ActivateAsync()
@@ -149,7 +149,7 @@ public sealed class ComputerViewModel : PageViewModel
             Build();
         }
 
-        if (IsAllowed && Services.Online.IsDue(DateTimeOffset.Now))
+        if (IsAllowed && Services.Online.IsDue(DateTimeOffset.Now, _facts))
         {
             // Runs on while the page can already be used.
             CheckCommand.Execute(null);

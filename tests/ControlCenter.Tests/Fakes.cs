@@ -595,7 +595,7 @@ internal sealed class FakeInstaller : ISoftwareInstaller
 }
 
 /// <summary>A desktop with an older NVIDIA driver, and every online source in one place.</summary>
-internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChipsetDrivers, IWindowsUpdateDrivers, IProgramUpdates
+internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChipsetDrivers, IAmdGraphicsDrivers, IWindowsUpdateDrivers, IProgramUpdates
 {
     private int _asked;
 
@@ -637,6 +637,9 @@ internal sealed class FakeComputer : IComputerInspector, INvidiaDrivers, IAmdChi
 
     public Task<LatestDriver> FindAsync(string socket, string chipset, int windowsBuild, CancellationToken cancellationToken = default) =>
         Answer(new LatestDriver("8.11.26.148", new DateOnly(2026, 12, 3), AmdChipsetClient.PageFor(socket, chipset)));
+
+    public Task<LatestDriver> FindAsync(string page, int windowsBuild, CancellationToken cancellationToken = default) =>
+        Answer(new LatestDriver("26.12.1", new DateOnly(2026, 12, 16), page));
 
     public Task<IReadOnlyList<OfferedDriver>> SearchAsync(CancellationToken cancellationToken = default) =>
         Answer<IReadOnlyList<OfferedDriver>>(Offers.ToArray());

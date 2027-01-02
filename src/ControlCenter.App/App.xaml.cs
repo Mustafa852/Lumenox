@@ -201,7 +201,7 @@ public partial class App : Application
             Updates = updates,
             Computer = new WindowsComputerInspector(registry, build),
             Online = new OnlineChecker(
-                new NvidiaDriverClient(http), new AmdChipsetClient(http), new WindowsUpdateDrivers(), new WingetPrograms(),
+                new NvidiaDriverClient(http), new AmdChipsetClient(http), new AmdGraphicsClient(http), new WindowsUpdateDrivers(), new WingetPrograms(),
                 Path.Combine(_dataDirectory, "online-check.json")),
             Programs = new ProgramService(),
             Measurer = new Measurer(NetworkMonitor.PingAsync, new MouseMeter(), new StartupClock(registry),

@@ -6,6 +6,7 @@ namespace ControlCenter.Core.Computer;
 public sealed class OnlineChecker(
     INvidiaDrivers nvidia,
     IAmdChipsetDrivers amd,
+    IAmdGraphicsDrivers radeon,
     IWindowsUpdateDrivers windowsUpdate,
     IProgramUpdates programs,
     string path,
@@ -18,17 +19,36 @@ public sealed class OnlineChecker(
 
     public OnlineAnswers Answers { get; private set; } = Load(path);
 
-    public bool IsDue(DateTimeOffset now) =>
+    /// <param name="facts">A part nobody asked about yet, such as a new card, does not wait for the next day.</param>
+    public bool IsDue(DateTimeOffset now, ComputerFacts? facts = null) =>
         Answers.CheckedAt is not { } checkedAt
         || now - checkedAt >= Lifetime
         || checkedAt > now // The clock was moved back.
-        || (!Answers.IsComplete && !_triedThisSession);
+        || (!_triedThisSession && (!Answers.IsComplete || (facts is not null && Misses(facts))));
+
+    private bool Misses(ComputerFacts facts) =>
+        Nvidia(facts).Any(card => !Answers.Nvidia.ContainsKey(card))
+        || Radeons(facts).Any(card => !Answers.AmdGraphics.ContainsKey(card.Name))
+        || (HardwareNames.AmdChipset(facts) is var (_, chipset) && !Answers.AmdChipsets.ContainsKey(chipset));
+
+    private static IEnumerable<string> Nvidia(ComputerFacts facts) =>
+        (facts.Graphics ?? []).Select(card => card.Name).Where(HardwareNames.IsNvidia).Distinct();
+
+    private static IEnumerable<(string Name, string Page)> Radeons(ComputerFacts facts) =>
+        (facts.Graphics ?? []).Select(card => (card.Name, Page: HardwareNames.AmdDriverPage(card.Name, facts.Processor?.Name)))
+            .Where(card => card.Page is not null).Select(card => (card.Name, card.Page!)).Distinct();
 
     public async Task CheckAsync(ComputerFacts facts, CancellationToken cancellationToken = default)
     {
         var answers = new OnlineAnswers { IsComplete = true };
         var work = AskForUpdates(answers, cancellationToken);
-        foreach (var card in (facts.Graphics ?? []).Select(card => card.Name).Where(HardwareNames.IsNvidia).Distinct())
+        foreach (var (name, page) in Radeons(facts))
+        {
+            work.Add(AskAsync(answers, token => radeon.FindAsync(page, facts.WindowsBuild, token),
+                found => answers.AmdGraphics[name] = found, cancellationToken));
+        }
+
+        foreach (var card in Nvidia(facts))
         {
             work.Add(AskAsync(answers,
                 token => nvidia.FindAsync(card, facts.IsLaptop, facts.WindowsBuild, token),
@@ -53,7 +73,8 @@ public sealed class OnlineChecker(
     {
         var answers = new OnlineAnswers
         {
-            CheckedAt = Answers.CheckedAt, IsComplete = Answers.IsComplete, Nvidia = Answers.Nvidia, AmdChipsets = Answers.AmdChipsets
+            CheckedAt = Answers.CheckedAt, IsComplete = Answers.IsComplete, Nvidia = Answers.Nvidia,
+            AmdGraphics = Answers.AmdGraphics, AmdChipsets = Answers.AmdChipsets
         };
         await Task.WhenAll(AskForUpdates(answers, cancellationToken));
         Keep(answers);

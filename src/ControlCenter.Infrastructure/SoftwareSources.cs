@@ -12,7 +12,10 @@ public sealed class WindowsUpdateDrivers : IWindowsUpdateDrivers
         var drivers = new List<OfferedDriver>();
         foreach (dynamic update in Find(Connect()))
         {
-            drivers.Add(new OfferedDriver((string)update.Title, (string?)update.DriverClass ?? string.Empty, (string)update.Identity.UpdateID));
+            drivers.Add(new OfferedDriver((string)update.Title, (string?)update.DriverClass ?? string.Empty, (string)update.Identity.UpdateID)
+            {
+                Date = DateOnly.FromDateTime((DateTime)update.DriverVerDate), HardwareId = (string?)update.DriverHardwareID
+            });
         }
 
         return drivers;

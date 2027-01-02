@@ -106,37 +106,69 @@ public static class ComputerReport
             return [Unreadable(ComputerPart.Graphics)];
         }
 
-        return cards.Select(card =>
+        return cards.OrderByDescending(card => HardwareNames.GraphicsRank(card.Name)).Select(card =>
         {
-            var title = Plain(card.Name);
-            if (card.ErrorCode != 0)
+            var made = Card(facts, answers, card);
+            Phrase[] about = HardwareNames.IsBuiltInGraphics(card.Name) ? [new Phrase("Computer.BuiltIn")]
+                : card.MemoryBytes is > 0 and { } bytes ? [new Phrase("Computer.GraphicsMemory", Formatting.Bytes(bytes))] : [];
+            return made with { Lines = [.. made.Lines, .. about] };
+        });
+    }
+
+    private static PartCard Card(ComputerFacts facts, OnlineAnswers? answers, GraphicsCard card)
+    {
+        var title = Plain(card.Name);
+        if (card.ErrorCode != 0)
+        {
+            return new PartCard(ComputerPart.Graphics, PartState.Problem, title, [Installed(card.DriverVersion, card.DriverDate)],
+                Explain(card.ErrorCode), new PartLink("Computer.Link.DeviceManager", "devmgmt.msc"));
+        }
+
+        if (HardwareNames.IsNvidia(card.Name) && HardwareNames.NvidiaVersion(card.DriverVersion) is { } version)
+        {
+            var page = new PartLink("Computer.Link.Nvidia", "https://www.nvidia.com/Download/index.aspx");
+            var installed = Installed(version, card.DriverDate);
+            if (answers is null)
             {
-                return new PartCard(ComputerPart.Graphics, PartState.Problem, title, [Installed(card.DriverVersion, card.DriverDate)],
-                    Explain(card.ErrorCode), new PartLink("Computer.Link.DeviceManager", "devmgmt.msc"));
+                return new PartCard(ComputerPart.Graphics, PartState.NotAsked, title, [installed], null, page);
             }
 
-            if (HardwareNames.IsNvidia(card.Name) && HardwareNames.NvidiaVersion(card.DriverVersion) is { } version)
+            return answers.Nvidia.TryGetValue(card.Name, out var latest)
+                ? new PartCard(ComputerPart.Graphics, Compare(version, latest.Version), title, [installed, Newest(latest)],
+                    null, page with { Address = latest.Page })
+                : new PartCard(ComputerPart.Graphics, PartState.Unchecked, title, [installed], new Phrase("Computer.NoAnswer", "NVIDIA"), page);
+        }
+
+        var radeon = HardwareNames.AmdDriverPage(card.Name, facts.Processor?.Name);
+        var maker = HardwareNames.IsAmd(card.Name)
+            ? new PartLink("Computer.Link.Amd", radeon ?? "https://www.amd.com/en/support/download/drivers.html")
+            : HardwareNames.IsIntel(card.Name) ? IntelLink : null;
+        var lines = new List<Phrase> { Installed(card.MakerVersion ?? card.DriverVersion, card.DriverDate) };
+        var nothing = new Phrase("Computer.AskMaker");
+        if (radeon is not null && answers is not null)
+        {
+            if (answers.AmdGraphics.TryGetValue(card.Name, out var newest))
             {
-                var page = new PartLink("Computer.Link.Nvidia", "https://www.nvidia.com/Download/index.aspx");
-                var installed = Installed(version, card.DriverDate);
-                if (answers is null)
+                lines.Add(Newest(newest));
+                if (card.MakerVersion is { } own)
                 {
-                    return new PartCard(ComputerPart.Graphics, PartState.NotAsked, title, [installed], null, page);
+                    var state = Compare(own, newest.Version);
+                    // AMD itself asks owners of laptops to take the driver of the maker first.
+                    return new PartCard(ComputerPart.Graphics, state, title, lines,
+                        state == PartState.UpdateAvailable && facts.IsLaptop ? new Phrase("Computer.AmdLaptop") : null, maker);
                 }
 
-                return answers.Nvidia.TryGetValue(card.Name, out var latest)
-                    ? new PartCard(ComputerPart.Graphics, Compare(version, latest.Version), title, [installed, Newest(latest)],
-                        null, page with { Address = latest.Page })
-                    : new PartCard(ComputerPart.Graphics, PartState.Unchecked, title, [installed], new Phrase("Computer.NoAnswer", "NVIDIA"), page);
+                nothing = new Phrase("Computer.AmdFromWindows");
             }
+            else
+            {
+                nothing = new Phrase("Computer.NoAnswer", "AMD");
+            }
+        }
 
-            // AMD and Intel offer no version that can be looked up, so only Windows Update can say there is a newer one.
-            var maker = HardwareNames.IsAmd(card.Name)
-                ? new PartLink("Computer.Link.Amd", "https://www.amd.com/en/support/download/drivers.html")
-                : HardwareNames.IsIntel(card.Name) ? IntelLink : null;
-            return FromWindowsUpdate(ComputerPart.Graphics, title, [Installed(card.DriverVersion, card.DriverDate)], answers,
-                offer => offer.IsFor("Display"), PartState.Unchecked, new Phrase("Computer.AskMaker"), maker);
-        });
+        // Intel offers no version that can be looked up, so only Windows Update can say there is a newer one.
+        return FromWindowsUpdate(ComputerPart.Graphics, title, lines, answers,
+            offer => offer.IsForCard(card) && !offer.IsOlderThan(card), PartState.Unchecked, nothing, maker);
     }
 
     private static PartLink IntelLink => new("Computer.Link.Intel", "https://www.intel.com/content/www/us/en/support/detect.html");

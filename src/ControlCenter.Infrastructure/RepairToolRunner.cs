@@ -55,20 +55,17 @@ internal static class RepairToolRunner
 
         var running = present.SelectMany(Dependents).Concat(present).Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(SystemChecker.IsRunning).ToArray();
-        Exception? failure = null;
-        foreach (var name in running.Intersect(present, StringComparer.OrdinalIgnoreCase))
+        void Stop()
         {
-            RepairRunner.Run("net.exe", ["stop", name, "/y"]);
+            foreach (var name in present.Where(SystemChecker.IsRunning))
+            {
+                RepairRunner.Run("net.exe", ["stop", name, "/y"]);
+            }
         }
 
-        try
-        {
-            between?.Invoke();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            failure = exception;
-        }
+        Stop();
+        // Windows starts some services again by itself, and they hold on to their files. Then they are stopped once more.
+        var worked = between is null || Insist(between, Stop);
 
         // What these services are for starts again even if it was off: that is why the user is here.
         var wanted = startsLater ? running : running.Union(present.Take(1), StringComparer.OrdinalIgnoreCase).ToArray();
@@ -76,11 +73,40 @@ internal static class RepairToolRunner
         {
             if (!SystemChecker.IsRunning(name))
             {
-                RepairRunner.Run("net.exe", ["start", name]);
+                // One that is just being stopped or started refuses for a moment.
+                for (var attempt = 0; attempt < Attempts && RepairRunner.Run("net.exe", ["start", name]) != 0 && !SystemChecker.IsRunning(name); attempt++)
+                {
+                    Thread.Sleep(1000);
+                }
             }
         }
 
-        return failure is null && wanted.All(SystemChecker.IsRunning) ? MachineResult.Done : MachineResult.Failed;
+        return worked && wanted.All(SystemChecker.IsRunning) ? MachineResult.Done : MachineResult.Failed;
+    }
+
+    private const int Attempts = 4;
+
+    /// <summary>Does something with files that another program may still hold for a moment.</summary>
+    private static bool Insist(Action work, Action? beforeNext = null)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                work();
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == Attempts)
+                {
+                    return false;
+                }
+
+                Thread.Sleep(1000);
+                beforeNext?.Invoke();
+            }
+        }
     }
 
     private static string? State(string service) =>
@@ -121,7 +147,8 @@ internal static class RepairToolRunner
 
         if (result == MachineResult.Done)
         {
-            Remove(aside);
+            // Windows Update works again either way. What cannot be removed now goes with the next repair.
+            Insist(() => Remove(aside));
         }
 
         return result;

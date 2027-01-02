@@ -105,7 +105,7 @@ public static class GraphicsCheck
         }
 
         var evidence = new List<Phrase>();
-        var card = CardAmong(facts.Graphics);
+        var card = HardwareNames.MainCard(facts.Graphics);
         var restarts = events.Where(item => item.Kind == SystemEventKind.SuddenRestart).ToArray();
         if (crashes.Count == 0)
         {
@@ -186,12 +186,6 @@ public static class GraphicsCheck
         };
         return first is { } step ? usual.Prepend(step).Distinct().ToArray() : usual;
     }
-
-    /// <summary>A computer with two cards plays on the one that is not built into the processor.</summary>
-    public static GraphicsCard? CardAmong(IReadOnlyList<GraphicsCard>? cards) =>
-        cards?.FirstOrDefault(card => card.Name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))
-        ?? cards?.FirstOrDefault(card => card.Name.Contains("Radeon RX", StringComparison.OrdinalIgnoreCase))
-        ?? cards?.FirstOrDefault();
 
     /// <returns>Whether it began with this driver.</returns>
     private static bool AddDriver(

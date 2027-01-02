@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Computer;
 using ControlCenter.Core.Models;
 using ControlCenter.Core.SystemTools;
 using LibreHardwareMonitor.Hardware;
@@ -18,6 +19,7 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, ISe
     private readonly Dictionary<string, (IControl Control, string Name, string Hardware)> _controls = new();
     private readonly HashSet<string> _manual = new();
     private readonly Lazy<string?> _processorName = new(ReadProcessorName);
+    private readonly Lazy<string?> _graphics = new(ReadGraphicsName);
     private bool _computerOpened;
     private bool _disposed;
     private ulong? _lastIdle;
@@ -76,14 +78,13 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, ISe
                 }
 
                 var readings = new List<SensorReading>();
-                string? name = null;
-                foreach (var card in _computer.Hardware.Where(item => item.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel))
+                var main = MainGpu();
+                foreach (var card in _computer.Hardware.Where(item => IsGpu(item) && item.Name == main))
                 {
-                    Visit(card, readings, ref name);
+                    Visit(card, readings);
                 }
 
-                // With two cards the busy one is the warmer one. Hot spot and memory run hotter by design and are left out.
-                return readings.Where(item => item.SensorType == "Temperature" && item.SensorName == "GPU Core" && item.Value is > 0 and <= 150).Max(item => item.Value);
+                return new HardwareSnapshot(DateTimeOffset.UtcNow, readings) { GpuName = main }.GpuTemperature;
             }
             catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException or ExternalException)
             {
@@ -200,8 +201,10 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, ISe
                 foreach (var hardware in _computer.Hardware)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    Visit(hardware, readings, ref gpuName);
+                    Visit(hardware, readings);
                 }
+
+                gpuName = MainGpu();
 
                 status = _advancedSensors ? "advanced" : "standard";
             }
@@ -225,7 +228,36 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, ISe
         }
     }
 
-    private void Visit(IHardware hardware, List<SensorReading> readings, ref string? gpuName)
+    private static bool IsGpu(IHardware hardware) => hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel;
+
+    /// <summary>
+    /// The card games run on. If its sensors cannot be read, its name is still the right one and its figures stay
+    /// empty, rather than those of the small card inside the processor under a wrong name.
+    /// </summary>
+    private string? MainGpu()
+    {
+        var read = _computer.Hardware.Where(IsGpu).Select(card => card.Name).OrderByDescending(HardwareNames.GraphicsRank).FirstOrDefault();
+        var known = _graphics.Value;
+        return known is not null && (read is null || HardwareNames.GraphicsRank(known) > HardwareNames.GraphicsRank(read)) ? known : read;
+    }
+
+    private static string? ReadGraphicsName()
+    {
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher("SELECT Name, PNPDeviceID FROM Win32_VideoController");
+            using var found = searcher.Get();
+            return found.Cast<System.Management.ManagementBaseObject>()
+                .Where(item => (item["PNPDeviceID"] as string)?.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase) == true)
+                .Select(item => (item["Name"] as string)?.Trim()).OfType<string>().OrderByDescending(HardwareNames.GraphicsRank).FirstOrDefault();
+        }
+        catch (Exception exception) when (exception is System.Management.ManagementException or ExternalException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private void Visit(IHardware hardware, List<SensorReading> readings)
     {
         try
         {
@@ -236,11 +268,6 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, ISe
         }
 
         var type = hardware.HardwareType.ToString();
-        if (gpuName is null && type.StartsWith("Gpu", StringComparison.OrdinalIgnoreCase))
-        {
-            gpuName = hardware.Name;
-        }
-
         foreach (var sensor in hardware.Sensors)
         {
             readings.Add(new SensorReading(
@@ -263,7 +290,7 @@ public sealed class WindowsHardwareMonitorService : IHardwareMonitorService, ISe
 
         foreach (var child in hardware.SubHardware)
         {
-            Visit(child, readings, ref gpuName);
+            Visit(child, readings);
         }
     }
 

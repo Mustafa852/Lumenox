@@ -1,4 +1,5 @@
 using ControlCenter.Core.Abstractions;
+using ControlCenter.Core.Computer;
 
 namespace ControlCenter.Core.SystemTools;
 
@@ -28,8 +29,7 @@ public sealed record SystemInformation(
 
         static string? Join(params string?[] parts)
         {
-            var text = string.Join(' ', parts.Where(part =>
-                !string.IsNullOrWhiteSpace(part) && !part.Contains("O.E.M", StringComparison.OrdinalIgnoreCase)));
+            var text = string.Join(' ', parts.Where(part => !HardwareNames.IsPlaceholder(part)));
             return text.Length == 0 ? null : text;
         }
 
@@ -42,7 +42,8 @@ public sealed record SystemInformation(
 
         return new SystemInformation(
             Join(product, Value(Windows, "DisplayVersion"), $"(build {build})")!,
-            Join(Value(Bios_, "SystemManufacturer"), Value(Bios_, "SystemProductName")),
+            Join(Value(Bios_, "SystemManufacturer"),
+                HardwareNames.ModelName(Value(Bios_, "SystemManufacturer"), Value(Bios_, "SystemProductName"), Value(Bios_, "SystemVersion"))),
             Join(Value(Bios_, "BaseBoardManufacturer"), Value(Bios_, "BaseBoardProduct")),
             Join(Value(Bios_, "BIOSVersion"), Value(Bios_, "BIOSReleaseDate")),
             build);
