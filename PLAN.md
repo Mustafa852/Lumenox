@@ -110,6 +110,7 @@ Yaparken alınan kararlar:
 - [x] Alt+Tab yapınca kapanan oyunlar (2.10.0, kullanıcı istedi): oyun seçilir, ekran kipine, üstüne çizim yapan programlara ve kayıtlara bakılır. Unreal oyunları kenarlıksız pencereye geçirilir, geri alınır. MPO kapatma eklenmedi: yeni Windows sürümlerinde işe yaradığı doğrulanamadı.
 - [x] Sürekli çöken ekran kartı (2.11.0, kullanıcı istedi): 90 günlük hatalara, sürücünün kurulduğu güne, oyunlara, donanım hatalarına ve sıcaklığa bakar; ilk şüpheliyi söyler, adımları tek tek denetir ve sonucunu sayar. TdrDelay ayarı eklenmedi: Microsoft bunun kullanıcılar için olmadığını söylüyor, hatayı çözmez, gizler.
 - [x] Çökme raporu (2.12.0): bulunanlar metin dosyası olarak kaydedilir, yardım eden birine gönderilebilir. Kullanıcı adı çıkarılır, kendiliğinden bir şey gönderilmez.
+- [x] Donanımı doğru tanıma (2.13.0, kullanıcı bildirdi: RTX 5060 yerine işlemcideki Radeon 780M yazıyordu): oyun kartı işlemcideki karttan ayrılır, dizüstü kasa türünden de anlaşılır, doldurulmamış model adları atlanır, Lenovo'da gerçek ad yazılır, NVMe disk türü bilinir. Radeon sürümleri AMD'nin sayfasından okunur, Windows'un önerdiği sürücü doğru karta yazılır, eskisi önerilmez.
 
 ## Faz 5: Yayın
 

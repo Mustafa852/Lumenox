@@ -12,12 +12,18 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
     private const string DeviceGuard = @"root\Microsoft\Windows\DeviceGuard";
     private const string Uninstall = @"Microsoft\Windows\CurrentVersion\Uninstall\AMD_Chipset_IODrivers";
     private const int MemoryIntegrityService = 2;
+    private const int NvmeBus = 17;
+
+    /// <summary>Portable, laptop, notebook, sub notebook, tablet, convertible and detachable, as SMBIOS numbers them.</summary>
+    private static readonly ushort[] LaptopCases = [8, 9, 10, 14, 30, 31, 32];
     private static readonly string[] PhysicalBuses = [@"PCI\", @"USB\", @"HDAUDIO\"];
 
     public async Task<ComputerFacts> ReadAsync(CancellationToken cancellationToken = default)
     {
         var system = Part(() => Query("SELECT Manufacturer, Model, PCSystemType FROM Win32_ComputerSystem",
             item => new SystemFacts(Text(item, "Manufacturer"), Text(item, "Model"), Number(item, "PCSystemType") == 2)).First());
+        var hasLaptopCase = Part(() => Query("SELECT ChassisTypes FROM Win32_SystemEnclosure",
+            item => item["ChassisTypes"] as ushort[]).SelectMany(types => types).Any(LaptopCases.Contains) ? "yes" : "no");
         var board = Part(() => Query("SELECT Manufacturer, Product FROM Win32_BaseBoard",
             item => Text(item, "Product") is { } model ? new BoardFacts(Text(item, "Manufacturer") ?? string.Empty, model) : null).First());
         var bios = Part(() => Query("SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS",
@@ -31,16 +37,19 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
             "SELECT Name, DriverVersion, DriverDate, PNPDeviceID, ConfigManagerErrorCode FROM Win32_VideoController",
             // Remote desktop and virtual screens are not cards.
             item => Text(item, "PNPDeviceID")?.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase) == true && Text(item, "Name") is { } name
-                ? new GraphicsCard(name, Text(item, "DriverVersion") ?? "—", Date(item, "DriverDate"), (int)Number(item, "ConfigManagerErrorCode"))
-                {
-                    InstalledAt = DeviceDates.DriverInstalled(Text(item, "PNPDeviceID")!)
-                }
+                ? ReadGraphics(name, Text(item, "PNPDeviceID")!, Text(item, "DriverVersion"), Date(item, "DriverDate"), (int)Number(item, "ConfigManagerErrorCode"))
                 : null));
         var windowsDisk = Part(() => Query($"SELECT DiskNumber FROM MSFT_Partition WHERE DriveLetter = '{Environment.SystemDirectory[0]}'",
             item => Number(item, "DiskNumber").ToString(System.Globalization.CultureInfo.InvariantCulture), Storage).FirstOrDefault());
-        var disks = Part(() => Query("SELECT DeviceId, FriendlyName, MediaType, HealthStatus, Size FROM MSFT_PhysicalDisk",
+        var disks = Part(() => Query("SELECT DeviceId, FriendlyName, MediaType, BusType, HealthStatus, Size FROM MSFT_PhysicalDisk",
             item => (Id: Text(item, "DeviceId"), Facts: new DiskFacts(Text(item, "FriendlyName") ?? "—",
-                Number(item, "MediaType") switch { 3 => DiskKind.HardDisk, 4 => DiskKind.SolidState, _ => DiskKind.Unknown },
+                Number(item, "MediaType") switch
+                {
+                    3 => DiskKind.HardDisk,
+                    4 => DiskKind.SolidState,
+                    // Some controllers hide the kind, but there are no hard disks for NVMe.
+                    _ => Number(item, "BusType") == NvmeBus ? DiskKind.SolidState : DiskKind.Unknown
+                },
                 item["HealthStatus"] is null ? DiskHealth.Unknown : Number(item, "HealthStatus") switch
                 {
                     0 => DiskHealth.Healthy,
@@ -64,7 +73,7 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
         var chipset = Part(() => Registry($@"SOFTWARE\{Uninstall}", "DisplayVersion") as string
             ?? Registry($@"SOFTWARE\WOW6432Node\{Uninstall}", "DisplayVersion") as string);
 
-        await Task.WhenAll(system, board, bios, processor, memory, graphics, windowsDisk, disks, volume, drivers, problems, tpm, guard, chipset)
+        await Task.WhenAll(system, hasLaptopCase, board, bios, processor, memory, graphics, windowsDisk, disks, volume, drivers, problems, tpm, guard, chipset)
             .WaitAsync(cancellationToken);
 
         var windowsDiskId = await windowsDisk;
@@ -72,9 +81,9 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
         return new ComputerFacts
         {
             WindowsBuild = build,
-            IsLaptop = (await system)?.IsLaptop == true,
+            IsLaptop = (await system)?.IsLaptop == true || await hasLaptopCase == "yes",
             Maker = (await system)?.Maker,
-            Model = (await system)?.Model,
+            Model = HardwareNames.ModelName((await system)?.Maker, (await system)?.Model, Registry(@"HARDWARE\DESCRIPTION\System\BIOS", "SystemVersion") as string),
             Board = await board,
             Bios = await bios,
             Processor = await processor,
@@ -93,6 +102,18 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
     }
 
     private sealed record SystemFacts(string? Maker, string? Model, bool IsLaptop);
+
+    private GraphicsCard ReadGraphics(string name, string device, string? version, DateOnly? date, int error)
+    {
+        var key = DeviceProperties.DriverKey(device);
+        // Windows' own figure stops at 4 GB, so the one of the driver is used.
+        long? memory = key is null ? null : Registry(key, "HardwareInformation.qwMemorySize") switch { long bytes => bytes, ulong bytes => (long)bytes, _ => null };
+        return new GraphicsCard(name, version ?? "—", date, error)
+        {
+            DeviceId = device, InstalledAt = DeviceProperties.DriverInstalled(device), MemoryBytes = memory,
+            MakerVersion = key is null ? null : Registry(key, "RadeonSoftwareVersion") as string
+        };
+    }
 
     private static ProcessorFacts ReadProcessor()
     {
@@ -161,11 +182,7 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
 
     /// <summary>Boards often carry placeholders such as "To be filled by O.E.M.".</summary>
     private static string? Text(ManagementBaseObject item, string name) =>
-        item[name] is string text && !string.IsNullOrWhiteSpace(text)
-        && !text.Contains("O.E.M", StringComparison.OrdinalIgnoreCase)
-        && !text.Trim().Equals("Default string", StringComparison.OrdinalIgnoreCase)
-            ? text.Trim()
-            : null;
+        item[name] is string text && !HardwareNames.IsPlaceholder(text) ? text.Trim() : null;
 
     private static long Number(ManagementBaseObject item, string name) => item[name] is { } value ? Convert.ToInt64(value) : 0;
 
@@ -180,6 +197,7 @@ public sealed class WindowsComputerInspector(IRegistryStore registry, int build)
     {
         24 => "DDR3",
         26 => "DDR4",
+        29 => "LPDDR3",
         30 => "LPDDR4",
         34 => "DDR5",
         35 => "LPDDR5",

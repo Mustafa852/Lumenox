@@ -294,7 +294,9 @@ jobs:
           ### What is in Lumenox
 
           - **The PC on screen**: a drawing of the computer shows what Lumenox is really doing: blocks leave the drive as files are deleted, and the check passes over the parts it looks at. It rests while you play, and Settings can turn it off.
-          - **Crash report**, new in 2.12: saves what was found about crashes as a text file you can send to somebody who helps you. The user name is taken out, and nothing is sent by itself.
+          - **Two graphics cards**, fixed in 2.13: on a PC with a card of its own and graphics inside the processor, Lumenox now always shows the name, load and temperature of the card games run on. Both are on My PC, each with its own updates.
+          - **Radeon updates**, new in 2.13: the newest version for AMD graphics is read from AMD's own page, which therefore sees the name of your card or processor. A driver older than yours is never offered, and a source that does not answer is asked again and named.
+          - **Crash report**: saves what was found about crashes as a text file you can send to somebody who helps you. The user name is taken out, and nothing is sent by itself.
           - **A graphics card that keeps crashing**: looks at the errors of the last 90 days, the driver, the games it happens in and how hot the card was, names the first suspect, and takes you through the steps one at a time. After each it says whether it happened again.
           - **Games that close with Alt+Tab**: pick the game on the Gaming page and see what is likely behind it. Lumenox can switch an Unreal game to a borderless window and give a game back the full screen optimizations of Windows; both can be undone. From the tray it notices when a game crashes right after you left it.
           - **Simple or expert view**: the simple view shows what helps most people, names what it leaves out and opens it there. If you already use Lumenox, nothing disappears: you start in the expert view.

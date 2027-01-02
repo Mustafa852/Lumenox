@@ -36,6 +36,15 @@ public sealed record GraphicsCard(string Name, string DriverVersion, DateOnly? D
 {
     /// <summary>When this driver was put on this computer, which is later than the date of the driver.</summary>
     public DateTimeOffset? InstalledAt { get; init; }
+
+    /// <summary>Memory of its own, or the part of the computer's memory set aside for it.</summary>
+    public long? MemoryBytes { get; init; }
+
+    /// <summary>The version AMD gives its software, such as 26.12.1. Null when the driver came with Windows.</summary>
+    public string? MakerVersion { get; init; }
+
+    /// <summary>What Windows calls the device, such as "PCI\VEN_1002&amp;DEV_15BF…".</summary>
+    public string? DeviceId { get; init; }
 }
 
 public enum DiskKind

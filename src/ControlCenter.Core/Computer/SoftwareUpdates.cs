@@ -41,11 +41,12 @@ public static partial class UpdatePlan
         ["Unity.Unity.", "MongoDB.Server", "Oracle.MySQL", "MariaDB.Server", "PostgreSQL.PostgreSQL", "Microsoft.SQLServer"];
 
     /// <summary>What can be ticked without a second thought comes first.</summary>
-    public static IReadOnlyList<UpdateChoice> Build(OnlineAnswers answers)
+    /// <param name="cards">So that nobody is offered an older graphics driver than the one in use.</param>
+    public static IReadOnlyList<UpdateChoice> Build(OnlineAnswers answers, IReadOnlyList<GraphicsCard>? cards = null)
     {
         var programs = (answers.Programs ?? []).DistinctBy(program => program.Id, StringComparer.OrdinalIgnoreCase)
             .Select(program => new UpdateChoice(program.Id, program.Name, program.Installed, program.Available, program.MachineWide == true, Judge(program)));
-        var drivers = (answers.WindowsUpdate ?? []).Where(offer => offer.CanInstall).DistinctBy(offer => offer.Id)
+        var drivers = (answers.WindowsUpdate ?? []).Where(offer => offer.CanInstall && cards?.Any(offer.IsOlderThan) != true).DistinctBy(offer => offer.Id)
             .Select(offer => new UpdateChoice(offer.Id!, offer.Title, string.Empty, string.Empty, true, UpdateCaution.Driver));
         return programs.Concat(drivers).OrderBy(choice => choice.Caution).ThenBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }

@@ -21,6 +21,64 @@ public static partial class HardwareNames
 
     public static bool IsIntel(string name) => name.Contains("Intel", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// How much a card is meant for games: 2 for a card of its own, 1 for the one inside the processor, 0 for
+    /// something Windows only draws the desktop with. Windows lists them in no particular order.
+    /// </summary>
+    public static int GraphicsRank(string name) =>
+        IsNvidia(name) ? 2
+        : IsIntel(name) ? IntelCard().IsMatch(name) ? 2 : 1
+        : IsAmd(name) ? RadeonCard().IsMatch(name) ? 2 : 1
+        : 0;
+
+    public static bool IsBuiltInGraphics(string name) => GraphicsRank(name) == 1;
+
+    /// <summary>The card games run on. Between equals the one with more memory counts, then the first.</summary>
+    public static GraphicsCard? MainCard(IEnumerable<GraphicsCard>? cards) =>
+        cards?.OrderByDescending(card => GraphicsRank(card.Name)).ThenByDescending(card => card.MemoryBytes ?? 0).FirstOrDefault();
+
+    /// <summary>
+    /// AMD's page with the newest driver for this card. Graphics inside a processor is listed under the processor.
+    /// Null for names whose page cannot be told from the name, such as cards of laptops.
+    /// </summary>
+    public static string? AmdDriverPage(string card, string? processor)
+    {
+        const string root = "https://www.amd.com/en/support/downloads/drivers.html/";
+        if (DesktopRadeon().Match(card) is { Success: true } radeon)
+        {
+            var (number, kind) = (radeon.Groups[1].Value, radeon.Groups[2].Value.ToLowerInvariant());
+            return $"{root}graphics/radeon-rx/radeon-rx-{number[0]}000-series/amd-radeon-rx-{number}{(kind.Length > 0 ? "-" + kind : "")}.html";
+        }
+
+        if (!IsAmd(card) || !IsBuiltInGraphics(card) || processor is null)
+        {
+            return null;
+        }
+
+        if (RyzenAi().Match(processor) is { Success: true } ai)
+        {
+            var (tier, hx, number) = (ai.Groups[1].Value, ai.Groups[2].Success, ai.Groups[3].Value);
+            return $"{root}processors/ryzen/ryzen-ai-{number[0]}00-series/amd-ryzen-ai-{tier}-{(hx ? "hx-" : "")}{number}.html";
+        }
+
+        return Ryzen().Match(processor) is { Success: true } ryzen
+            ? $"{root}processors/ryzen/ryzen-{ryzen.Groups[2].Value[0]}000-series/amd-ryzen-{ryzen.Groups[1].Value}-{ryzen.Groups[2].Value.ToLowerInvariant()}.html"
+            : null;
+    }
+
+    /// <summary>Text that makers forget to fill in.</summary>
+    public static bool IsPlaceholder(string? text) => string.IsNullOrWhiteSpace(text)
+        || text.Contains("O.E.M", StringComparison.OrdinalIgnoreCase)
+        || Placeholders.Contains(text.Trim(), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Lenovo writes an order number such as "82XV" where others write the name, and the name into the version.</summary>
+    public static string? ModelName(string? maker, string? model, string? version) =>
+        maker?.Contains("Lenovo", StringComparison.OrdinalIgnoreCase) == true && !IsPlaceholder(version) && version!.Contains(' ')
+            ? version.Trim() : IsPlaceholder(model) ? null : model!.Trim();
+
+    private static readonly string[] Placeholders =
+        ["Default string", "System Product Name", "System manufacturer", "System Version", "Not Applicable", "Not Specified", "Undefined", "INVALID", "Unknown", "None", "N/A"];
+
     /// <summary>"B550M PRO-VDH" becomes ("am4", "B550").</summary>
     public static (string Socket, string Chipset)? AmdChipset(ComputerFacts facts)
     {
@@ -118,6 +176,23 @@ public static partial class HardwareNames
     // G.Skill F4-3600C18…, Corsair …B3200C16, Kingston KF436C17 / KF560C36.
     [GeneratedRegex(@"^F[345]-(\d{4,5})[CJ]|^CM.*[A-Z](\d{4,5})C\d{2}|^KF[345](\d{2})[CS]\d{2}", RegexOptions.IgnoreCase)]
     private static partial Regex KitPattern();
+
+    // "Arc A770" and "Arc B580" are cards; "Arc 140V" and "Arc Graphics" are inside the processor.
+    [GeneratedRegex(@"Arc.*\b[AB]\d{2,3}M?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex IntelCard();
+
+    // Inside the processor: "Radeon 780M", "Radeon(TM) Graphics", "RX Vega 11 Graphics", "R7 Graphics", "HD 7660D".
+    [GeneratedRegex(@"\bRX\s*\d{3,4}|Vega\s*(56|64)\b|Radeon\s*VII\b|Radeon\s*(\(TM\)\s*)?Pro\b|\bR[579]\s*M?\d{3}|\bHD\s*\d{4}M?\b(?![DG])", RegexOptions.IgnoreCase)]
+    private static partial Regex RadeonCard();
+
+    [GeneratedRegex(@"Radeon\s*(?:\(TM\)\s*)?RX\s*([5-9]\d{3})(?:\s*(XTX|XT|GRE))?(?:\s*Series)?\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex DesktopRadeon();
+
+    [GeneratedRegex(@"Ryzen AI ([579]) (HX )?(\d{3})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RyzenAi();
+
+    [GeneratedRegex(@"Ryzen ([3579]) (\d{4}[A-Z0-9]*)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Ryzen();
 
     // MSI adds its internal number: "B550M PRO-VDH (MS-7C95)".
     [GeneratedRegex(@"\s*\([^)]*\)\s*$")]

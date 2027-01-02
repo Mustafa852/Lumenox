@@ -91,7 +91,8 @@ public sealed partial class AmdChipsetClient(HttpClient http) : IAmdChipsetDrive
     public static string PageFor(string socket, string chipset) =>
         $"https://www.amd.com/en/support/downloads/drivers.html/chipsets/{socket}/{chipset.ToLowerInvariant()}.html";
 
-    public static (string Version, DateOnly? Date) Parse(string html, int windowsBuild)
+    /// <summary>What the page says about this Windows, without its markup.</summary>
+    internal static string Section(string html, int windowsBuild)
     {
         var text = Spaces().Replace(WebUtility.HtmlDecode(Tags().Replace(Scripts().Replace(html, " "), " ")), " ");
         var heading = windowsBuild >= 22000 ? "Windows 11 - 64-Bit Edition" : "Windows 10 - 64-Bit Edition";
@@ -103,7 +104,12 @@ public sealed partial class AmdChipsetClient(HttpClient http) : IAmdChipsetDrive
 
         var section = text[(start + heading.Length)..];
         var end = section.IndexOf("- 64-Bit Edition", StringComparison.Ordinal);
-        var match = Driver().Match(end < 0 ? section : section[..end]);
+        return end < 0 ? section : section[..end];
+    }
+
+    public static (string Version, DateOnly? Date) Parse(string html, int windowsBuild)
+    {
+        var match = Driver().Match(Section(html, windowsBuild));
         if (!match.Success)
         {
             throw new InvalidDataException("AMD's page has changed.");
@@ -126,11 +132,48 @@ public sealed partial class AmdChipsetClient(HttpClient http) : IAmdChipsetDrive
     private static partial Regex Driver();
 }
 
+/// <summary>Reads the version of AMD's graphics software from the public page of a card or processor.</summary>
+public sealed partial class AmdGraphicsClient(HttpClient http) : IAmdGraphicsDrivers
+{
+    public async Task<LatestDriver> FindAsync(string page, int windowsBuild, CancellationToken cancellationToken = default)
+    {
+        var (version, date) = Parse(await WebText.GetAsync(http, page, cancellationToken), windowsBuild);
+        return new LatestDriver(version, date, page);
+    }
+
+    public static (string Version, DateOnly? Date) Parse(string html, int windowsBuild)
+    {
+        var match = Driver().Match(AmdChipsetClient.Section(html, windowsBuild));
+        return match.Success
+            ? (match.Groups[1].Value,
+                DateOnly.TryParseExact(match.Groups[2].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null)
+            : throw new InvalidDataException("AMD's page has changed.");
+    }
+
+    // Optional versions are for trying things out, so only the recommended one counts.
+    [GeneratedRegex(@"Revision Number Adrenalin (\d+\.\d+\.\d+) \(?WHQL.{0,40}?(?:Release Date (\d{4}-\d{2}-\d{2})|$)")]
+    private static partial Regex Driver();
+}
+
 internal static class WebText
 {
     private const int MaximumBytes = 5 * 1024 * 1024;
 
+    /// <summary>One lost answer should not leave a part unchecked for the day, so it asks a second time.</summary>
     public static async Task<string> GetAsync(HttpClient http, string address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await AskAsync(http, address, cancellationToken);
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode is null or >= HttpStatusCode.InternalServerError)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            return await AskAsync(http, address, cancellationToken);
+        }
+    }
+
+    private static async Task<string> AskAsync(HttpClient http, string address, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));

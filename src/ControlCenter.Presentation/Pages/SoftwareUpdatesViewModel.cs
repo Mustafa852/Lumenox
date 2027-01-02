@@ -207,7 +207,7 @@ public sealed class SoftwareUpdatesViewModel : PageViewModel
                 await AskAsync();
             }
 
-            var choices = UpdatePlan.Build(Services.Online.Answers);
+            var choices = UpdatePlan.Build(Services.Online.Answers, Shell.Computer.KnownFacts?.Graphics);
             Show(choices, await Services.Installer.FindOpenAsync(choices));
             if (Services.Online.Answers.Programs is null)
             {
@@ -357,7 +357,7 @@ public sealed class SoftwareUpdatesViewModel : PageViewModel
         }
 
         await AskAsync();
-        var offered = UpdatePlan.Build(Services.Online.Answers);
+        var offered = UpdatePlan.Build(Services.Online.Answers, Shell.Computer.KnownFacts?.Graphics);
         foreach (var line in chosen.Where(line => line.Result is { Outcome: UpdateOutcome.Done } && offered.Contains(line.Choice)))
         {
             Report(line.Choice.Id, new UpdateResult(UpdateOutcome.Unchanged));
