@@ -13,14 +13,18 @@
                 <TextBlock DockPanel.Dock="Top" Text="{app:T Feedback.Title}" Style="{StaticResource Text.Heading}" FontSize="18" />
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
                     <Button DockPanel.Dock="Right" Content="{app:T Feedback.Send}" Command="{Binding SendCommand}" IsEnabled="{Binding CanSend}"
-                            Style="{StaticResource Button.Primary}" Margin="0" />
-                    <Button DockPanel.Dock="Right" Content="{app:T Feedback.Copy}" Command="{Binding CopyCommand}" IsEnabled="{Binding CanSend}"
-                            Style="{StaticResource Button.Base}" />
-                    <Button Content="{app:T Common.Close}" Command="{Binding CloseCommand}" IsCancel="True" Style="{StaticResource Button.Ghost}"
+                            Visibility="{Binding HasServer, Converter={StaticResource Visible}}" Style="{StaticResource Button.Primary}" Margin="0" />
+                    <Button DockPanel.Dock="Left" Content="{app:T Common.Close}" Command="{Binding CloseCommand}" IsCancel="True" Style="{StaticResource Button.Ghost}"
                             HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="{app:T Feedback.Copy}" Command="{Binding CopyCommand}" IsEnabled="{Binding CanSend}" Style="{StaticResource Button.Ghost}" />
+                        <Button Content="{app:T Feedback.GitHub}" Command="{Binding GitHubCommand}" IsEnabled="{Binding CanSend}" Style="{StaticResource Button.Ghost}" />
+                    </StackPanel>
                 </DockPanel>
+                <ProgressBar DockPanel.Dock="Bottom" IsIndeterminate="True" Height="3" Margin="0,12,0,0" Visibility="{Binding IsSending, Converter={StaticResource Visible}}"
+                             AutomationProperties.Name="{app:T Feedback.Sending}" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,0">
-                    <StackPanel>
+                    <StackPanel IsEnabled="{Binding CanWrite}">
                         <WrapPanel>
                             <RadioButton GroupName="Kind" Content="{app:T Feedback.Bug}" IsChecked="{Binding IsBug, Mode=TwoWay}" Margin="0,0,18,0" />
                             <RadioButton GroupName="Kind" Content="{app:T Feedback.Idea}" IsChecked="{Binding IsIdea, Mode=TwoWay}" Margin="0,0,18,0" />
@@ -30,13 +34,16 @@
                         <TextBox x:Name="Box" Background="{DynamicResource App.Track}" Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
                                  Height="104" MaxLength="4000" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
                                  AutomationProperties.Name="{Binding Question}" />
+                        <TextBlock Text="{app:T Feedback.Contact}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,12,0,6" />
+                        <TextBox Background="{DynamicResource App.Track}" Text="{Binding Contact, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"
+                                 AutomationProperties.Name="{app:T Feedback.Contact}" />
                         <CheckBox Content="{app:T Feedback.AddComputer}" IsChecked="{Binding AddComputer, Mode=TwoWay}" Margin="-10,10,0,0" />
                         <CheckBox Content="{app:T Feedback.AddCrashes}" IsChecked="{Binding AddCrashes, Mode=TwoWay}" Margin="-10,0,0,0" />
                         <TextBlock Text="{app:T Feedback.Preview}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,12,0,6" />
                         <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,6" Visibility="{Binding IsReading, Converter={StaticResource Visible}}"
                                      AutomationProperties.Name="{app:T Feedback.Reading}" />
                         <Border Background="{DynamicResource App.Track}" CornerRadius="12" Padding="12,10">
-                            <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
                                 <TextBlock Text="{Binding Preview}" Style="{StaticResource Text.Muted}" />
                             </ScrollViewer>
                         </Border>

@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Text;
 using ControlCenter.Core;
 using ControlCenter.Core.Computer;
 using ControlCenter.Core.Feedback;
@@ -10,19 +9,21 @@ using ControlCenter.Core.Updates;
 namespace ControlCenter.Presentation;
 
 /// <summary>
-/// "Fikrini söyle": a bug, a wish or an opinion. Shows exactly what would be handed over, and hands it over only by
-/// opening the filled-in page on GitHub or by copying it. Lumenox itself sends nothing.
+/// "Fikrini söyle": a bug, a wish or an opinion. Shows exactly what would be sent, and sends it to the developer only
+/// when the user presses the button. Who wants to can open the filled-in page on GitHub or copy the text instead.
 /// </summary>
 public sealed class FeedbackViewModel : ObservableObject
 {
     private readonly Shell _shell;
     private FeedbackKind _kind;
     private string _message = string.Empty;
+    private string _contact = string.Empty;
     private string _computer = string.Empty;
     private string _crashes = string.Empty;
     private bool _addComputer = true;
     private bool _addCrashes;
     private bool _isReading;
+    private bool _isSending;
     private bool _isOpen;
 
     public FeedbackViewModel(Shell shell)
@@ -30,7 +31,8 @@ public sealed class FeedbackViewModel : ObservableObject
         _shell = shell;
         OpenCommand = new AsyncCommand(_ => OpenAsync(), shell.Toasts.Error);
         CloseCommand = new RelayCommand(() => IsOpen = false);
-        SendCommand = new RelayCommand(Send);
+        SendCommand = new AsyncCommand(_ => SendAsync(), shell.Toasts.Error);
+        GitHubCommand = new RelayCommand(OpenGitHub);
         CopyCommand = new RelayCommand(() => Copy("Feedback.Copied"));
     }
 
@@ -40,8 +42,11 @@ public sealed class FeedbackViewModel : ObservableObject
 
     public RelayCommand CloseCommand { get; }
 
+    /// <summary>Sends it to the developer. Needs no account.</summary>
+    public AsyncCommand SendCommand { get; }
+
     /// <summary>Opens the page on GitHub, where the user sees everything again and decides.</summary>
-    public RelayCommand SendCommand { get; }
+    public RelayCommand GitHubCommand { get; }
 
     public RelayCommand CopyCommand { get; }
 
@@ -77,6 +82,19 @@ public sealed class FeedbackViewModel : ObservableObject
         set
         {
             if (Set(ref _message, value ?? string.Empty))
+            {
+                RaiseText();
+            }
+        }
+    }
+
+    /// <summary>Where an answer may go. Left empty, nobody knows who wrote.</summary>
+    public string Contact
+    {
+        get => _contact;
+        set
+        {
+            if (Set(ref _contact, value ?? string.Empty))
             {
                 RaiseText();
             }
@@ -124,21 +142,50 @@ public sealed class FeedbackViewModel : ObservableObject
         }
     }
 
-    public bool CanSend => Message.Trim().Length > 0 && !IsReading;
+    public bool IsSending
+    {
+        get => _isSending;
+        private set
+        {
+            if (Set(ref _isSending, value))
+            {
+                Raise(nameof(CanSend));
+                Raise(nameof(CanWrite));
+            }
+        }
+    }
+
+    /// <summary>False while sending: what was shown is what arrives.</summary>
+    public bool CanWrite => !IsSending;
+
+    public bool CanSend => Message.Trim().Length > 0 && !IsReading && !IsSending;
+
+    /// <summary>Without a server GitHub and copying remain.</summary>
+    public bool HasServer => _shell.Services.Feedback.Exists;
 
     /// <summary>Word for word what leaves this computer if the user goes on.</summary>
     public string Preview
     {
         get
         {
-            var text = new StringBuilder(Message.Trim());
-            foreach (var part in new[] { AddComputer ? _computer : string.Empty, AddCrashes ? _crashes : string.Empty }.Where(part => part.Length > 0))
-            {
-                text.AppendLine().AppendLine().Append(part.Trim());
-            }
-
-            return PrivateText.WithoutNames(text.ToString().Trim(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            var message = Read();
+            var contact = message.Contact.Length > 0 ? $"{T["Feedback.Contact.Shown"]}: {message.Contact}" : string.Empty;
+            return string.Join(Environment.NewLine + Environment.NewLine,
+                new[] { message.Text, contact, message.Computer, message.Crashes }.Where(part => part.Length > 0));
         }
+    }
+
+    private FeedbackMessage Read() => new(
+        _kind,
+        Part(Message, FeedbackMessage.LongestText),
+        Part(Contact, FeedbackMessage.LongestContact),
+        AddComputer ? Part(_computer, FeedbackMessage.LongestComputer) : string.Empty,
+        AddCrashes ? Part(_crashes, FeedbackMessage.LongestCrashes) : string.Empty);
+
+    private static string Part(string text, int longest)
+    {
+        var part = PrivateText.WithoutNames(text.Trim(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        return part.Length <= longest ? part : part[..(longest - 1)] + "…";
     }
 
     public void OnLanguageChanged()
@@ -197,7 +244,44 @@ public sealed class FeedbackViewModel : ObservableObject
         }
     }
 
-    private void Send()
+    private async Task SendAsync()
+    {
+        if (!CanSend)
+        {
+            return;
+        }
+
+        IsSending = true;
+        try
+        {
+            if (await _shell.Services.Feedback.SendAsync(Read()) == FeedbackAnswer.TooMany)
+            {
+                _shell.Toasts.Error(T["Feedback.TooMany"]);
+                return;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            // The window stays open with everything in it.
+            _shell.Toasts.Error(T["Feedback.Failed"]);
+            return;
+        }
+        finally
+        {
+            IsSending = false;
+        }
+
+        Done();
+        _shell.Toasts.Success(T["Feedback.Sent"]);
+    }
+
+    private void Done()
+    {
+        IsOpen = false;
+        (Message, Contact) = (string.Empty, string.Empty);
+    }
+
+    private void OpenGitHub()
     {
         var (text, title) = (Preview, FeedbackText.Title(PrivateText.WithoutNames(Message, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))));
         var (address, mustPaste) = FeedbackText.For(_kind, title, text, T["Feedback.PasteHere"]);
@@ -217,8 +301,7 @@ public sealed class FeedbackViewModel : ObservableObject
             return;
         }
 
-        IsOpen = false;
-        Message = string.Empty;
+        Done();
     }
 
     private bool Copy(string said)

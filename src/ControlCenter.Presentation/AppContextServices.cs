@@ -52,6 +52,7 @@ public sealed class AppServices
     public required SystemInformation System { get; init; }
     public required UpdateManager Updates { get; init; }
     public required IUsageServer Usage { get; init; }
+    public required IFeedbackServer Feedback { get; init; }
     public required IComputerInspector Computer { get; init; }
     public required OnlineChecker Online { get; init; }
     public required IProgramService Programs { get; init; }

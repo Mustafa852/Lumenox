@@ -23,7 +23,11 @@ Lumenox reads hardware, display, process, network adapter and startup informatio
   - Because nothing is tied to you, a report that was sent cannot be found again or deleted. Switching statistics off stops them at once and deletes the page names kept on your computer.
   - Legal basis: your consent. Responsible: Mustafa852, the owner of this repository, reachable through [GitHub issues](https://github.com/Mustafa852/Lumenox/issues).
 - **Links.** Buttons that open a website use your browser.
-- **Tell us what you think.** Lumenox sends nothing. *Open on GitHub* opens GitHub's page for a new report in your browser and hands over the text shown under *What will be sent*, as part of the address or through the clipboard. It becomes public only when you submit it there. The details of your PC and the crash report can be left out, and your user name is removed from folder names.
+- **Tell us what you think.** Only when you press *Send*, Lumenox sends the text shown under *What will be sent*: what you wrote, and, if you leave them in, the versions of Lumenox and Windows, the processor and graphics card, the crash report and the contact you typed. Your user name is removed from folder names.
+  - It goes through the same server to a private Discord channel of the developer, so Discord stores it too. On the server it is deleted after 90 days; in the channel it stays until the developer deletes it.
+  - Against spam the server takes at most five messages a day from one connection. To count them it keeps a fingerprint of your IP address, mixed with a random number that changes every day, and deletes both with the first request of the next day. The address itself is not stored and not passed on to Discord.
+  - To have a message deleted, send another one that says so, or write through [GitHub issues](https://github.com/Mustafa852/Lumenox/issues). Legal basis: your consent. Responsible: Mustafa852.
+  - *Open on GitHub* instead opens GitHub's page for a new report in your browser and hands over the same text, as part of the address or through the clipboard. It becomes public only when you submit it there.
 
 GitHub, the services above and the pinged addresses can see ordinary connection metadata, such as your IP address. Lumenox sends that metadata nowhere else and uses no other network service.
 

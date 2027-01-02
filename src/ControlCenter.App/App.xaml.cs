@@ -151,7 +151,7 @@ public partial class App : Application
         PortableInstaller.RemoveOldFiles(applicationDirectory);
         RemoveOldDownloads(downloads, version);
 
-        var (owner, repository, statistics) = ReadUpdateRepository();
+        var (owner, repository, statistics, feedback) = ReadUpdateRepository();
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"Lumenox/{VersionNumbers.Display(version)}");
         var updates = new UpdateManager(
@@ -201,6 +201,7 @@ public partial class App : Application
             System = SystemInformation.Read(registry, build),
             Updates = updates,
             Usage = new UsageServer(http, statistics),
+            Feedback = new FeedbackServer(http, feedback),
             Computer = new WindowsComputerInspector(registry, build),
             Online = new OnlineChecker(
                 new NvidiaDriverClient(http), new AmdChipsetClient(http), new AmdGraphicsClient(http), new WindowsUpdateDrivers(), new WingetPrograms(),
@@ -654,6 +655,7 @@ public partial class App : Application
                     shell.Search.CloseCommand.Execute(null);
                     await shell.Feedback.OpenCommand.ExecuteAsync();
                     shell.Feedback.Message = theme == "dark" ? "Ekranlar sayfası ikinci ekranı göstermiyor." : "The Displays page does not show my second screen.";
+                    shell.Feedback.Contact = "ada";
                     await Task.Delay(400);
                     Capture(Path.Combine(folder, $"{theme}-feedback.png"));
                     shell.Feedback.CloseCommand.Execute(null);
@@ -916,12 +918,12 @@ public partial class App : Application
         }
     }
 
-    private static (string Owner, string Repository, string Statistics) ReadUpdateRepository()
+    private static (string Owner, string Repository, string Statistics, string Feedback) ReadUpdateRepository()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ControlCenter.App.UpdateRepository.json")
             ?? throw new InvalidOperationException("The update repository setting is missing.");
         using var document = JsonDocument.Parse(stream);
         return (document.RootElement.GetProperty("owner").GetString()!, document.RootElement.GetProperty("repository").GetString()!,
-            document.RootElement.GetProperty("statistics").GetString()!);
+            document.RootElement.GetProperty("statistics").GetString()!, document.RootElement.GetProperty("feedback").GetString()!);
     }
 }

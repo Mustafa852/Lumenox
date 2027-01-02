@@ -26,6 +26,7 @@ internal sealed class ShellTests : IDisposable
     private readonly FakeAppearance _appearance = new();
     private readonly FakeGitHub _github = new();
     private readonly FakeUsageServer _usage = new();
+    private readonly FakeFeedbackServer _feedback = new();
     private readonly FakeComputer _computer = new();
     private readonly List<string> _launched = new();
     private readonly FakePrograms _programs = new();
@@ -99,6 +100,7 @@ internal sealed class ShellTests : IDisposable
                     return true;
                 }),
             Usage = _usage,
+            Feedback = _feedback,
             DataDirectory = _folder.Path,
             Computer = _computer,
             Online = new OnlineChecker(_computer, _computer, _computer, _computer, _computer, Path.Combine(_folder.Path, "online.json"))
@@ -1195,7 +1197,7 @@ internal sealed class ShellTests : IDisposable
     }
 
     [Test]
-    public async Task Feedback_shows_what_it_hands_over_and_sends_nothing_itself()
+    public async Task Feedback_on_GitHub_hands_over_what_it_shows_and_sends_nothing_itself()
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var shell = Build();
@@ -1212,13 +1214,49 @@ internal sealed class ShellTests : IDisposable
         Assert.False(feedback.IsBug);
         Assert.Equal(0, _windows.Opened.Count);
         var shown = feedback.Preview;
-        feedback.SendCommand.Execute(null);
+        feedback.GitHubCommand.Execute(null);
+        Assert.Equal(0, _feedback.Sent.Count);
         var query = new Uri(_windows.Opened.Single()).Query.TrimStart('?').Split('&').Select(part => part.Split('='))
             .ToDictionary(part => part[0], part => Uri.UnescapeDataString(part[1]));
         Assert.Equal("idea.yml", query["template"]);
         Assert.Equal(shown, query["text"]);
         Assert.Equal(@"Oyun & ses gitti: %USERPROFILE%\x", query["title"]);
         Assert.True(!feedback.IsOpen && feedback.Message.Length == 0 && shell.IsContentEnabled && _windows.Copied is null);
+        NoErrors(shell);
+    }
+
+    [Test]
+    public async Task Feedback_arrives_without_an_account_and_stays_here_when_it_does_not()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var shell = Build();
+        var feedback = shell.Feedback;
+        await feedback.OpenCommand.ExecuteAsync();
+        await feedback.SendCommand.ExecuteAsync();
+        Assert.True(feedback.IsOpen && _feedback.Sent.Count == 0);
+        (feedback.Message, feedback.Contact) = ($@" Ses gitti: {profile}\x ", " ada_1 ");
+        foreach (var (fails, answer) in new[] { (true, ControlCenter.Core.Feedback.FeedbackAnswer.Arrived), (false, ControlCenter.Core.Feedback.FeedbackAnswer.TooMany) })
+        {
+            (_feedback.Fails, _feedback.Answer) = (fails, answer);
+            shell.Toasts.Items.Clear();
+            await feedback.SendCommand.ExecuteAsync();
+            Assert.True(feedback.IsOpen && feedback.CanSend && feedback.Contact == " ada_1 " && shell.Toasts.Items.Single().Kind == ToastKind.Error);
+        }
+
+        shell.Toasts.Items.Clear();
+        _feedback.Sent.Clear();
+        (_feedback.Fails, _feedback.Answer) = (false, ControlCenter.Core.Feedback.FeedbackAnswer.Arrived);
+        var shown = feedback.Preview;
+        await feedback.SendCommand.ExecuteAsync();
+        var sent = _feedback.Sent.Single();
+        Assert.True(!feedback.IsOpen && feedback.Message.Length == 0 && feedback.Contact.Length == 0 && _windows.Opened.Count == 0);
+        Assert.Equal(@"Ses gitti: %USERPROFILE%\x", sent.Text);
+        Assert.True(sent.Contact == "ada_1" && sent.Computer.Contains("RTX 3050") && sent.Crashes.Length == 0);
+        // Every part was shown before.
+        Assert.True(new[] { sent.Text, sent.Contact, sent.Computer }.All(part => shown.Contains(part, StringComparison.Ordinal)), shown);
+        using var written = System.Text.Json.JsonDocument.Parse(ControlCenter.Core.Feedback.FeedbackServer.Write(sent));
+        Assert.Equal("kind,text,contact,computer", string.Join(',', written.RootElement.EnumerateObject().Select(field => field.Name)));
+        Assert.Equal("bug", written.RootElement.GetProperty("kind").GetString());
         NoErrors(shell);
     }
 
@@ -1272,6 +1310,11 @@ internal sealed class ShellTests : IDisposable
         {
             Assert.True(line.Contains($"\"{page.Key}\"", StringComparison.Ordinal), page.Key);
         }
+
+        var code = File.ReadAllText(Path.Combine(folder.FullName, "server", "statistics", "worker.js")).Replace("_", string.Empty, StringComparison.Ordinal);
+        var limits = $"text: {ControlCenter.Core.Feedback.FeedbackMessage.LongestText}, contact: {ControlCenter.Core.Feedback.FeedbackMessage.LongestContact}, "
+            + $"computer: {ControlCenter.Core.Feedback.FeedbackMessage.LongestComputer}, crashes: {ControlCenter.Core.Feedback.FeedbackMessage.LongestCrashes} ";
+        Assert.True(code.Contains(limits, StringComparison.Ordinal), limits);
     }
 
     [Test]
@@ -1282,12 +1325,12 @@ internal sealed class ShellTests : IDisposable
         await feedback.OpenCommand.ExecuteAsync();
         feedback.Message = new string('ş', 900);
         _windows.ClipboardBusy = true;
-        feedback.SendCommand.Execute(null);
+        feedback.GitHubCommand.Execute(null);
         // Nothing was copied, so the page stays closed and the text stays here.
         Assert.True(feedback.IsOpen && _windows.Opened.Count == 0 && feedback.Message.Length == 900);
         _windows.ClipboardBusy = false;
         var shown = feedback.Preview;
-        feedback.SendCommand.Execute(null);
+        feedback.GitHubCommand.Execute(null);
         Assert.Equal(shown, _windows.Copied);
         Assert.True(_windows.Opened.Single().Length <= ControlCenter.Core.Feedback.FeedbackText.LongestAddress, _windows.Opened.Single());
         await feedback.OpenCommand.ExecuteAsync();
