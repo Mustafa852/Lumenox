@@ -18,6 +18,7 @@ Lumenox reads hardware, display, process, network adapter and startup informatio
 - **Before/after measurement.** Only when you press *Measure before* or *Measure after* on the Gaming page, Lumenox pings `1.1.1.1` thirty times.
 - **Repair.** Only when you start something on the Repair page. *Check everything* asks `speed.cloudflare.com` for an empty answer, to see whether the internet works and whether your clock is right. Windows' own DISM tool may download healthy system files from Windows Update, and *Correct the clock* lets Windows ask its time server.
 - **Links.** Buttons that open a website use your browser.
+- **Tell us what you think.** Lumenox sends nothing. *Open on GitHub* opens GitHub's page for a new report in your browser and hands over the text shown under *What will be sent*, as part of the address or through the clipboard. It becomes public only when you submit it there. The details of your PC and the crash report can be left out, and your user name is removed from folder names.
 
 GitHub, the services above and the pinged addresses can see ordinary connection metadata, such as your IP address. Lumenox sends that metadata nowhere else and uses no other network service.
 

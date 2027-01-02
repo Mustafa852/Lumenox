@@ -294,6 +294,7 @@ jobs:
           ### What is in Lumenox
 
           - **The PC on screen**: a drawing of the computer shows what Lumenox is really doing: blocks leave the drive as files are deleted, and the check passes over the parts it looks at. It rests while you play, and Settings can turn it off.
+          - **Tell us what you think**, new in 2.14: report a bug, wish for a feature or say what you like. Lumenox shows exactly what would be handed over and opens the filled-in page on GitHub, where you decide. Lumenox itself sends nothing.
           - **Two graphics cards**, fixed in 2.13: on a PC with a card of its own and graphics inside the processor, Lumenox now always shows the name, load and temperature of the card games run on. Both are on My PC, each with its own updates.
           - **Radeon updates**, new in 2.13: the newest version for AMD graphics is read from AMD's own page, which therefore sees the name of your card or processor. A driver older than yours is never offered, and a source that does not answer is asked again and named.
           - **Crash report**: saves what was found about crashes as a text file you can send to somebody who helps you. The user name is taken out, and nothing is sent by itself.

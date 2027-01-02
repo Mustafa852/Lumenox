@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -443,6 +444,12 @@ internal sealed class FakeShell : IShellService
     public bool RestartAsAdministrator() => false;
 
     public void RequestExit() => ExitRequested = true;
+
+    public string? Copied { get; private set; }
+
+    public bool ClipboardBusy { get; set; }
+
+    public void CopyText(string text) => Copied = ClipboardBusy ? throw new ExternalException() : text;
 
     public bool SaveTextFile(string suggestedName, string content)
     {

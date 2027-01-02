@@ -1,0 +1,13 @@
+name: "Özellik isteği / Feature request"
+description: "Lumenox'a eklenmesini istediğin bir şey. Something Lumenox should be able to do."
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "Bu sayfa herkese açık. Parola, telefon ya da e-posta yazma. / This page is public. Do not write passwords, phone numbers or e-mail addresses."
+  - type: textarea
+    id: text
+    attributes:
+      label: "Lumenox ne yapabilsin? / What should Lumenox be able to do?"
+    validations:
+      required: true

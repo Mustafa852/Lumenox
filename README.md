@@ -38,6 +38,7 @@ The part names and loads on the first picture are examples.
 | **History** | Every tweak and power plan change with its date, old and new value, and an undo button for each. |
 | **Settings** | Theme, accent colour, motion, language, start with Windows, tray behaviour and update mode. |
 | **Search** | Ctrl+K finds every page, setting and repair. |
+| **Tell us what you think** | Report a bug, wish for a feature or say what you like. You see exactly what would be handed over, then confirm it on GitHub or copy the text. |
 | **Simple or expert** | The simple view shows what helps most people, names what it leaves out and opens it there. Search finds everything in both. |
 | **For everyone** | Works with the keyboard alone, names everything for a screen reader and follows the high contrast colours of Windows. |
 
@@ -155,6 +156,7 @@ Lumenox; canlı donanım takibi, ekran kontrolleri, temizlik, başlangıç yöne
 - **Ağ:** sorunun modemde mi, sağlayıcıda mı, daha ötede mi olduğunu söyleyen kontrol, hız testi, geri alınabilen DNS değişikliği ve interneti kullanan programlar.
 - **Onarım:** hiçbir şeyi değiştirmeyen genel kontrol ve on altı onarım aracı. Her biri ne zaman işe yaradığını, ne yaptığını ve ne kadar sürdüğünü yazar. Geri alınamayanlar her seferinde sorulur.
 - **Arama:** Ctrl+K her sayfayı, ayarı ve aracı bulur.
+- **Fikrini söyle:** hata bildir, özellik iste ya da görüşünü yaz. Ne gideceğini harfi harfine görürsün; son onayı GitHub'da verirsin ya da metni kopyalarsın.
 - **Basit ya da Uzman:** Basit görünüm en çok işe yarayanları gösterir, dışarıda kalanı yerinde söyler ve oradan açar. Arama ikisinde de her şeyi bulur.
 - **Herkes için:** Yalnız klavyeyle kullanılır, her şeyin ekran okuyucu için bir adı vardır ve Windows’un yüksek kontrast renklerine uyar.
 - **Özelleştirme:** 30’dan fazla Windows ayarı ve güç planları. Her değişiklikten önce eski değer yedeklenir.

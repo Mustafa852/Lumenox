@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using ControlCenter.Core.Models;
 using ControlCenter.Core.Tweaks;
 
@@ -64,6 +65,9 @@ public interface IShellService
     bool RestartAsAdministrator();
 
     void RequestExit();
+
+    /// <exception cref="ExternalException">Another program holds the clipboard.</exception>
+    void CopyText(string text);
 
     bool SaveTextFile(string suggestedName, string content);
 

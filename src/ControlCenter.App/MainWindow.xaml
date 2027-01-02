@@ -102,6 +102,12 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <StackPanel Grid.Row="1">
+                            <Button Style="{StaticResource Button.Nav}" Command="{Binding Feedback.OpenCommand}" AutomationProperties.Name="{app:T Feedback.Title}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="PersonFeedback24" FontSize="18" Margin="0,0,12,0" />
+                                    <TextBlock Text="{app:T Feedback.Title}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
                             <Button Style="{StaticResource Button.Nav}" Command="{Binding ToggleThemeCommand}"
                                     AutomationProperties.Name="{Binding ThemeButtonText}">
                                 <StackPanel Orientation="Horizontal">
@@ -201,6 +207,8 @@
         </ItemsControl>
 
         <views:SearchView Grid.RowSpan="2" DataContext="{Binding Search}" Visibility="{Binding IsOpen, Converter={StaticResource Visible}}" />
+
+        <views:FeedbackView Grid.RowSpan="2" DataContext="{Binding Feedback}" Visibility="{Binding IsOpen, Converter={StaticResource Visible}}" />
 
         <!-- Start-up update countdown -->
         <Grid Grid.RowSpan="2" Background="{DynamicResource App.Overlay}" KeyboardNavigation.TabNavigation="Cycle"

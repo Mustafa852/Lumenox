@@ -15,20 +15,25 @@ public sealed partial class CrashesViewModel
 
     private async Task SaveReportAsync()
     {
+        if (await BuildReportAsync() is { } text && Services.Shell.SaveTextFile($"lumenox-crashes-{DateTime.Now:yyyyMMdd-HHmm}.txt", text))
+        {
+            Shell.Toasts.Success(T["Hardware.ReportSaved"]);
+        }
+    }
+
+    /// <summary>The report without the name of the user. Null while another look is still running.</summary>
+    internal async Task<string?> BuildReportAsync()
+    {
         await ScanAsync();
         await LookAtGraphicsAsync();
         // Another look was still running; its result is not here yet.
         if (_summary is null || _graphics is not { } graphics)
         {
-            return;
+            return null;
         }
 
-        var text = PrivateText.WithoutNames(
+        return PrivateText.WithoutNames(
             ReportText(await Shell.Computer.GetFactsAsync(false), graphics), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-        if (Services.Shell.SaveTextFile($"lumenox-crashes-{DateTime.Now:yyyyMMdd-HHmm}.txt", text))
-        {
-            Shell.Toasts.Success(T["Hardware.ReportSaved"]);
-        }
     }
 
     private string ReportText(ComputerFacts facts, GraphicsFindings graphics)

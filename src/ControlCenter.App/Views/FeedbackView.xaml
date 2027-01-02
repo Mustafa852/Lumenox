@@ -1,0 +1,49 @@
+<UserControl x:Class="ControlCenter.App.Views.FeedbackView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:app="clr-namespace:ControlCenter.App.Platform">
+    <UserControl.Resources>
+        <!-- Like the other fields, also while typing. -->
+        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource App.Overlay}" KeyboardNavigation.TabNavigation="Cycle">
+        <Border app:Motion.Enter="True" Style="{StaticResource Card}" Width="600" Margin="24,48,24,24" Padding="24" VerticalAlignment="Center">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{app:T Feedback.Title}" Style="{StaticResource Text.Heading}" FontSize="18" />
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+                    <Button DockPanel.Dock="Right" Content="{app:T Feedback.Send}" Command="{Binding SendCommand}" IsEnabled="{Binding CanSend}"
+                            Style="{StaticResource Button.Primary}" Margin="0" />
+                    <Button DockPanel.Dock="Right" Content="{app:T Feedback.Copy}" Command="{Binding CopyCommand}" IsEnabled="{Binding CanSend}"
+                            Style="{StaticResource Button.Base}" />
+                    <Button Content="{app:T Common.Close}" Command="{Binding CloseCommand}" IsCancel="True" Style="{StaticResource Button.Ghost}"
+                            HorizontalAlignment="Left" />
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,12,0,0">
+                    <StackPanel>
+                        <WrapPanel>
+                            <RadioButton GroupName="Kind" Content="{app:T Feedback.Bug}" IsChecked="{Binding IsBug, Mode=TwoWay}" Margin="0,0,18,0" />
+                            <RadioButton GroupName="Kind" Content="{app:T Feedback.Idea}" IsChecked="{Binding IsIdea, Mode=TwoWay}" Margin="0,0,18,0" />
+                            <RadioButton GroupName="Kind" Content="{app:T Feedback.Opinion}" IsChecked="{Binding IsOpinion, Mode=TwoWay}" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Question}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,12,0,6" />
+                        <TextBox x:Name="Box" Background="{DynamicResource App.Track}" Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 Height="104" MaxLength="4000" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                 AutomationProperties.Name="{Binding Question}" />
+                        <CheckBox Content="{app:T Feedback.AddComputer}" IsChecked="{Binding AddComputer, Mode=TwoWay}" Margin="-10,10,0,0" />
+                        <CheckBox Content="{app:T Feedback.AddCrashes}" IsChecked="{Binding AddCrashes, Mode=TwoWay}" Margin="-10,0,0,0" />
+                        <TextBlock Text="{app:T Feedback.Preview}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,12,0,6" />
+                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,0,0,6" Visibility="{Binding IsReading, Converter={StaticResource Visible}}"
+                                     AutomationProperties.Name="{app:T Feedback.Reading}" />
+                        <Border Background="{DynamicResource App.Track}" CornerRadius="12" Padding="12,10">
+                            <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto">
+                                <TextBlock Text="{Binding Preview}" Style="{StaticResource Text.Muted}" />
+                            </ScrollViewer>
+                        </Border>
+                        <TextBlock Text="{app:T Feedback.Public}" Style="{StaticResource Text.Muted}" Margin="0,12,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -42,6 +42,8 @@ public sealed class SettingsViewModel : PageViewModel
 
     public RelayCommand OpenWelcomeCommand { get; }
 
+    public AsyncCommand FeedbackCommand => Shell.Feedback.OpenCommand;
+
     public UpdateViewModel Updates => Shell.Updates;
 
     public ObservableCollection<Option> Themes { get; } = new();

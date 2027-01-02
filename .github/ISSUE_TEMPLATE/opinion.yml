@@ -1,0 +1,13 @@
+name: "Görüş / Opinion"
+description: "Neyi beğendin, neyi beğenmedin? What do you like, and what not?"
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: "Bu sayfa herkese açık. Parola, telefon ya da e-posta yazma. / This page is public. Do not write passwords, phone numbers or e-mail addresses."
+  - type: textarea
+    id: text
+    attributes:
+      label: "Görüşün / Your opinion"
+    validations:
+      required: true
