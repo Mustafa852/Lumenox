@@ -150,6 +150,24 @@
                         <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowOnlineChecks, Mode=TwoWay}" VerticalAlignment="Center"
                                          AutomationProperties.Name="{app:T Settings.OnlineChecks}" />
                     </Grid>
+                    <Grid Margin="0,8" Visibility="{Binding IsStatisticsOffered, Converter={StaticResource Visible}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="{app:T Settings.Statistics}" Style="{StaticResource Text.Body}" />
+                            <TextBlock Text="{app:T Settings.StatisticsBody}" Style="{StaticResource Text.Muted}" />
+                            <Button Content="{app:T Settings.StatisticsShow}" Command="{Binding ShowStatisticsCommand}" Style="{StaticResource Button.Ghost}"
+                                    Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Left" Padding="0,6" Margin="0" />
+                            <Border Background="{DynamicResource App.Track}" CornerRadius="12" Padding="12,10" Margin="0,4,0,0"
+                                    Visibility="{Binding StatisticsText, Converter={StaticResource Visible}}">
+                                <TextBlock Text="{Binding StatisticsText}" Style="{StaticResource Text.Muted}" />
+                            </Border>
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding ShareStatistics, Mode=TwoWay}" VerticalAlignment="Top"
+                                         AutomationProperties.Name="{app:T Settings.Statistics}" />
+                    </Grid>
                 </StackPanel>
             </Border>
 

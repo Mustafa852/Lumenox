@@ -18,6 +18,7 @@ public sealed class Shell : ObservableObject
         Toasts = new ToastViewModel();
         Telemetry = new TelemetryService(services.Hardware);
         Updates = new UpdateViewModel(this);
+        Statistics = new UsageStatistics(this);
 
         Monitors = new MonitorsViewModel(this);
         Cleaner = new CleanerViewModel(this);
@@ -106,6 +107,8 @@ public sealed class Shell : ObservableObject
 
     public UpdateViewModel Updates { get; }
 
+    public UsageStatistics Statistics { get; }
+
     public DashboardViewModel Dashboard { get; }
 
     public MonitorsViewModel Monitors { get; }
@@ -181,6 +184,7 @@ public sealed class Shell : ObservableObject
             Stage.Scene = Scene;
         }
 
+        Statistics.Opened(page.Key);
         await ActivateCurrentAsync();
     }
 

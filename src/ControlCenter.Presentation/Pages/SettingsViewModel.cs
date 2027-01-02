@@ -28,6 +28,7 @@ public sealed class SettingsViewModel : PageViewModel
     {
         OpenDataFolderCommand = new RelayCommand(() => Services.Shell.Open(Services.DataDirectory));
         OpenRepositoryCommand = new RelayCommand(() => Services.Shell.Open("https://github.com/Mustafa852/Lumenox"));
+        ShowStatisticsCommand = Command(ShowStatisticsAsync);
         OpenWelcomeCommand = new RelayCommand(() => Shell.Welcome.Open());
         // Language names never change, so this list is not rebuilt while its own selection is changing.
         Replace(Languages, [new Option("tr", "Türkçe"), new Option("en", "English")]);
@@ -208,6 +209,30 @@ public sealed class SettingsViewModel : PageViewModel
             Settings.AllowOnlineChecks = value;
             Persist();
         }
+    }
+
+    public bool IsStatisticsOffered => Shell.Statistics.IsOffered;
+
+    public bool ShareStatistics
+    {
+        get => Shell.Statistics.IsOn;
+        set
+        {
+            Shell.Statistics.IsOn = value;
+            Persist();
+            _ = ShowStatisticsAsync();
+        }
+    }
+
+    /// <summary>What the next report would say, shown before anybody switches it on.</summary>
+    public string StatisticsText { get; private set; } = string.Empty;
+
+    public AsyncCommand ShowStatisticsCommand { get; }
+
+    private async Task ShowStatisticsAsync()
+    {
+        StatisticsText = await Shell.Statistics.ReadAsync();
+        Raise(nameof(StatisticsText));
     }
 
     public bool CreateRestorePoint

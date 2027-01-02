@@ -182,7 +182,8 @@ public sealed class SearchViewModel : ObservableObject
             });
         }
 
-        foreach (var name in new[] { "View", "Theme", "Accent", "Animations", "Language", "StartWithWindows", "MinimizeToTray", "CloseToTray", "ConfirmChanges", "RestorePoint", "OnlineChecks", "UpdateMode", "NotifyCrashes" })
+        foreach (var name in new[] { "View", "Theme", "Accent", "Animations", "Language", "StartWithWindows", "MinimizeToTray", "CloseToTray", "ConfirmChanges", "RestorePoint", "OnlineChecks", "UpdateMode", "NotifyCrashes" }
+            .Concat(_shell.Statistics.IsOffered ? ["Statistics"] : []))
         {
             var body = name is "Theme" or "Accent" or "Language" or "UpdateMode" ? string.Empty : T[$"Settings.{name}Body"];
             yield return new SearchItem("Settings24", T["Settings." + name], _shell.Settings.Title, body, () => _shell.NavigateAsync(_shell.Settings));

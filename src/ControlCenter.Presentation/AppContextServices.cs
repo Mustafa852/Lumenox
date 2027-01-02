@@ -1,3 +1,4 @@
+using ControlCenter.Core.Feedback;
 using ControlCenter.Core.Abstractions;
 using ControlCenter.Core.Computer;
 using ControlCenter.Core.Games;
@@ -50,6 +51,7 @@ public sealed class AppServices
     public required INetworkProbe Probe { get; init; }
     public required SystemInformation System { get; init; }
     public required UpdateManager Updates { get; init; }
+    public required IUsageServer Usage { get; init; }
     public required IComputerInspector Computer { get; init; }
     public required OnlineChecker Online { get; init; }
     public required IProgramService Programs { get; init; }

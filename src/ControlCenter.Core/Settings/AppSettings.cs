@@ -50,6 +50,15 @@ public sealed class AppSettings
     /// <summary>Lets the "My PC" page ask NVIDIA, AMD, Windows Update and winget. Off until the user agrees.</summary>
     public bool AllowOnlineChecks { get; set; }
 
+    /// <summary>Anonymous statistics once a week. Off until the user switches it on.</summary>
+    public bool ShareStatistics { get; set; }
+
+    /// <summary>The pages opened since the last report. Empty while statistics are off.</summary>
+    public List<string> StatisticsPages { get; set; } = new();
+
+    /// <summary>When statistics were switched on or last sent.</summary>
+    public DateTimeOffset? StatisticsSince { get; set; }
+
     public string UpdateMode { get; set; } = UpdateModes.Automatic;
 
     /// <summary>The last version Lumenox tried to install, which stops a failing update from looping.</summary>
@@ -109,6 +118,7 @@ public sealed class SettingsStore
             settings.UpdateMode = settings.UpdateMode is UpdateModes.Notify or UpdateModes.Off
                 ? settings.UpdateMode
                 : UpdateModes.Automatic;
+            settings.StatisticsPages ??= new List<string>();
             settings.CustomDisplayPreset ??= new List<DisplayPreset>();
             // Nothing disappears for somebody who already knows all of it.
             settings.View = settings.View == ViewModes.Simple ? ViewModes.Simple : ViewModes.Expert;
